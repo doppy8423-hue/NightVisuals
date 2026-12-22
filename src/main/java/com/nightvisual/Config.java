@@ -39,6 +39,11 @@ public class Config {
 	public float crossGap = 3;
 	public float crossLength = 4;
 	public float outlineWidth = 0.008f;
+	public boolean keys = true;
+	public float trailHeight = 0.5f;
+	public float trailTime = 0.8f;
+	/** Позиции HUD-элементов (доли экрана), меняются перетаскиванием. */
+	public java.util.Map<String, float[]> positions = new java.util.HashMap<>();
 
 	private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
 	private static final Path FILE = FabricLoader.getInstance().getConfigDir().resolve("nightvisual.json");

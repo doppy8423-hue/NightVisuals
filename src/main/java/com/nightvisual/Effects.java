@@ -18,6 +18,11 @@ public final class Effects {
 	public static final List<Circle> CIRCLES = new ArrayList<>();
 	public static final long CIRCLE_LIFE_MS = 900;
 
+	/** Точка трейла. */
+	public record Point(Vec3 pos, long time) {}
+
+	public static final java.util.ArrayDeque<Point> TRAIL = new java.util.ArrayDeque<>();
+
 	private static boolean wasOnGround = true;
 	private static Vec3 lastPos = Vec3.ZERO;
 
@@ -43,6 +48,7 @@ public final class Effects {
 		LocalPlayer p = mc.player;
 		if (p == null || mc.level == null) {
 			CIRCLES.clear();
+			TRAIL.clear();
 			return;
 		}
 		long now = System.currentTimeMillis();
@@ -52,9 +58,14 @@ public final class Effects {
 			CIRCLES.add(new Circle(new Vec3(p.getX(), Math.floor(lastPos.y * 16) / 16 + 0.02, p.getZ()), now));
 		}
 
-		if (Config.INSTANCE.trail && p.position().distanceToSqr(lastPos) > 0.01) {
-			mc.level.addParticle(new DustParticleOptions(Config.INSTANCE.rgb(), Config.INSTANCE.trailSize),
-					p.getX(), p.getY() + 0.1, p.getZ(), 0, 0, 0);
+		long life = (long) (Config.INSTANCE.trailTime * 1000);
+		while (!TRAIL.isEmpty() && now - TRAIL.peekFirst().time() > life) TRAIL.pollFirst();
+		if (!Config.INSTANCE.trail) {
+			TRAIL.clear();
+		} else if (p.position().distanceToSqr(lastPos) > 0.0004) {
+			// после телепорта не тянем полосу через всю карту
+			if (p.position().distanceToSqr(lastPos) > 64) TRAIL.clear();
+			TRAIL.addLast(new Point(p.position(), now));
 		}
 
 		wasOnGround = p.onGround();

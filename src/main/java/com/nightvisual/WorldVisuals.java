@@ -9,6 +9,9 @@ import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.client.renderer.rendertype.RenderTypes;
 import net.minecraft.client.renderer.state.BlockOutlineRenderState;
 import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.phys.HitResult;
+import net.minecraft.world.phys.shapes.VoxelShape;
 import net.minecraft.world.phys.Vec3;
 import org.joml.Matrix4f;
 
@@ -27,7 +30,10 @@ public final class WorldVisuals {
 
 		boolean hat = Config.INSTANCE.chinaHat && !mc.options.getCameraType().isFirstPerson()
 				&& !player.isInvisible();
-		if (!hat && Effects.CIRCLES.isEmpty()) return;
+		if (!hat && Effects.CIRCLES.isEmpty() && Effects.TRAIL.size() < 2) {
+			drawOutline(context);
+			return;
+		}
 
 		PoseStack matrices = context.matrices();
 		Vec3 camera = context.worldState().cameraRenderState.pos;
@@ -44,6 +50,8 @@ public final class WorldVisuals {
 			ring(buffer, m, circle.pos(), radius - 0.12f, 0f, radius, 0f, color, color);
 		}
 
+		trail(buffer, m, now);
+
 		if (hat) {
 			float partial = mc.getDeltaTracker().getGameTimeDeltaPartialTick(false);
 			Vec3 head = player.getPosition(partial).add(0, player.getBbHeight() + 0.02, 0);
@@ -52,6 +60,27 @@ public final class WorldVisuals {
 					Config.INSTANCE.argb(200), Config.INSTANCE.argb(110));
 		}
 		matrices.popPose();
+		drawOutline(context);
+	}
+
+	private static void trail(VertexConsumer buffer, Matrix4f m, long now) {
+		float life = Config.INSTANCE.trailTime * 1000f;
+		float height = Config.INSTANCE.trailHeight * Config.INSTANCE.trailSize;
+		Effects.Point prev = null;
+		for (Effects.Point point : Effects.TRAIL) {
+			if (prev != null) {
+				int c1 = Config.INSTANCE.argb((int) (170 * Math.max(0, 1 - (now - prev.time()) / life)));
+				int c2 = Config.INSTANCE.argb((int) (170 * Math.max(0, 1 - (now - point.time()) / life)));
+				Vec3 a = prev.pos(), b = point.pos();
+				float[][] v = {
+						{(float) a.x, (float) a.y + 0.05f, (float) a.z}, {(float) a.x, (float) a.y + height, (float) a.z},
+						{(float) b.x, (float) b.y + height, (float) b.z}, {(float) b.x, (float) b.y + 0.05f, (float) b.z}};
+				int[] c = {c1, c1, c2, c2};
+				for (int k = 0; k < 4; k++) buffer.addVertex(m, v[k][0], v[k][1], v[k][2]).setColor(c[k]);
+				for (int k = 3; k >= 0; k--) buffer.addVertex(m, v[k][0], v[k][1], v[k][2]).setColor(c[k]);
+			}
+			prev = point;
+		}
 	}
 
 	/** Кольцо или конус из четырёхугольников, видимый с обеих сторон. */
@@ -73,30 +102,38 @@ public final class WorldVisuals {
 		return new float[]{(float) (c.x + Math.cos(angle) * r), (float) (c.y + y), (float) (c.z + Math.sin(angle) * r)};
 	}
 
-	/** Заменяет стандартную обводку блока цветной. false = не рисовать ванильную. */
+	/** false = не рисовать ванильную обводку. */
 	private static boolean outline(WorldRenderContext context, BlockOutlineRenderState state) {
-		if (!Config.INSTANCE.blockOutline || state.shape().isEmpty()) return true;
+		return !Config.INSTANCE.blockOutline;
+	}
 
+	/** Своя обводка: рисуется поверх всего, поэтому снег и соседние блоки её не прячут. */
+	private static void drawOutline(WorldRenderContext context) {
+		Minecraft mc = Minecraft.getInstance();
+		if (!Config.INSTANCE.blockOutline || mc.level == null || mc.options.hideGui) return;
+		if (!(mc.hitResult instanceof BlockHitResult hit) || hit.getType() != HitResult.Type.BLOCK) return;
+		VoxelShape shape = mc.level.getBlockState(hit.getBlockPos()).getShape(mc.level, hit.getBlockPos());
+		if (shape.isEmpty()) return;
+
+		AABB box = shape.bounds().move(hit.getBlockPos()).inflate(0.003);
 		Vec3 camera = context.worldState().cameraRenderState.pos;
-		AABB box = state.shape().bounds().move(state.pos()).inflate(0.003);
 		PoseStack matrices = context.matrices();
 		matrices.pushPose();
 		matrices.translate(-camera.x, -camera.y, -camera.z);
 		Matrix4f m = matrices.last().pose();
-		VertexConsumer buffer = context.consumers().getBuffer(RenderTypes.debugFilledBox());
 
 		int color = Config.INSTANCE.argb(255);
 		double w = Config.INSTANCE.outlineWidth;
 		double[] xs = {box.minX, box.maxX};
 		double[] ys = {box.minY, box.maxY};
 		double[] zs = {box.minZ, box.maxZ};
-		// 12 рёбер куба в виде тонких брусков
-		for (double y : ys) for (double z : zs) cuboid(buffer, m, box.minX - w, y - w, z - w, box.maxX + w, y + w, z + w, color);
-		for (double x : xs) for (double z : zs) cuboid(buffer, m, x - w, box.minY - w, z - w, x + w, box.maxY + w, z + w, color);
-		for (double x : xs) for (double y : ys) cuboid(buffer, m, x - w, y - w, box.minZ - w, x + w, y + w, box.maxZ + w, color);
-
+		Overlay.draw(buffer -> {
+			// 12 рёбер куба в виде тонких брусков
+			for (double y : ys) for (double z : zs) cuboid(buffer, m, box.minX - w, y - w, z - w, box.maxX + w, y + w, z + w, color);
+			for (double x : xs) for (double z : zs) cuboid(buffer, m, x - w, box.minY - w, z - w, x + w, box.maxY + w, z + w, color);
+			for (double x : xs) for (double y : ys) cuboid(buffer, m, x - w, y - w, box.minZ - w, x + w, y + w, box.maxZ + w, color);
+		});
 		matrices.popPose();
-		return false;
 	}
 
 	private static void cuboid(VertexConsumer b, Matrix4f m, double x1, double y1, double z1,
