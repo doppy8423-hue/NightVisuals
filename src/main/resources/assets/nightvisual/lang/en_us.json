@@ -1,0 +1,21 @@
+{
+  "nightvisual.watermark": "Watermark",
+  "nightvisual.info": "FPS / ping / XYZ",
+  "nightvisual.armor": "Armor",
+  "nightvisual.effects": "Potion effects",
+  "nightvisual.hitParticles": "Hit particles",
+  "nightvisual.jumpCircle": "Jump circles",
+  "nightvisual.trail": "Trail",
+  "nightvisual.chinaHat": "China hat",
+  "nightvisual.crosshair": "Custom crosshair",
+  "nightvisual.blockOutline": "Block outline",
+  "nightvisual.handView": "Hand position",
+  "nightvisual.rainbow": "Rainbow color",
+  "nightvisual.title": "Night Visual",
+  "key.category.nightvisual.main": "Night Visual",
+  "key.nightvisual.menu": "Open menu",
+  "nightvisual.color": "Color",
+  "nightvisual.on": "ON",
+  "nightvisual.off": "OFF",
+  "nightvisual.done": "Done"
+}

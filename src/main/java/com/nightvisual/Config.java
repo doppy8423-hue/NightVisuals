@@ -1,0 +1,77 @@
+package com.nightvisual;
+
+import com.google.gson.Gson;
+import com.google.gson.GsonBuilder;
+import net.fabricmc.loader.api.FabricLoader;
+
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+
+/** Настройки, сохраняются в config/nightvisual.json */
+public class Config {
+	public boolean watermark = true;
+	public boolean info = true;
+	public boolean armor = true;
+	public boolean effects = true;
+	public boolean hitParticles = true;
+	public boolean jumpCircle = true;
+	public boolean trail = false;
+	public boolean chinaHat = true;
+	public boolean crosshair = true;
+	public boolean blockOutline = true;
+	public boolean handView = false;
+	public boolean rainbow = false;
+
+	public String name = "Night Visual";
+	public int color = 0x8A5CFF;
+	// сдвиг и размер предмета в руке (меняются прямо в json)
+	public float handX = 0.0f;
+	public float handY = -0.05f;
+	public float handZ = -0.15f;
+	public float handScale = 0.9f;
+	public float hitCount = 24;
+	public float hitSize = 1.2f;
+	public float circleRadius = 1.5f;
+	public float trailSize = 1.0f;
+	public float hatRadius = 0.6f;
+	public float hatHeight = 0.3f;
+	public float crossGap = 3;
+	public float crossLength = 4;
+	public float outlineWidth = 0.008f;
+
+	private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
+	private static final Path FILE = FabricLoader.getInstance().getConfigDir().resolve("nightvisual.json");
+	public static Config INSTANCE = load();
+
+	/** Текущий цвет без прозрачности (0xRRGGBB). */
+	public int rgb() {
+		if (!rainbow) return color & 0xFFFFFF;
+		float hue = (System.currentTimeMillis() % 4000L) / 4000f;
+		return java.awt.Color.HSBtoRGB(hue, 0.7f, 1f) & 0xFFFFFF;
+	}
+
+	public int argb(int alpha) {
+		return (alpha << 24) | rgb();
+	}
+
+	private static Config load() {
+		try {
+			if (Files.exists(FILE)) {
+				Config c = GSON.fromJson(Files.readString(FILE), Config.class);
+				if (c != null) return c;
+			}
+		} catch (IOException | RuntimeException e) {
+			System.err.println("[nightvisual] bad config: " + e);
+		}
+		return new Config();
+	}
+
+	public void save() {
+		try {
+			Files.writeString(FILE, GSON.toJson(this));
+		} catch (IOException e) {
+			System.err.println("[nightvisual] cannot save config: " + e);
+		}
+	}
+}

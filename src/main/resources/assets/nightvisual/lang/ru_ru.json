@@ -1,0 +1,21 @@
+{
+  "nightvisual.watermark": "Ватермарка",
+  "nightvisual.info": "FPS / пинг / XYZ",
+  "nightvisual.armor": "Броня",
+  "nightvisual.effects": "Эффекты зелий",
+  "nightvisual.hitParticles": "Частицы удара",
+  "nightvisual.jumpCircle": "Круги при прыжке",
+  "nightvisual.trail": "Трейл",
+  "nightvisual.chinaHat": "Китайская шляпа",
+  "nightvisual.crosshair": "Свой прицел",
+  "nightvisual.blockOutline": "Обводка блока",
+  "nightvisual.handView": "Положение рук",
+  "nightvisual.rainbow": "Радужный цвет",
+  "nightvisual.title": "Night Visual",
+  "key.category.nightvisual.main": "Night Visual",
+  "key.nightvisual.menu": "Открыть меню",
+  "nightvisual.color": "Цвет",
+  "nightvisual.on": "ВКЛ",
+  "nightvisual.off": "ВЫКЛ",
+  "nightvisual.done": "Готово"
+}

@@ -1,0 +1,12 @@
+{
+  "schemaVersion": 1,
+  "id": "nightvisual",
+  "version": "${version}",
+  "name": "Night Visual",
+  "description": "HUD, effects and cosmetics",
+  "license": "MIT",
+  "environment": "client",
+  "entrypoints": { "client": ["com.nightvisual.NightVisual"] },
+  "mixins": ["nightvisual.mixins.json"],
+  "depends": { "fabricloader": ">=0.18.1", "minecraft": "~1.21.11", "java": ">=21", "fabric-api": "*" }
+}
