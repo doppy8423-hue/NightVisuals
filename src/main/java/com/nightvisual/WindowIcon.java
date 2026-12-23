@@ -16,7 +16,7 @@ public final class WindowIcon {
 	public static void apply() {
 		long window = GLFW.glfwGetCurrentContext();
 		if (window == 0) return;
-		try (InputStream in = WindowIcon.class.getResourceAsStream("/assets/nightvisual/textures/logo.png")) {
+		try (InputStream in = WindowIcon.class.getResourceAsStream("/assets/nightvisual/textures/window.png")) {
 			if (in == null) return;
 			BufferedImage image = ImageIO.read(in);
 			int w = image.getWidth(), h = image.getHeight();

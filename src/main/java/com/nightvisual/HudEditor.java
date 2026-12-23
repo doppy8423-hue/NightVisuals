@@ -5,13 +5,8 @@ import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.network.chat.Component;
 
-import java.util.Map;
-
 /** Экран, где HUD перетаскивается мышкой. ESC — назад в меню. */
 public class HudEditor extends Screen {
-	private String moving;
-	private double grabX, grabY;
-
 	public HudEditor() {
 		super(Component.literal("HUD"));
 	}
@@ -43,29 +38,17 @@ public class HudEditor extends Screen {
 
 	@Override
 	public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
-		for (Map.Entry<String, int[]> entry : Hud.BOUNDS.entrySet()) {
-			int[] b = entry.getValue();
-			if (event.x() >= b[0] && event.x() < b[0] + b[2] && event.y() >= b[1] && event.y() < b[1] + b[3]) {
-				moving = entry.getKey();
-				grabX = event.x() - b[0];
-				grabY = event.y() - b[1];
-				return true;
-			}
-		}
-		return false;
+		return Hud.startDrag(event.x(), event.y());
 	}
 
 	@Override
 	public boolean mouseDragged(MouseButtonEvent event, double dx, double dy) {
-		if (moving == null) return false;
-		Config.INSTANCE.positions.put(moving, new float[]{
-				(float) ((event.x() - grabX) / width), (float) ((event.y() - grabY) / height)});
-		return true;
+		return Hud.drag(event.x(), event.y(), width, height);
 	}
 
 	@Override
 	public boolean mouseReleased(MouseButtonEvent event) {
-		moving = null;
+		Hud.stopDrag();
 		return true;
 	}
 

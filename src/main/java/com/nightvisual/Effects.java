@@ -7,7 +7,8 @@ import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.core.particles.DustParticleOptions;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.LivingEntity;
-import com.nightvisual.mixin.OptionAccessor;
+import net.minecraft.world.effect.MobEffectInstance;
+import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.phys.Vec3;
 
 import java.util.ArrayList;
@@ -57,20 +58,23 @@ public final class Effects {
 		ClientTickEvents.END_CLIENT_TICK.register(Effects::tick);
 	}
 
+	/** Gamma: незаметное ночное зрение только на твоём клиенте. */
 	private static void applyGamma(Minecraft mc) {
 		Config c = Config.INSTANCE;
-		OptionAccessor gamma = (OptionAccessor) (Object) mc.options.gamma();
-		if (c.gamma) {
-			if (!c.gammaApplied) {
-				c.previousGamma = Math.min(1.0, mc.options.gamma().get());
-				c.gammaApplied = true;
-				c.save();
-			}
-			if (mc.options.gamma().get() < 10.0) gamma.nightvisual$setValue(10.0);
-		} else if (c.gammaApplied) {
-			gamma.nightvisual$setValue(c.previousGamma);
+		// вернуть яркость, которую меняла версия 1.3
+		if (c.gammaApplied) {
+			mc.options.gamma().set(c.previousGamma);
 			c.gammaApplied = false;
 			c.save();
+		}
+		MobEffectInstance current = mc.player.getEffect(MobEffects.NIGHT_VISION);
+		boolean ours = current != null && !current.showIcon() && !current.isVisible();
+		if (c.gamma) {
+			if (current == null || (ours && current.getDuration() < 600)) {
+				mc.player.addEffect(new MobEffectInstance(MobEffects.NIGHT_VISION, 1200, 0, false, false, false));
+			}
+		} else if (ours) {
+			mc.player.removeEffect(MobEffects.NIGHT_VISION);
 		}
 	}
 

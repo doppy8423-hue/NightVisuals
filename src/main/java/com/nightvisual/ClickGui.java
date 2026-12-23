@@ -19,6 +19,9 @@ import java.util.function.Supplier;
 public class ClickGui extends Screen {
 	private record Slider(String ru, String en, float min, float max, Supplier<Float> get, Consumer<Float> set) {}
 
+	/** Переключатель внутри настроек; get == null — просто кнопка. */
+	private record Toggle(String ru, String en, BooleanSupplier get, Runnable flip) {}
+
 	private record Hex(Supplier<String> get, Consumer<String> set) {}
 
 	/** on == null: это кнопка или блок настроек, а не переключатель. */
@@ -30,6 +33,8 @@ public class ClickGui extends Screen {
 		final List<Slider> sliders;
 		Hex hex;
 		EditBox box;
+		final List<Toggle> toggles = new ArrayList<>();
+		boolean alwaysOpen;
 
 		Module(int category, String ru, String en, BooleanSupplier on, Runnable click, List<Slider> sliders) {
 			this.category = category;
@@ -41,9 +46,9 @@ public class ClickGui extends Screen {
 		}
 	}
 
-	private static final String[] RU = {"HUD", "Эффекты", "Косметика", "Убрать", "Оптимизация", "Тема", "Настройки"};
-	private static final String[] EN = {"HUD", "Effects", "Cosmetics", "Remove", "Optimization", "Theme", "Settings"};
-	private static final int THEME = 5;
+	private static final String[] RU = {"HUD", "Эффекты", "Косметика", "Misc", "Тема", "Настройки"};
+	private static final String[] EN = {"HUD", "Effects", "Cosmetics", "Misc", "Theme", "Settings"};
+	private static final int THEME = 4;
 	private static final int[] COLORS = {0x8A5CFF, 0x5B7CFF, 0x33B5FF, 0x3DDC97, 0xFFC233, 0xFF4D6D, 0xFF7AD9, 0xFFFFFF};
 	private static final int W = 400, H = 234, SIDE = 104, TOP = 28, ROW = 24, SLIDER = 18;
 
@@ -86,8 +91,8 @@ public class ClickGui extends Screen {
 		Module hitbox = add(2, "Хитбоксы", "Hitboxes", () -> c.hitbox, () -> c.hitbox = !c.hitbox,
 				new Slider("Дальность", "Range", 8, 64, () -> c.hitboxDistance, v -> c.hitboxDistance = Math.round(v)));
 		hitbox.hex = new Hex(() -> c.hitboxColor, v -> c.hitboxColor = v);
-		add(2, "Хитбокс: заливка", "Hitbox fill", () -> c.hitboxFill, () -> c.hitboxFill = !c.hitboxFill);
-		add(2, "Хитбокс: линия взгляда", "Hitbox eye line", () -> c.hitboxEye, () -> c.hitboxEye = !c.hitboxEye);
+		toggle(hitbox, "Заливка", "Fill", () -> c.hitboxFill, () -> c.hitboxFill = !c.hitboxFill);
+		toggle(hitbox, "Линия взгляда", "Eye line", () -> c.hitboxEye, () -> c.hitboxEye = !c.hitboxEye);
 		add(2, "Китайская шляпа", "China hat", () -> c.chinaHat, () -> c.chinaHat = !c.chinaHat,
 				new Slider("Радиус", "Radius", 0.3f, 1.2f, () -> c.hatRadius, v -> c.hatRadius = v),
 				new Slider("Высота", "Height", 0.05f, 0.8f, () -> c.hatHeight, v -> c.hatHeight = v));
@@ -103,45 +108,58 @@ public class ClickGui extends Screen {
 				new Slider("Z", "Z", -0.8f, 0.4f, () -> c.handZ, v -> c.handZ = v),
 				new Slider("Размер", "Scale", 0.4f, 1.5f, () -> c.handScale, v -> c.handScale = v));
 
-		add(3, "Огонь на экране", "Fire overlay", () -> c.noFire, () -> c.noFire = !c.noFire);
-		add(3, "Вода на экране", "Water overlay", () -> c.noWater, () -> c.noWater = !c.noWater);
-		add(3, "Тыква, виньетка и тд", "Pumpkin, vignette etc.", () -> c.noOverlays, () -> c.noOverlays = !c.noOverlays);
-		add(3, "Таблица справа", "Scoreboard", () -> c.noScoreboard, () -> c.noScoreboard = !c.noScoreboard);
-		add(3, "Боссбар", "Boss bar", () -> c.noBossbar, () -> c.noBossbar = !c.noBossbar);
-		add(3, "Значки эффектов", "Effect icons", () -> c.noEffectIcons, () -> c.noEffectIcons = !c.noEffectIcons);
-		add(3, "Тряска при уроне", "Hurt shake", () -> c.noHurtCam, () -> c.noHurtCam = !c.noHurtCam);
+		Module opt = add(3, "Оптимизация", "Optimization", null, () -> {},
+				new Slider("Дальность мобов", "Mob range", 16, 96, () -> c.mobDistance, v -> c.mobDistance = Math.round(v)));
+		toggle(opt, "Режим «Слабый ПК»", "Low-end PC preset", null, ClickGui::lowPreset);
+		toggle(opt, "Убрать частицы", "No particles", () -> c.noParticles, () -> c.noParticles = !c.noParticles);
+		toggle(opt, "Без частиц ломания", "No break particles", () -> c.noBreakParticles, () -> c.noBreakParticles = !c.noBreakParticles);
+		toggle(opt, "Без дождя и снега", "No rain and snow", () -> c.noWeather, () -> c.noWeather = !c.noWeather);
+		toggle(opt, "Без облаков", "No clouds", () -> c.noClouds, () -> c.noClouds = !c.noClouds);
+		toggle(opt, "Скрыть стойки и рамки", "Hide stands and frames", () -> c.noStands, () -> c.noStands = !c.noStands);
+		toggle(opt, "Скрыть дальних мобов", "Hide far mobs", () -> c.noFarMobs, () -> c.noFarMobs = !c.noFarMobs);
 
-		add(4, "Режим «Слабый ПК»", "Low-end PC preset", null, ClickGui::lowPreset);
-		add(4, "Убрать частицы", "No particles", () -> c.noParticles, () -> c.noParticles = !c.noParticles);
-		add(4, "Без частиц ломания", "No block break particles", () -> c.noBreakParticles, () -> c.noBreakParticles = !c.noBreakParticles);
-		add(4, "Без дождя и снега", "No rain and snow", () -> c.noWeather, () -> c.noWeather = !c.noWeather);
-		add(4, "Без облаков", "No clouds", () -> c.noClouds, () -> c.noClouds = !c.noClouds);
-		add(4, "Скрыть стойки и рамки", "Hide stands and frames", () -> c.noStands, () -> c.noStands = !c.noStands);
-		add(4, "Скрыть дальних мобов", "Hide far mobs", () -> c.noFarMobs, () -> c.noFarMobs = !c.noFarMobs,
-				new Slider("Дальность", "Range", 16, 96, () -> c.mobDistance, v -> c.mobDistance = Math.round(v)));
+		Module rem = add(3, "Убрать с экрана", "Removals", null, () -> {});
+		toggle(rem, "Огонь", "Fire", () -> c.noFire, () -> c.noFire = !c.noFire);
+		toggle(rem, "Вода", "Water", () -> c.noWater, () -> c.noWater = !c.noWater);
+		toggle(rem, "Тыква и виньетка", "Pumpkin and vignette", () -> c.noOverlays, () -> c.noOverlays = !c.noOverlays);
+		toggle(rem, "Таблица справа", "Scoreboard", () -> c.noScoreboard, () -> c.noScoreboard = !c.noScoreboard);
+		toggle(rem, "Боссбар", "Boss bar", () -> c.noBossbar, () -> c.noBossbar = !c.noBossbar);
+		toggle(rem, "Значки эффектов", "Effect icons", () -> c.noEffectIcons, () -> c.noEffectIcons = !c.noEffectIcons);
+		toggle(rem, "Тряска при уроне", "Hurt shake", () -> c.noHurtCam, () -> c.noHurtCam = !c.noHurtCam);
 
 		add(THEME, "Радужный цвет", "Rainbow", () -> c.rainbow, () -> c.rainbow = !c.rainbow);
 		Module color = add(THEME, "Свой цвет (HEX)", "Custom color (HEX)", null, () -> {});
+		color.alwaysOpen = true;
 		color.hex = new Hex(() -> String.format("#%06X", c.color & 0xFFFFFF), v -> c.color = Config.hex(v));
 
-		add(6, "Язык: Русский", "Language: English", null, () -> c.english = !c.english);
-		add(6, "Своё главное меню", "Custom main menu", () -> c.customMenu, () -> {
+		add(5, "Язык: Русский", "Language: English", null, () -> c.english = !c.english);
+		add(5, "Своё главное меню", "Custom main menu", () -> c.customMenu, () -> {
 			c.customMenu = !c.customMenu;
 			NightTitle.useVanilla = false;
 		});
-		add(6, "Интро при входе", "Join intro", () -> c.intro, () -> c.intro = !c.intro);
-		add(6, "Редактировать HUD", "Edit HUD", null, () -> Minecraft.getInstance().setScreen(new HudEditor()));
-		add(6, "Сбросить позиции HUD", "Reset HUD positions", null, () -> c.positions.clear());
-		add(6, "Внешний вид", "Appearance", null, () -> {},
+		add(5, "Интро при входе", "Join intro", () -> c.intro, () -> c.intro = !c.intro);
+		add(5, "Редактировать HUD", "Edit HUD", null, () -> Minecraft.getInstance().setScreen(new HudEditor()));
+		add(5, "Сбросить позиции HUD", "Reset HUD positions", null, () -> c.positions.clear());
+		Module look = add(5, "Внешний вид", "Appearance", null, () -> {},
 				new Slider("Меню", "Menu", 0.25f, 1, () -> c.guiAlpha, v -> c.guiAlpha = v),
 				new Slider("HUD фон", "HUD bg", 0.1f, 1, () -> c.hudAlpha, v -> c.hudAlpha = v),
 				new Slider("Углы HUD", "Corners", 0, 12, () -> c.hudRound, v -> c.hudRound = Math.round(v)));
+		look.alwaysOpen = true;
 	}
 
 	private Module add(int cat, String ru, String en, BooleanSupplier on, Runnable click, Slider... sliders) {
 		Module m = new Module(cat, ru, en, on, click, List.of(sliders));
 		modules.add(m);
 		return m;
+	}
+
+	private void toggle(Module m, String ru, String en, BooleanSupplier get, Runnable flip) {
+		m.toggles.add(new Toggle(ru, en, get, flip));
+	}
+
+	/** Есть ли что раскрывать. */
+	private static boolean expandable(Module m) {
+		return !m.sliders.isEmpty() || !m.toggles.isEmpty() || m.hex != null;
 	}
 
 	/** Отключает всё тяжёлое и ставит прорисовку на 6 чанков. */
@@ -179,14 +197,13 @@ public class ClickGui extends Screen {
 		return (height - H) / 2 + offsetY;
 	}
 
-	/** Блок настроек без переключателя (и не кнопка) всегда раскрыт. */
 	private boolean open(Module m) {
-		return m == expanded || (m.on == null && (!m.sliders.isEmpty() || m.hex != null));
+		return m.alwaysOpen || m == expanded;
 	}
 
 	private int rowHeight(Module m) {
 		if (!open(m)) return ROW;
-		return ROW + m.sliders.size() * SLIDER + (m.hex != null ? SLIDER + 2 : 0);
+		return ROW + (m.toggles.size() + m.sliders.size()) * SLIDER + (m.hex != null ? SLIDER + 2 : 0);
 	}
 
 	private int contentHeight() {
@@ -236,7 +253,7 @@ public class ClickGui extends Screen {
 		Ui.text(g, Lang.t(RU[category], EN[category]), x + SIDE + 12, y + 10, 0xFFF2F2F7);
 		String hint = Lang.t("ЛКМ вкл  ·  ПКМ настройки", "LMB toggle  ·  RMB settings");
 		Ui.text(g, hint, x + W - 10 - Ui.width(hint), y + 10, 0xFF77778A);
-		Ui.text(g, "v1.3.4", x + 14, y + H - 17, 0xFF5F5F72);
+		Ui.text(g, "v1.4.1", x + 14, y + H - 17, 0xFF5F5F72);
 
 		float marker = animate("tab", category * 22);
 		Ui.round(g, x + 10, y + TOP + 7 + Math.round(marker), SIDE - 15, 20, 7, Ui.mix(bg(0xFF181821), accent, 0.25f));
@@ -262,18 +279,30 @@ public class ClickGui extends Screen {
 			if (m.on != null) {
 				Ui.round(g, tx, my + 6, 24, 12, 6, Ui.mix(0xFF30303D, accent, on));
 				Ui.round(g, tx + 2 + Math.round(12 * on), my + 8, 8, 8, 4, 0xFFFFFFFF);
-				if (!m.sliders.isEmpty() || m.hex != null) {
+				if (expandable(m)) {
 					Ui.text(g, m == expanded ? "-" : "+", tx - 14, my + 8, 0xFF8B8B9E);
 				}
-			} else if (!open(m)) {
-				Ui.text(g, "›", tx + 16, my + 8, accent);
+			} else if (!m.alwaysOpen) {
+				Ui.text(g, expandable(m) ? (m == expanded ? "-" : "+") : "›", tx + 16, my + 8, accent);
 			}
 			if (open(m)) {
 				int sy = my + ROW;
+				for (Toggle t : m.toggles) {
+					if (t.get == null) {
+						Ui.round(g, mx + 8, sy, mw - 16, 15, 6, Ui.mix(0xFF191922, accent, 0.45f));
+						Ui.text(g, Lang.t(t.ru, t.en), mx + 16, sy + 4, 0xFFFFFFFF);
+					} else {
+						float v = animate("t" + t.en, t.get.getAsBoolean() ? 1 : 0);
+						Ui.text(g, Lang.t(t.ru, t.en), mx + 12, sy + 4, Ui.mix(0xFF9A9AAE, 0xFFFFFFFF, v));
+						Ui.round(g, mx + mw - 32, sy + 3, 20, 10, 5, Ui.mix(0xFF30303D, accent, v));
+						Ui.round(g, mx + mw - 30 + Math.round(10 * v), sy + 5, 6, 6, 3, 0xFFFFFFFF);
+					}
+					sy += SLIDER;
+				}
 				for (Slider s : m.sliders) {
 					float value = s.get.get();
 					float t = Math.max(0, Math.min(1, (value - s.min) / (s.max - s.min)));
-					int bx = mx + 72, bw = mw - 120;
+					int bx = mx + 104, bw = mw - 152;
 					Ui.text(g, Lang.t(s.ru, s.en), mx + 12, sy + 4, 0xFF9A9AAE);
 					Ui.round(g, bx, sy + 7, bw, 3, 1, 0xFF30303D);
 					Ui.round(g, bx, sy + 7, (int) (bw * t), 3, 1, accent);
@@ -339,9 +368,11 @@ public class ClickGui extends Screen {
 		for (Module m : modules) {
 			if (m.category != category) continue;
 			if (inside(px, py, mx, my, mw, ROW)) {
-				if (button == 0) {
+				if (button == 0 && (m.on != null || !expandable(m))) {
 					m.click.run();
-				} else if (button == 1 && m.on != null && (!m.sliders.isEmpty() || m.hex != null)) {
+				}
+				boolean header = m.on == null && !m.alwaysOpen;
+				if ((button == 1 || header) && expandable(m)) {
 					expanded = expanded == m ? null : m;
 					clampScroll();
 				}
@@ -349,6 +380,13 @@ public class ClickGui extends Screen {
 			}
 			if (open(m) && button == 0) {
 				int sy = my + ROW;
+				for (Toggle t : m.toggles) {
+					if (inside(px, py, mx, sy, mw, SLIDER)) {
+						t.flip.run();
+						return true;
+					}
+					sy += SLIDER;
+				}
 				for (Slider s : m.sliders) {
 					if (inside(px, py, mx, sy, mw, SLIDER)) {
 						dragging = s;
@@ -372,7 +410,7 @@ public class ClickGui extends Screen {
 	}
 
 	private void slide(double px) {
-		int bx = left() + SIDE + 8 + 72, bw = W - SIDE - 16 - 120;
+		int bx = left() + SIDE + 8 + 104, bw = W - SIDE - 16 - 152;
 		float t = (float) Math.max(0, Math.min(1, (px - bx) / bw));
 		dragging.set.accept(dragging.min + t * (dragging.max - dragging.min));
 	}

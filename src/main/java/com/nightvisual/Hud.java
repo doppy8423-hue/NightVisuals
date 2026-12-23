@@ -7,10 +7,14 @@ import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Gui;
 import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.screens.ChatScreen;
+import net.minecraft.client.player.AbstractClientPlayer;
 import net.minecraft.client.multiplayer.PlayerInfo;
 import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.effect.MobEffectInstance;
+import net.minecraft.world.effect.MobEffects;
+import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.entity.EquipmentSlot;
@@ -32,6 +36,61 @@ public final class Hud {
 
 	/** Где сейчас нарисованы элементы {x, y, w, h} — нужно для перетаскивания. */
 	public static final Map<String, int[]> BOUNDS = new LinkedHashMap<>();
+
+	/** Общая ширина левой колонки, чтобы панели стояли ровно. */
+	private static int column = 130;
+	private static String moving;
+	private static double grabX, grabY;
+	private static float shownHealth = 1, lagHealth = 1;
+
+	/** Начать перетаскивание, если под курсором есть элемент HUD. */
+	public static boolean startDrag(double px, double py) {
+		for (var entry : BOUNDS.entrySet()) {
+			int[] b = entry.getValue();
+			if (px >= b[0] && px < b[0] + b[2] && py >= b[1] && py < b[1] + b[3]) {
+				moving = entry.getKey();
+				grabX = px - b[0];
+				grabY = py - b[1];
+				return true;
+			}
+		}
+		return false;
+	}
+
+	/** Тащит элемент и «прилипает» к краям экрана и соседним элементам. */
+	public static boolean drag(double px, double py, int screenW, int screenH) {
+		int[] self = moving == null ? null : BOUNDS.get(moving);
+		if (self == null) return false;
+		int w = self[2], h = self[3];
+		List<Integer> xs = new ArrayList<>(List.of(6, screenW - w - 6, (screenW - w) / 2));
+		List<Integer> ys = new ArrayList<>(List.of(6, screenH - h - 6, (screenH - h) / 2));
+		BOUNDS.forEach((id, b) -> {
+			if (id.equals(moving)) return;
+			xs.add(b[0]);
+			xs.add(b[0] + b[2] - w);
+			ys.add(b[1]);
+			ys.add(b[1] + b[3] + 4);
+			ys.add(b[1] - h - 4);
+		});
+		int x = snap((int) Math.round(px - grabX), xs);
+		int y = snap((int) Math.round(py - grabY), ys);
+		Config.INSTANCE.positions.put(moving, new float[]{x / (float) screenW, y / (float) screenH});
+		return true;
+	}
+
+	private static int snap(int value, List<Integer> points) {
+		for (int point : points) {
+			if (Math.abs(value - point) <= 4) return point;
+		}
+		return value;
+	}
+
+	public static void stopDrag() {
+		if (moving != null) {
+			moving = null;
+			Config.INSTANCE.save();
+		}
+	}
 
 	public static void register() {
 		HudElementRegistry.attachElementBefore(VanillaHudElements.CHAT, NightVisual.id("hud"), Hud::render);
@@ -99,6 +158,7 @@ public final class Hud {
 		Config cfg = Config.INSTANCE;
 		int accent = cfg.argb(255);
 
+		column = 130;
 		if (cfg.watermark) watermark(g, mc, cfg, accent);
 		if (cfg.info) coords(g, mc, accent);
 		if (cfg.effects) effects(g, mc, accent);
@@ -106,6 +166,16 @@ public final class Hud {
 		if (cfg.keys) keys(g, mc, accent);
 		if (cfg.targetHud) target(g, mc, accent);
 		if (cfg.moduleList) modules(g, cfg, accent);
+		// в чате показываем рамки: элементы можно таскать
+		if (mc.screen instanceof ChatScreen) {
+			for (int[] b : BOUNDS.values()) {
+				int c = cfg.argb(0x90);
+				g.fill(b[0], b[1] - 1, b[0] + b[2], b[1], c);
+				g.fill(b[0], b[1] + b[3], b[0] + b[2], b[1] + b[3] + 1, c);
+				g.fill(b[0] - 1, b[1], b[0], b[1] + b[3], c);
+				g.fill(b[0] + b[2], b[1], b[0] + b[2] + 1, b[1] + b[3], c);
+			}
+		}
 	}
 
 	private static void watermark(GuiGraphics g, Minecraft mc, Config cfg, int accent) {
@@ -116,7 +186,8 @@ public final class Hud {
 		}
 		String stats = mc.getFps() + " fps   " + ping + " ms";
 		int nameWidth = Ui.width(cfg.name);
-		int w = nameWidth + Ui.width(stats) + 34;
+		int w = Math.max(130, (nameWidth + Ui.width(stats) + 34 + 7) / 8 * 8);
+		column = w;
 		int[] b = place(g, "watermark", w, 18, 6, 6);
 		int x = b[0], y = b[1];
 		panel(g, x, y, w, 18);
@@ -129,8 +200,8 @@ public final class Hud {
 	private static void coords(GuiGraphics g, Minecraft mc, int accent) {
 		String text = String.format("%d  %d  %d", mc.player.blockPosition().getX(),
 				mc.player.blockPosition().getY(), mc.player.blockPosition().getZ());
-		int w = Ui.width(text) + 36;
-		int[] b = place(g, "coords", w, 18, 6, g.guiHeight() - 40);
+		int w = Math.max(column, Ui.width(text) + 36);
+		int[] b = place(g, "coords", w, 18, 6, 28);
 		panel(g, b[0], b[1], w, 18);
 		Ui.text(g, "XYZ", b[0] + 7, b[1] + 5, accent);
 		Ui.text(g, text, b[0] + 29, b[1] + 5, TEXT);
@@ -139,7 +210,9 @@ public final class Hud {
 	private static void effects(GuiGraphics g, Minecraft mc, int accent) {
 		List<String[]> rows = new ArrayList<>();
 		List<MobEffectInstance> list = new ArrayList<>(mc.player.getActiveEffects());
-		int w = 100;
+		// скрытое ночное зрение от Gamma не показываем
+		list.removeIf(e -> e.getEffect().equals(MobEffects.NIGHT_VISION) && !e.showIcon());
+		int w = column;
 		for (MobEffectInstance e : list) {
 			String name = e.getEffect().value().getDisplayName().getString() + " " + (e.getAmplifier() + 1);
 			String time = "∞";
@@ -153,7 +226,7 @@ public final class Hud {
 		if (rows.isEmpty() && !editing) return;
 
 		int h = 18 + rows.size() * 14 + 3;
-		int[] b = place(g, "effects", w, h, 6, 30);
+		int[] b = place(g, "effects", w, h, 6, 50);
 		int x = b[0], y = b[1];
 		panel(g, x, y, w, h);
 		Ui.text(g, Lang.t("Эффекты", "Effects"), x + 7, y + 5, TEXT);
@@ -175,19 +248,31 @@ public final class Hud {
 		if (items.isEmpty() && editing) items.add(new ItemStack(Items.DIAMOND_CHESTPLATE));
 		if (items.isEmpty()) return;
 
-		int w = items.size() * 22 + 6;
-		int[] b = place(g, "armor", w, 28, g.guiWidth() / 2 + 98, g.guiHeight() - 30);
+		int w = items.size() * 28 + 6;
+		int[] b = place(g, "armor", w, 40, g.guiWidth() / 2 + 98, g.guiHeight() - 44);
 		int x = b[0], y = b[1];
-		panel(g, x, y, w, 28);
+		panel(g, x, y, w, 40);
 		for (int i = 0; i < items.size(); i++) {
 			ItemStack stack = items.get(i);
-			int ix = x + 6 + i * 22;
-			g.renderItem(stack, ix, y + 4);
-			if (stack.isDamageableItem()) {
-				float left = 1f - stack.getDamageValue() / (float) stack.getMaxDamage();
-				Ui.round(g, ix, y + 22, 16, 2, 1, 0xFF33333F);
-				Ui.round(g, ix, y + 22, Math.round(16 * left), 2, 1, left > 0.3f ? accent : 0xFFFF4D6D);
-			}
+			int ix = x + 4 + i * 28;
+			Ui.round(g, ix, y + 4, 26, 32, 5, 0x40FFFFFF);
+			// иконка чуть крупнее обычной
+			g.pose().pushMatrix();
+			g.pose().translate(ix + 3, y + 5);
+			g.pose().scale(1.25f);
+			g.renderItem(stack, 0, 0);
+			g.pose().popMatrix();
+
+			float left = stack.isDamageableItem()
+					? 1f - stack.getDamageValue() / (float) stack.getMaxDamage() : 1f;
+			// неломаемые вещи (частые в китах) помечаем знаком бесконечности
+			String label = stack.isDamageableItem() ? Math.round(left * 100) + "%" : "∞";
+			int color = left > 0.5f ? 0xFF7CFFB0 : left > 0.25f ? 0xFFFFC233 : 0xFFFF4D6D;
+			g.pose().pushMatrix();
+			g.pose().translate(ix + 13, y + 27);
+			g.pose().scale(0.75f);
+			Ui.text(g, label, -Ui.width(label) / 2, 0, color);
+			g.pose().popMatrix();
 		}
 	}
 
@@ -203,23 +288,62 @@ public final class Hud {
 	}
 
 	private static void target(GuiGraphics g, Minecraft mc, int accent) {
+		long now = System.currentTimeMillis();
+		// цель: на кого смотришь в упор или кого недавно ударил
+		if (mc.crosshairPickEntity instanceof LivingEntity looked && !looked.isInvisible()
+				&& looked.getType() != EntityType.ARMOR_STAND) {
+			if (looked != Effects.target) shownHealth = lagHealth = looked.getHealth() / looked.getMaxHealth();
+			Effects.target = looked;
+			Effects.targetTime = now;
+		}
 		LivingEntity entity = Effects.target;
-		boolean alive = entity != null && entity.isAlive() && !entity.isInvisible()
-				&& System.currentTimeMillis() - Effects.targetTime < 4000;
-		if (!alive && !editing) return;
+		boolean alive = entity != null && entity.isAlive() && !entity.isInvisible() && now - Effects.targetTime < 3000;
+		if (!alive && !editing && !(mc.screen instanceof ChatScreen)) return;
 		if (!alive) entity = mc.player;
 
-		String name = entity.getDisplayName().getString();
 		float health = entity.getHealth();
 		float part = Math.max(0, Math.min(1, health / entity.getMaxHealth()));
-		int w = Math.max(120, Ui.width(name) + 20);
-		int[] b = place(g, "target", w, 34, g.guiWidth() / 2 + 20, g.guiHeight() / 2 + 20);
+		shownHealth += (part - shownHealth) * 0.2f;
+		lagHealth = Math.max(shownHealth, lagHealth + (part - lagHealth) * 0.04f);
+
+		List<ItemStack> gear = new ArrayList<>();
+		for (EquipmentSlot slot : new EquipmentSlot[]{EquipmentSlot.MAINHAND, EquipmentSlot.HEAD,
+				EquipmentSlot.CHEST, EquipmentSlot.LEGS, EquipmentSlot.FEET, EquipmentSlot.OFFHAND}) {
+			ItemStack stack = entity.getItemBySlot(slot);
+			if (!stack.isEmpty()) gear.add(stack);
+		}
+
+		String name = entity.getName().getString();
+		int w = Math.max(150, Ui.width(name) + 54);
+		int h = gear.isEmpty() ? 46 : 64;
+		int[] b = place(g, "target", w, h, g.guiWidth() / 2 + 20, g.guiHeight() / 2 + 16);
 		int x = b[0], y = b[1];
-		panel(g, x, y, w, 34);
-		Ui.text(g, name, x + 9, y + 7, TEXT);
-		Ui.text(g, String.format("%.1f HP", health), x + 9, y + 18, DIM);
-		Ui.round(g, x + 9, y + 28, w - 18, 3, 1, 0xFF33333F);
-		Ui.round(g, x + 9, y + 28, Math.round((w - 18) * part), 3, 1, accent);
+		panel(g, x, y, w, h);
+
+		if (entity instanceof AbstractClientPlayer player) {
+			Identifier skin = player.getSkin().body().texturePath();
+			g.blit(RenderPipelines.GUI_TEXTURED, skin, x + 7, y + 7, 8, 8, 32, 32, 8, 8, 64, 64, -1);
+			g.blit(RenderPipelines.GUI_TEXTURED, skin, x + 7, y + 7, 40, 8, 32, 32, 8, 8, 64, 64, -1);
+		} else {
+			Ui.logo(g, x + 7, y + 7, 32);
+		}
+
+		Ui.text(g, name, x + 46, y + 8, TEXT);
+		String info = String.format("%.1f HP", health);
+		if (entity.getAbsorptionAmount() > 0) info += String.format("  +%.1f", entity.getAbsorptionAmount());
+		Ui.text(g, info, x + 46, y + 20, DIM);
+		if (entity != mc.player) {
+			String distance = String.format("%.1f m", mc.player.distanceTo(entity));
+			Ui.text(g, distance, x + w - 8 - Ui.width(distance), y + 20, DIM);
+		}
+		int bar = w - 54;
+		Ui.round(g, x + 46, y + 33, bar, 5, 2, 0xFF2A2A36);
+		Ui.round(g, x + 46, y + 33, Math.round(bar * lagHealth), 5, 2, 0x99FFFFFF);
+		Ui.round(g, x + 46, y + 33, Math.round(bar * shownHealth), 5, 2, accent);
+		for (int i = 0; i < gear.size(); i++) {
+			g.renderItem(gear.get(i), x + 8 + i * 20, y + 44);
+			g.renderItemDecorations(mc.font, gear.get(i), x + 8 + i * 20, y + 44);
+		}
 	}
 
 	private static void modules(GuiGraphics g, Config c, int accent) {

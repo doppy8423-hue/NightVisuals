@@ -27,7 +27,7 @@ public class NightVisual implements ClientModInitializer {
 			}
 			// подменяем ванильное главное меню своим
 			if (Config.INSTANCE.customMenu && !NightTitle.useVanilla && client.screen != null
-					&& client.screen.getClass() == TitleScreen.class) {
+					&& client.screen instanceof TitleScreen) {
 				client.setScreen(new NightTitle());
 			}
 		});
@@ -36,6 +36,7 @@ public class NightVisual implements ClientModInitializer {
 		Effects.register();
 		WorldVisuals.register();
 		Intro.register();
+		ChatDrag.register();
 	}
 
 	public static Identifier id(String path) {
