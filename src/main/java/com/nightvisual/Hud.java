@@ -33,6 +33,7 @@ public final class Hud {
 	public static boolean editing;
 	private static final int TEXT = 0xFFF2F2F7;
 	private static final int DIM = 0xFF9A9AAE;
+	private static final Identifier RING = NightVisual.id("textures/ring.png");
 
 	/** Где сейчас нарисованы элементы {x, y, w, h} — нужно для перетаскивания. */
 	public static final Map<String, int[]> BOUNDS = new LinkedHashMap<>();
@@ -104,10 +105,10 @@ public final class Hud {
 			}
 		});
 
-		hideable(VanillaHudElements.SCOREBOARD, () -> Config.INSTANCE.noScoreboard);
-		hideable(VanillaHudElements.BOSS_BAR, () -> Config.INSTANCE.noBossbar);
-		hideable(VanillaHudElements.STATUS_EFFECTS, () -> Config.INSTANCE.noEffectIcons);
-		hideable(VanillaHudElements.MISC_OVERLAYS, () -> Config.INSTANCE.noOverlays);
+		hideable(VanillaHudElements.SCOREBOARD, () -> Config.INSTANCE.removals && Config.INSTANCE.noScoreboard);
+		hideable(VanillaHudElements.BOSS_BAR, () -> Config.INSTANCE.removals && Config.INSTANCE.noBossbar);
+		hideable(VanillaHudElements.STATUS_EFFECTS, () -> Config.INSTANCE.removals && Config.INSTANCE.noEffectIcons);
+		hideable(VanillaHudElements.MISC_OVERLAYS, () -> Config.INSTANCE.removals && Config.INSTANCE.noOverlays);
 	}
 
 	/** Оборачивает ванильный элемент: не рисует его, если включено «убрать». */
@@ -127,6 +128,43 @@ public final class Hud {
 		g.fill(x + gap + 1, y, x + gap + 1 + len, y + 1, c);
 		g.fill(x, y - gap - len, x + 1, y - gap, c);
 		g.fill(x, y + gap + 1, x + 1, y + gap + 1 + len, c);
+	}
+
+	/** Размер элемента: общий ползунок, умноженный на свой размер (колесо мыши). */
+	private static float scale(String id) {
+		float s = Config.INSTANCE.hudScale * Config.INSTANCE.sizes.getOrDefault(id, 1f);
+		return Math.max(0.4f, Math.min(2f, s));
+	}
+
+	/** Колесо мыши над элементом меняет его размер. */
+	public static boolean resize(double px, double py, double amount) {
+		if (amount == 0) return false;
+		for (var entry : BOUNDS.entrySet()) {
+			int[] b = entry.getValue();
+			if (px >= b[0] && px < b[0] + b[2] && py >= b[1] && py < b[1] + b[3]) {
+				float s = Config.INSTANCE.sizes.getOrDefault(entry.getKey(), 1f) + (amount > 0 ? 0.05f : -0.05f);
+				Config.INSTANCE.sizes.put(entry.getKey(), Math.max(0.5f, Math.min(1.8f, s)));
+				Config.INSTANCE.save();
+				return true;
+			}
+		}
+		return false;
+	}
+
+	private static int scaled(int value, String id) {
+		return Math.round(value * scale(id));
+	}
+
+	/** Ставит элемент на место и включает его масштаб: дальше рисуем от точки (0, 0). */
+	private static void begin(GuiGraphics g, String id, int w, int h, int defX, int defY) {
+		int[] b = place(g, id, scaled(w, id), scaled(h, id), defX, defY);
+		g.pose().pushMatrix();
+		g.pose().translate(b[0], b[1]);
+		g.pose().scale(scale(id));
+	}
+
+	private static void end(GuiGraphics g) {
+		g.pose().popMatrix();
 	}
 
 	/** Позиция элемента: сохранённая или стандартная, всегда в пределах экрана. */
@@ -198,8 +236,8 @@ public final class Hud {
 		int nickW = 20 + Math.max(Ui.width(nick), Ui.width("Night Team"));
 		int w = 30 + brand + timeW + fpsW + msW + nickW + 4 * 13 + 10;
 
-		int[] b = place(g, "bar", w, 22, (g.guiWidth() - w) / 2, 5);
-		int x = b[0], y = b[1];
+		begin(g, "bar", w, 22, (g.guiWidth() - scaled(w, "bar")) / 2, 5);
+		int x = 0, y = 0;
 		Ui.round(g, x - 1, y - 1, w + 2, 24, 12, cfg.argb(0x40));
 		Ui.round(g, x, y, w, 22, 11, panelColor());
 
@@ -243,6 +281,7 @@ public final class Hud {
 		g.pose().scale(0.7f);
 		Ui.text(g, "Night Team", 0, 0, DIM);
 		g.pose().popMatrix();
+		end(g);
 	}
 
 	private static int separator(GuiGraphics g, int x, int y) {
@@ -261,10 +300,11 @@ public final class Hud {
 		String text = String.format("%d  %d  %d", mc.player.blockPosition().getX(),
 				mc.player.blockPosition().getY(), mc.player.blockPosition().getZ());
 		int w = Math.max(column, Ui.width(text) + 36);
-		int[] b = place(g, "coords", w, 18, 6, 6);
-		panel(g, b[0], b[1], w, 18);
-		Ui.text(g, "XYZ", b[0] + 7, b[1] + 5, accent);
-		Ui.text(g, text, b[0] + 29, b[1] + 5, TEXT);
+		begin(g, "coords", w, 18, 6, 6);
+		panel(g, 0, 0, w, 18);
+		Ui.text(g, "XYZ", 7, 5, accent);
+		Ui.text(g, text, 29, 5, TEXT);
+		end(g);
 	}
 
 	private static void effects(GuiGraphics g, Minecraft mc, int accent) {
@@ -286,8 +326,8 @@ public final class Hud {
 		if (rows.isEmpty() && !editing) return;
 
 		int h = 18 + rows.size() * 14 + 3;
-		int[] b = place(g, "effects", w, h, 6, 28);
-		int x = b[0], y = b[1];
+		begin(g, "effects", w, h, 6, 10 + scaled(18, "coords"));
+		int x = 0, y = 0;
 		panel(g, x, y, w, h);
 		Ui.text(g, Lang.t("Эффекты", "Effects"), x + 7, y + 5, TEXT);
 		Ui.round(g, x + 7, y + 16, w - 14, 1, 0, accent);
@@ -297,6 +337,7 @@ public final class Hud {
 			Ui.text(g, rows.get(i)[0], x + 21, ry + 1, TEXT);
 			Ui.text(g, rows.get(i)[1], x + w - 7 - Ui.width(rows.get(i)[1]), ry + 1, DIM);
 		}
+		end(g);
 	}
 
 	private static void armor(GuiGraphics g, Minecraft mc, int accent) {
@@ -308,43 +349,39 @@ public final class Hud {
 		if (items.isEmpty() && editing) items.add(new ItemStack(Items.DIAMOND_CHESTPLATE));
 		if (items.isEmpty()) return;
 
-		int w = items.size() * 28 + 6;
-		int[] b = place(g, "armor", w, 40, g.guiWidth() / 2 + 98, g.guiHeight() - 44);
-		int x = b[0], y = b[1];
-		panel(g, x, y, w, 40);
+		// проценты нужны только для ломающихся вещей, без них панель ниже
+		boolean labels = items.stream().anyMatch(ItemStack::isDamageableItem);
+		int w = items.size() * 18 + 6;
+		int h = labels ? 29 : 22;
+		begin(g, "armor", w, h, g.guiWidth() / 2 + 98, g.guiHeight() - scaled(h, "armor") - 3);
+		panel(g, 0, 0, w, h);
 		for (int i = 0; i < items.size(); i++) {
 			ItemStack stack = items.get(i);
-			int ix = x + 4 + i * 28;
-			Ui.round(g, ix, y + 4, 26, 32, 5, 0x40FFFFFF);
-			// иконка чуть крупнее обычной
-			g.pose().pushMatrix();
-			g.pose().translate(ix + 3, y + 5);
-			g.pose().scale(1.25f);
-			g.renderItem(stack, 0, 0);
-			g.pose().popMatrix();
-
-			float left = stack.isDamageableItem()
-					? 1f - stack.getDamageValue() / (float) stack.getMaxDamage() : 1f;
-			// неломаемые вещи (частые в китах) помечаем знаком бесконечности
-			String label = stack.isDamageableItem() ? Math.round(left * 100) + "%" : "∞";
+			int ix = 4 + i * 18;
+			g.renderItem(stack, ix, 3);
+			if (!stack.isDamageableItem()) continue;
+			float left = 1f - stack.getDamageValue() / (float) stack.getMaxDamage();
+			String label = Math.round(left * 100) + "%";
 			int color = left > 0.5f ? 0xFF7CFFB0 : left > 0.25f ? 0xFFFFC233 : 0xFFFF4D6D;
 			g.pose().pushMatrix();
-			g.pose().translate(ix + 13, y + 27);
-			g.pose().scale(0.75f);
+			g.pose().translate(ix + 8, 20);
+			g.pose().scale(0.65f);
 			Ui.text(g, label, -Ui.width(label) / 2, 0, color);
 			g.pose().popMatrix();
 		}
+		end(g);
 	}
 
 	private static void keys(GuiGraphics g, Minecraft mc, int accent) {
-		int[] b = place(g, "keys", 64, 58, g.guiWidth() - 70, 6);
-		int x = b[0], y = b[1];
+		begin(g, "keys", 64, 58, g.guiWidth() - scaled(64, "keys") - 6, 6);
+		int x = 0, y = 0;
 		key(g, mc.options.keyUp, "W", x + 22, y, 20, accent);
 		key(g, mc.options.keyLeft, "A", x, y + 22, 20, accent);
 		key(g, mc.options.keyDown, "S", x + 22, y + 22, 20, accent);
 		key(g, mc.options.keyRight, "D", x + 44, y + 22, 20, accent);
 		Ui.round(g, x, y + 44, 64, 14, 4, mc.options.keyJump.isDown() ? accent : panelColor());
 		Ui.round(g, x + 20, y + 50, 24, 2, 1, TEXT);
+		end(g);
 	}
 
 	private static void target(GuiGraphics g, Minecraft mc, int accent) {
@@ -377,8 +414,8 @@ public final class Hud {
 		int gearWidth = gear.size() * 11;
 		int w = Math.max(124, 34 + Math.max(Ui.width(name), gearWidth) + 40);
 		int h = 34;
-		int[] b = place(g, "target", w, h, (g.guiWidth() - w) / 2, g.guiHeight() / 2 + 40);
-		int x = b[0], y = b[1];
+		begin(g, "target", w, h, (g.guiWidth() - scaled(w, "target")) / 2, g.guiHeight() / 2 + 40);
+		int x = 0, y = 0;
 		panel(g, x, y, w, h);
 
 		if (entity instanceof AbstractClientPlayer player) {
@@ -396,28 +433,21 @@ public final class Hud {
 			g.pose().popMatrix();
 		}
 
-		// круг здоровья из точек
+		// гладкое кольцо здоровья из готовой текстуры
 		int cx = x + w - 18, cy = y + 17;
 		int color = part > 0.5f ? 0xFF5CE68A : part > 0.25f ? 0xFFFFC233 : 0xFFFF4D6D;
 		ring(g, cx, cy, 1f, 0x30FFFFFF);
 		ring(g, cx, cy, shownHealth, color);
 		String hp = String.valueOf((int) Math.ceil(health + entity.getAbsorptionAmount()));
 		Ui.text(g, hp, cx - Ui.width(hp) / 2, cy - 4, TEXT);
+		end(g);
 	}
 
+	/** В ring.png лежат 65 кадров кольца (8 в ряд): от пустого до полного. */
 	private static void ring(GuiGraphics g, int cx, int cy, float part, int color) {
-		float scale = (float) Minecraft.getInstance().getWindow().getGuiScale();
-		int dot = Math.max(2, Math.round(2 * scale));
-		g.pose().pushMatrix();
-		g.pose().scale(1f / scale);
-		int steps = Math.round(48 * part);
-		for (int i = 0; i < steps; i++) {
-			double angle = -Math.PI / 2 + Math.PI * 2 * i / 48;
-			int px = (int) Math.round((cx + Math.cos(angle) * 11) * scale) - dot / 2;
-			int py = (int) Math.round((cy + Math.sin(angle) * 11) * scale) - dot / 2;
-			Ui.dot(g, px, py, dot, color);
-		}
-		g.pose().popMatrix();
+		int frame = Math.max(0, Math.min(64, (int) Math.ceil(part * 64 - 0.01f)));
+		g.blit(RenderPipelines.GUI_TEXTURED, RING, cx - 13, cy - 13,
+				frame % 8 * 64, frame / 8 * 64, 26, 26, 64, 64, 512, 576, color);
 	}
 
 	private static void modules(GuiGraphics g, Config c, int accent) {
@@ -433,13 +463,14 @@ public final class Hud {
 		if (on.isEmpty()) return;
 		on.sort((p, q) -> Ui.width(q) - Ui.width(p));
 		int w = Ui.width(on.get(0)) + 16;
-		int[] b = place(g, "modules", w, on.size() * 14, g.guiWidth() - w - 4, g.guiHeight() / 2 - 100);
+		begin(g, "modules", w, on.size() * 14, g.guiWidth() - scaled(w, "modules") - 4, g.guiHeight() / 2 - 100);
 		for (int i = 0; i < on.size(); i++) {
-			int y = b[1] + i * 14;
-			Ui.round(g, b[0], y, w, 13, 4, panelColor());
-			Ui.round(g, b[0] + w - 3, y + 3, 2, 7, 1, accent);
-			Ui.text(g, on.get(i), b[0] + 6, y + 3, TEXT);
+			int y = i * 14;
+			Ui.round(g, 0, y, w, 13, 4, panelColor());
+			Ui.round(g, w - 3, y + 3, 2, 7, 1, accent);
+			Ui.text(g, on.get(i), 6, y + 3, TEXT);
 		}
+		end(g);
 	}
 
 	private static void key(GuiGraphics g, KeyMapping mapping, String label, int x, int y, int size, int accent) {

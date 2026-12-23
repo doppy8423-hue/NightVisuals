@@ -18,6 +18,9 @@ public final class ChatDrag {
 				Hud.stopDrag();
 				return true;
 			});
+			// колесо над элементом меняет размер, в остальных местах листает чат
+			ScreenMouseEvents.allowMouseScroll(screen).register((s, mouseX, mouseY, horizontal, vertical) ->
+					!Hud.resize(mouseX, mouseY, vertical));
 			ScreenEvents.remove(screen).register(s -> Hud.stopDrag());
 		});
 	}

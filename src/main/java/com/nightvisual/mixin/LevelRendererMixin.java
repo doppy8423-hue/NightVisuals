@@ -12,11 +12,11 @@ import net.minecraft.client.renderer.LevelRenderer;
 public class LevelRendererMixin {
 	@Inject(method = "addWeatherPass", at = @At("HEAD"), cancellable = true, require = 0)
 	private void nightvisual$weather(CallbackInfo ci) {
-		if (Config.INSTANCE.noWeather) ci.cancel();
+		if (Config.INSTANCE.optimization && Config.INSTANCE.noWeather) ci.cancel();
 	}
 
 	@Inject(method = "addCloudsPass", at = @At("HEAD"), cancellable = true, require = 0)
 	private void nightvisual$clouds(CallbackInfo ci) {
-		if (Config.INSTANCE.noClouds) ci.cancel();
+		if (Config.INSTANCE.optimization && Config.INSTANCE.noClouds) ci.cancel();
 	}
 }

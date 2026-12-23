@@ -14,6 +14,6 @@ import net.minecraft.client.particle.ParticleEngine;
 public class ParticleEngineMixin {
 	@Inject(method = "createParticle", at = @At("HEAD"), cancellable = true, require = 0)
 	private void nightvisual$particle(CallbackInfoReturnable<Particle> cir) {
-		if (Config.INSTANCE.noParticles && !Effects.own) cir.setReturnValue(null);
+		if (Config.INSTANCE.optimization && Config.INSTANCE.noParticles && !Effects.own) cir.setReturnValue(null);
 	}
 }

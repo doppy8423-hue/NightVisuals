@@ -12,11 +12,11 @@ import net.minecraft.client.renderer.ScreenEffectRenderer;
 public class ScreenEffectMixin {
 	@Inject(method = "renderFire", at = @At("HEAD"), cancellable = true, require = 0)
 	private static void nightvisual$fire(CallbackInfo ci) {
-		if (Config.INSTANCE.noFire) ci.cancel();
+		if (Config.INSTANCE.removals && Config.INSTANCE.noFire) ci.cancel();
 	}
 
 	@Inject(method = "renderWater", at = @At("HEAD"), cancellable = true, require = 0)
 	private static void nightvisual$water(CallbackInfo ci) {
-		if (Config.INSTANCE.noWater) ci.cancel();
+		if (Config.INSTANCE.removals && Config.INSTANCE.noWater) ci.cancel();
 	}
 }

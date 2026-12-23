@@ -30,7 +30,7 @@ public class HudEditor extends Screen {
 			g.fill(b[0] - 2, b[1] - 1, b[0] - 1, b[1] + b[3] + 1, color);
 			g.fill(b[0] + b[2] + 1, b[1] - 1, b[0] + b[2] + 2, b[1] + b[3] + 1, color);
 		}
-		String hint = Lang.t("Тащи элементы мышкой  ·  ESC — назад", "Drag the elements  ·  ESC to go back");
+		String hint = Lang.t("Тащи мышкой  ·  колесо — размер  ·  ESC — назад", "Drag to move  ·  wheel to resize  ·  ESC to go back");
 		int w = Ui.width(hint) + 20;
 		Ui.round(g, (width - w) / 2, height / 2 - 40, w, 20, 8, 0xE60E0E14);
 		Ui.text(g, hint, (width - w) / 2 + 10, height / 2 - 34, 0xFFFFFFFF);
@@ -50,6 +50,11 @@ public class HudEditor extends Screen {
 	public boolean mouseReleased(MouseButtonEvent event) {
 		Hud.stopDrag();
 		return true;
+	}
+
+	@Override
+	public boolean mouseScrolled(double mouseX, double mouseY, double horizontal, double vertical) {
+		return Hud.resize(mouseX, mouseY, vertical);
 	}
 
 	@Override

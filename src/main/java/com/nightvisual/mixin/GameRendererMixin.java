@@ -12,6 +12,6 @@ import net.minecraft.client.renderer.GameRenderer;
 public class GameRendererMixin {
 	@Inject(method = "bobHurt", at = @At("HEAD"), cancellable = true, require = 0)
 	private void nightvisual$hurt(CallbackInfo ci) {
-		if (Config.INSTANCE.noHurtCam) ci.cancel();
+		if (Config.INSTANCE.removals && Config.INSTANCE.noHurtCam) ci.cancel();
 	}
 }

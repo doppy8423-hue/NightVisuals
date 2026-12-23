@@ -12,6 +12,6 @@ import net.minecraft.client.multiplayer.ClientLevel;
 public class ClientLevelMixin {
 	@Inject(method = {"addDestroyBlockEffect", "addBreakingBlockEffect"}, at = @At("HEAD"), cancellable = true, require = 0)
 	private void nightvisual$breaking(CallbackInfo ci) {
-		if (Config.INSTANCE.noBreakParticles) ci.cancel();
+		if (Config.INSTANCE.optimization && Config.INSTANCE.noBreakParticles) ci.cancel();
 	}
 }

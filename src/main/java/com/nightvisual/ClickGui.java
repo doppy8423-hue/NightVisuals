@@ -35,6 +35,8 @@ public class ClickGui extends Screen {
 		EditBox box;
 		final List<Toggle> toggles = new ArrayList<>();
 		boolean alwaysOpen;
+		/** Блок с настройками и своим общим выключателем. */
+		boolean block;
 
 		Module(int category, String ru, String en, BooleanSupplier on, Runnable click, List<Slider> sliders) {
 			this.category = category;
@@ -108,7 +110,7 @@ public class ClickGui extends Screen {
 				new Slider("Z", "Z", -0.8f, 0.4f, () -> c.handZ, v -> c.handZ = v),
 				new Slider("Размер", "Scale", 0.4f, 1.5f, () -> c.handScale, v -> c.handScale = v));
 
-		Module opt = add(3, "Оптимизация", "Optimization", null, () -> {},
+		Module opt = add(3, "Оптимизация", "Optimization", () -> c.optimization, () -> c.optimization = !c.optimization,
 				new Slider("Дальность мобов", "Mob range", 16, 96, () -> c.mobDistance, v -> c.mobDistance = Math.round(v)));
 		toggle(opt, "Режим «Слабый ПК»", "Low-end PC preset", null, ClickGui::lowPreset);
 		toggle(opt, "Убрать частицы", "No particles", () -> c.noParticles, () -> c.noParticles = !c.noParticles);
@@ -118,7 +120,8 @@ public class ClickGui extends Screen {
 		toggle(opt, "Скрыть стойки и рамки", "Hide stands and frames", () -> c.noStands, () -> c.noStands = !c.noStands);
 		toggle(opt, "Скрыть дальних мобов", "Hide far mobs", () -> c.noFarMobs, () -> c.noFarMobs = !c.noFarMobs);
 
-		Module rem = add(3, "Убрать с экрана", "Removals", null, () -> {});
+		Module rem = add(3, "Убрать с экрана", "Removals", () -> c.removals, () -> c.removals = !c.removals);
+		opt.block = rem.block = true;
 		toggle(rem, "Огонь", "Fire", () -> c.noFire, () -> c.noFire = !c.noFire);
 		toggle(rem, "Вода", "Water", () -> c.noWater, () -> c.noWater = !c.noWater);
 		toggle(rem, "Тыква и виньетка", "Pumpkin and vignette", () -> c.noOverlays, () -> c.noOverlays = !c.noOverlays);
@@ -139,9 +142,14 @@ public class ClickGui extends Screen {
 		});
 		add(5, "Интро при входе", "Join intro", () -> c.intro, () -> c.intro = !c.intro);
 		add(5, "Редактировать HUD", "Edit HUD", null, () -> Minecraft.getInstance().setScreen(new HudEditor()));
-		add(5, "Сбросить позиции HUD", "Reset HUD positions", null, () -> c.positions.clear());
+		add(5, "Сбросить HUD", "Reset HUD", null, () -> {
+			c.positions.clear();
+			c.sizes.clear();
+			c.hudScale = 1;
+		});
 		Module look = add(5, "Внешний вид", "Appearance", null, () -> {},
 				new Slider("Меню", "Menu", 0.25f, 1, () -> c.guiAlpha, v -> c.guiAlpha = v),
+				new Slider("Размер HUD", "HUD size", 0.5f, 1.5f, () -> c.hudScale, v -> c.hudScale = v),
 				new Slider("HUD фон", "HUD bg", 0.1f, 1, () -> c.hudAlpha, v -> c.hudAlpha = v),
 				new Slider("Углы HUD", "Corners", 0, 12, () -> c.hudRound, v -> c.hudRound = Math.round(v)));
 		look.alwaysOpen = true;
@@ -165,6 +173,7 @@ public class ClickGui extends Screen {
 	/** Отключает всё тяжёлое и ставит прорисовку на 6 чанков. */
 	private static void lowPreset() {
 		Config c = Config.INSTANCE;
+		c.optimization = true;
 		c.noParticles = c.noBreakParticles = c.noWeather = c.noClouds = c.noStands = true;
 		c.trail = c.fireflies = c.hitParticles = false;
 		Minecraft mc = Minecraft.getInstance();
@@ -253,7 +262,7 @@ public class ClickGui extends Screen {
 		Ui.text(g, Lang.t(RU[category], EN[category]), x + SIDE + 12, y + 10, 0xFFF2F2F7);
 		String hint = Lang.t("ЛКМ вкл  ·  ПКМ настройки", "LMB toggle  ·  RMB settings");
 		Ui.text(g, hint, x + W - 10 - Ui.width(hint), y + 10, 0xFF77778A);
-		Ui.text(g, "v1.5", x + 14, y + H - 17, 0xFF5F5F72);
+		Ui.text(g, "v1.6", x + 14, y + H - 17, 0xFF5F5F72);
 
 		float marker = animate("tab", category * 22);
 		Ui.round(g, x + 10, y + TOP + 7 + Math.round(marker), SIDE - 15, 20, 7, Ui.mix(bg(0xFF181821), accent, 0.25f));
@@ -368,10 +377,12 @@ public class ClickGui extends Screen {
 		for (Module m : modules) {
 			if (m.category != category) continue;
 			if (inside(px, py, mx, my, mw, ROW)) {
-				if (button == 0 && (m.on != null || !expandable(m))) {
+				// у блоков Misc включает только сам переключатель, остальная строка раскрывает
+				boolean onSwitch = px >= mx + mw - 38;
+				if (button == 0 && (m.block ? onSwitch : m.on != null || !expandable(m))) {
 					m.click.run();
 				}
-				boolean header = m.on == null && !m.alwaysOpen;
+				boolean header = m.block ? !onSwitch : m.on == null && !m.alwaysOpen;
 				if ((button == 1 || header) && expandable(m)) {
 					expanded = expanded == m ? null : m;
 					clampScroll();

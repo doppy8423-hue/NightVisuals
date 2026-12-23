@@ -60,6 +60,12 @@ public class Config {
 	public boolean hitboxEye = false;
 	public String hitboxColor = "#FFFFFF";
 	public float hitboxDistance = 32;
+	// общие выключатели блоков Misc
+	public boolean optimization = true;
+	public boolean removals = true;
+	// размер HUD: общий и отдельный для каждого элемента
+	public float hudScale = 1.0f;
+	public java.util.Map<String, Float> sizes = new java.util.HashMap<>();
 	// убрать
 	public boolean noFire, noWater, noOverlays, noScoreboard, noBossbar, noEffectIcons, noHurtCam;
 	// оптимизация
