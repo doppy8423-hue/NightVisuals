@@ -51,6 +51,13 @@ public final class Ui {
 		g.blit(RenderPipelines.GUI_TEXTURED, CIRCLE, x, y, u, v, r, r, 32, 32, 64, 64, color);
 	}
 
+	private static final Identifier N_LOGO = NightVisual.id("textures/nlogo.png");
+
+	/** Ледяная N для ClickGUI (цвет ARGB задаёт прозрачность). */
+	public static void nLogo(GuiGraphics g, int x, int y, int size, int color) {
+		g.blit(RenderPipelines.GUI_TEXTURED, N_LOGO, x, y, 0, 0, size, size, size, size, color);
+	}
+
 	private static final Identifier LOGO = NightVisual.id("textures/logo.png");
 
 	public static void logo(GuiGraphics g, int x, int y, int size) {

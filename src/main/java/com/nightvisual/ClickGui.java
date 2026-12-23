@@ -349,13 +349,15 @@ public class ClickGui extends Screen {
 
 	/** Переключатель, v — положение кружка от 0 до 1. */
 	private void pill(GuiGraphics g, int x, int y, float v, int accent) {
-		rect(g, x, y, 22, 12, 6, Ui.mix(0xFF2E2E3C, accent, v));
+		rect(g, x, y, 22, 12, 6, Ui.mix(0xFF2F2350, accent, v));
 		rect(g, x + 2 + Math.round(10 * v), y + 2, 8, 8, 4, 0xFFFFFFFF);
 	}
 
 	@Override
 	public void renderBackground(GuiGraphics g, int mouseX, int mouseY, float delta) {
-		g.fill(0, 0, width, height, (int) (0x70 * ease(openAnim)) << 24 | 0x05030C);
+		g.fill(0, 0, width, height, (int) (0x90 * ease(openAnim)) << 24 | 0x08021A);
+		fade = ease(openAnim);
+		snow(g, 0, 0, width, height, 70);
 	}
 
 	/** Плавно двигает значение с именем id к target (не зависит от FPS). */
@@ -389,7 +391,12 @@ public class ClickGui extends Screen {
 		g.pose().scale(zoom());
 		g.pose().translate(-W / 2f, -H / 2f);
 
-		panel(g, 0, 0, W, H, 12, 0xEE131217);
+		// фиолетовое свечение вокруг окна
+		for (int i = 6; i >= 1; i--) rect(g, -i, -i, W + i * 2, H + i * 2, 12 + i, Config.INSTANCE.argb(0x0E));
+		panel(g, 0, 0, W, H, 12, 0xF00C0818);
+		panel(g, 3, 3, SIDE - 6, H - 6, 9, 0x70241646);
+		Ui.nLogo(g, GRID_X + (GRID_W - 200) / 2, TOP + 12, 200, faded(0x38FFFFFF));
+		snow(g, 0, 0, W, H, 34);
 		rect(g, SIDE, 1, 1, H - 2, 0, 0x22FFFFFF);
 		rect(g, SIDE + 8, TOP - 3, GRID_W, 1, 0, 0x18FFFFFF);
 
@@ -400,10 +407,29 @@ public class ClickGui extends Screen {
 		g.pose().popMatrix();
 	}
 
+	/** Падающий снег: положение каждой снежинки считается из времени, хранить ничего не нужно. */
+	private void snow(GuiGraphics g, int left, int top, int w, int h, int count) {
+		float time = (System.currentTimeMillis() % 3_600_000L) / 1000f;
+		for (int i = 0; i < count; i++) {
+			float speed = 7 + (i * 7 % 11);
+			int y = top + 3 + (int) ((i * 53 + time * speed) % (h - 10));
+			int x = left + 6 + (int) ((i * 97) % (w - 16) + Math.sin(time * 0.8f + i) * 4);
+			int color = i % 3 == 0 ? 0x90E8DCFF : 0x609A70FF;
+			if (i % 8 == 0) { // крупная снежинка
+				rect(g, x, y + 2, 5, 1, 0, color);
+				rect(g, x + 2, y, 1, 5, 0, color);
+				rect(g, x + 1, y + 1, 3, 3, 1, color);
+			} else {
+				int size = 1 + i % 2;
+				rect(g, x, y, size, size, 0, color);
+			}
+		}
+	}
+
 	private void drawSide(GuiGraphics g, int mouseX, int mouseY, int accent) {
-		Ui.logo(g, 9, 8, 18, faded(0xFFFFFFFF));
-		label(g, "Night", 31, 14, 0xFFFFFFFF);
-		label(g, "Visual", 31 + Ui.width("Night "), 14, accent);
+		Ui.nLogo(g, 4, 3, 30, faded(0xFFFFFFFF));
+		label(g, "Night", 36, 14, 0xFFFFFFFF);
+		label(g, "Visual", 36 + Ui.width("Night "), 14, accent);
 
 		float marker = animate("tab", category * 25);
 		if (query.isBlank()) rect(g, 7, TOP + 8 + Math.round(marker), SIDE - 14, 21, 7, accent);
@@ -417,11 +443,11 @@ public class ClickGui extends Screen {
 		}
 
 		rect(g, 8, H - 34, SIDE - 16, 1, 0, 0x18FFFFFF);
-		Ui.logo(g, 10, H - 27, 18, faded(0xFFFFFFFF));
+		Ui.nLogo(g, 7, H - 30, 24, faded(0xFFFFFFFF));
 		String name = Minecraft.getInstance().getUser().getName();
 		while (name.length() > 1 && Ui.width(name) > SIDE - 40) name = name.substring(0, name.length() - 1);
 		label(g, name, 33, H - 27, 0xFFFFFFFF);
-		label(g, "v1.6", 33, H - 16, 0xFF6C6A76);
+		label(g, "v1.7", 33, H - 16, 0xFF6C6A76);
 	}
 
 	/** Простые значки категорий 9×9 из прямоугольников. */
@@ -458,7 +484,7 @@ public class ClickGui extends Screen {
 		label(g, title, GRID_X + 4, 14, 0xFFFFFFFF);
 
 		if (search.isFocused()) rect(g, SEARCH_X - 1, SEARCH_Y - 1, SEARCH_W + 2, SEARCH_H + 2, 7, accent);
-		rect(g, SEARCH_X, SEARCH_Y, SEARCH_W, SEARCH_H, 6, 0xFF1C1B22);
+		rect(g, SEARCH_X, SEARCH_Y, SEARCH_W, SEARCH_H, 6, 0xFF1A1230);
 		if (query.isEmpty() && !search.isFocused()) {
 			label(g, Lang.t("Поиск", "Search"), SEARCH_X + 8, SEARCH_Y + 6, 0xFF6C6A76);
 		} else if (fade > 0.9f) {
@@ -480,10 +506,10 @@ public class ClickGui extends Screen {
 			float hover = animate("row" + m.en,
 					inside(mouseX, mouseY, x, y, CARD_W, CARD) && mouseY >= TOP && mouseY < TOP + BODY ? 1 : 0);
 
-			panel(g, x, y, CARD_W, c.h, 8, Ui.mix(0xE01B1A21, 0xF0232229, hover));
+			panel(g, x, y, CARD_W, c.h, 8, Ui.mix(0xC0191030, 0xE02B1B52, hover));
 			label(g, Lang.t(m.ru, m.en), x + 9, y + 7, Ui.mix(0xFFC9C7D1, 0xFFFFFFFF, on));
 			String[] about = ABOUT.get(m.en);
-			if (about != null) label(g, Lang.t(about[0], about[1]), x + 9, y + 19, 0xFF75737F);
+			if (about != null) label(g, Lang.t(about[0], about[1]), x + 9, y + 19, 0xFF8D7FB0);
 
 			if (m.on != null) pill(g, x + CARD_W - 30, y + 5, on, accent);
 			else if (!m.alwaysOpen) label(g, "›", x + CARD_W - 14, y + 8, accent);
@@ -498,7 +524,7 @@ public class ClickGui extends Screen {
 			drawSettings(g, c.module, c.x, c.y + slide, mouseX, mouseY, delta, accent);
 			g.disableScissor();
 		}
-		if (cards.isEmpty()) label(g, Lang.t("Ничего не найдено", "Nothing found"), GRID_X + 4, TOP + 8, 0xFF75737F);
+		if (cards.isEmpty()) label(g, Lang.t("Ничего не найдено", "Nothing found"), GRID_X + 4, TOP + 8, 0xFF8D7FB0);
 		fade = base;
 		g.disableScissor();
 	}
@@ -508,7 +534,7 @@ public class ClickGui extends Screen {
 		int y = top + CARD + 2;
 		for (Toggle t : m.toggles) {
 			if (t.get == null) {
-				rect(g, x + 7, y + 1, CARD_W - 14, 15, 6, Ui.mix(0xFF1B1A21, accent, 0.45f));
+				rect(g, x + 7, y + 1, CARD_W - 14, 15, 6, Ui.mix(0xFF191030, accent, 0.45f));
 				label(g, Lang.t(t.ru, t.en), x + 13, y + 5, 0xFFFFFFFF);
 			} else {
 				float v = animate("t" + t.en, t.get.getAsBoolean() ? 1 : 0);
@@ -526,7 +552,7 @@ public class ClickGui extends Screen {
 			int bw = CARD_W - 20, fill = Math.round(bw * pos);
 			label(g, Lang.t(s.ru, s.en), x + 9, y + 4, 0xFF9C99A8);
 			label(g, text, x + CARD_W - 9 - Ui.width(text), y + 4, accent);
-			rect(g, x + 10, y + 17, bw, 3, 1, 0xFF2E2D37);
+			rect(g, x + 10, y + 17, bw, 3, 1, 0xFF2F2350);
 			rect(g, x + 10, y + 17, fill, 3, 1, accent);
 			rect(g, x + 6 + fill, y + 14, 8, 8, 4, 0xFFFFFFFF);
 			y += SLIDER;
