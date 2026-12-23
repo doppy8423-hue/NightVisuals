@@ -253,7 +253,7 @@ public class ClickGui extends Screen {
 		Ui.text(g, Lang.t(RU[category], EN[category]), x + SIDE + 12, y + 10, 0xFFF2F2F7);
 		String hint = Lang.t("ЛКМ вкл  ·  ПКМ настройки", "LMB toggle  ·  RMB settings");
 		Ui.text(g, hint, x + W - 10 - Ui.width(hint), y + 10, 0xFF77778A);
-		Ui.text(g, "v1.4.1", x + 14, y + H - 17, 0xFF5F5F72);
+		Ui.text(g, "v1.5", x + 14, y + H - 17, 0xFF5F5F72);
 
 		float marker = animate("tab", category * 22);
 		Ui.round(g, x + 10, y + TOP + 7 + Math.round(marker), SIDE - 15, 20, 7, Ui.mix(bg(0xFF181821), accent, 0.25f));

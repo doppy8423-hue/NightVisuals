@@ -62,6 +62,11 @@ public final class Ui {
 		g.blit(RenderPipelines.GUI_TEXTURED, LOGO, x, y, 0, 0, size, size, size, size, color);
 	}
 
+	/** Маленький сглаженный кружок (координаты в пикселях, вызывается внутри своего масштаба). */
+	public static void dot(GuiGraphics g, int x, int y, int size, int color) {
+		g.blit(RenderPipelines.GUI_TEXTURED, CIRCLE, x, y, 0, 0, size, size, 64, 64, 64, 64, color);
+	}
+
 	/** Смешивает два ARGB-цвета, t от 0 до 1. */
 	public static int mix(int a, int b, float t) {
 		int result = 0;

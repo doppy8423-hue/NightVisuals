@@ -178,30 +178,90 @@ public final class Hud {
 		}
 	}
 
+	/** Верхняя панель по центру: логотип, время, FPS, пинг, ник. */
 	private static void watermark(GuiGraphics g, Minecraft mc, Config cfg, int accent) {
 		int ping = 0;
 		if (mc.getConnection() != null) {
 			PlayerInfo info = mc.getConnection().getPlayerInfo(mc.player.getUUID());
 			if (info != null) ping = info.getLatency();
 		}
-		String stats = mc.getFps() + " fps   " + ping + " ms";
-		int nameWidth = Ui.width(cfg.name);
-		int w = Math.max(130, (nameWidth + Ui.width(stats) + 34 + 7) / 8 * 8);
-		column = w;
-		int[] b = place(g, "watermark", w, 18, 6, 6);
+		String time = java.time.LocalTime.now().format(java.time.format.DateTimeFormatter.ofPattern("HH:mm"));
+		String fps = String.valueOf(mc.getFps());
+		String ms = String.valueOf(ping);
+		String nick = mc.player.getName().getString();
+
+		// ширина чисел округляется, чтобы панель не дёргалась
+		int brand = Ui.width("NightVisual");
+		int timeW = 12 + Ui.width(time);
+		int fpsW = 12 + (Ui.width(fps + "fps") + 7) / 8 * 8;
+		int msW = 12 + (Ui.width(ms + "ms") + 7) / 8 * 8;
+		int nickW = 20 + Math.max(Ui.width(nick), Ui.width("Night Team"));
+		int w = 30 + brand + timeW + fpsW + msW + nickW + 4 * 13 + 10;
+
+		int[] b = place(g, "bar", w, 22, (g.guiWidth() - w) / 2, 5);
 		int x = b[0], y = b[1];
-		panel(g, x, y, w, 18);
-		Ui.logo(g, x + 3, y + 3, 12);
-		Ui.text(g, cfg.name, x + 17, y + 5, TEXT);
-		g.fill(x + nameWidth + 22, y + 5, x + nameWidth + 23, y + 13, 0xFF33333F);
-		Ui.text(g, stats, x + nameWidth + 28, y + 5, DIM);
+		Ui.round(g, x - 1, y - 1, w + 2, 24, 12, cfg.argb(0x40));
+		Ui.round(g, x, y, w, 22, 11, panelColor());
+
+		Ui.logo(g, x + 8, y + 4, 14);
+		int cx = x + 30;
+		Ui.text(g, "Night", cx, y + 7, TEXT);
+		Ui.text(g, "Visual", cx + Ui.width("Night"), y + 7, accent);
+		cx = separator(g, cx + brand, y);
+
+		// часы
+		Ui.round(g, cx, y + 7, 8, 8, 4, accent);
+		g.fill(cx + 4, y + 9, cx + 5, y + 12, 0xFF101016);
+		g.fill(cx + 4, y + 11, cx + 6, y + 12, 0xFF101016);
+		Ui.text(g, time, cx + 12, y + 7, TEXT);
+		cx = separator(g, cx + timeW, y);
+
+		// монитор
+		Ui.round(g, cx, y + 7, 9, 6, 1, accent);
+		g.fill(cx + 4, y + 13, cx + 5, y + 14, accent);
+		g.fill(cx + 2, y + 14, cx + 7, y + 15, accent);
+		Ui.text(g, fps, cx + 12, y + 7, TEXT);
+		Ui.text(g, "fps", cx + 12 + Ui.width(fps), y + 7, DIM);
+		cx = separator(g, cx + fpsW, y);
+
+		// уровень сигнала
+		for (int i = 0; i < 3; i++) {
+			g.fill(cx + i * 3, y + 12 - i * 2, cx + i * 3 + 2, y + 15, accent);
+		}
+		Ui.text(g, ms, cx + 12, y + 7, TEXT);
+		Ui.text(g, "ms", cx + 12 + Ui.width(ms), y + 7, DIM);
+		cx = separator(g, cx + msW, y);
+
+		face(g, mc.player, cx, y + 3, 16);
+		g.pose().pushMatrix();
+		g.pose().translate(cx + 20, y + 4);
+		g.pose().scale(0.9f);
+		Ui.text(g, nick, 0, 0, TEXT);
+		g.pose().popMatrix();
+		g.pose().pushMatrix();
+		g.pose().translate(cx + 20, y + 13);
+		g.pose().scale(0.7f);
+		Ui.text(g, "Night Team", 0, 0, DIM);
+		g.pose().popMatrix();
+	}
+
+	private static int separator(GuiGraphics g, int x, int y) {
+		g.fill(x + 6, y + 6, x + 7, y + 16, 0x40FFFFFF);
+		return x + 13;
+	}
+
+	/** Голова игрока из его скина (два слоя). */
+	private static void face(GuiGraphics g, AbstractClientPlayer player, int x, int y, int size) {
+		Identifier skin = player.getSkin().body().texturePath();
+		g.blit(RenderPipelines.GUI_TEXTURED, skin, x, y, 8, 8, size, size, 8, 8, 64, 64, -1);
+		g.blit(RenderPipelines.GUI_TEXTURED, skin, x, y, 40, 8, size, size, 8, 8, 64, 64, -1);
 	}
 
 	private static void coords(GuiGraphics g, Minecraft mc, int accent) {
 		String text = String.format("%d  %d  %d", mc.player.blockPosition().getX(),
 				mc.player.blockPosition().getY(), mc.player.blockPosition().getZ());
 		int w = Math.max(column, Ui.width(text) + 36);
-		int[] b = place(g, "coords", w, 18, 6, 28);
+		int[] b = place(g, "coords", w, 18, 6, 6);
 		panel(g, b[0], b[1], w, 18);
 		Ui.text(g, "XYZ", b[0] + 7, b[1] + 5, accent);
 		Ui.text(g, text, b[0] + 29, b[1] + 5, TEXT);
@@ -226,7 +286,7 @@ public final class Hud {
 		if (rows.isEmpty() && !editing) return;
 
 		int h = 18 + rows.size() * 14 + 3;
-		int[] b = place(g, "effects", w, h, 6, 50);
+		int[] b = place(g, "effects", w, h, 6, 28);
 		int x = b[0], y = b[1];
 		panel(g, x, y, w, h);
 		Ui.text(g, Lang.t("Эффекты", "Effects"), x + 7, y + 5, TEXT);
@@ -314,36 +374,50 @@ public final class Hud {
 		}
 
 		String name = entity.getName().getString();
-		int w = Math.max(150, Ui.width(name) + 54);
-		int h = gear.isEmpty() ? 46 : 64;
-		int[] b = place(g, "target", w, h, g.guiWidth() / 2 + 20, g.guiHeight() / 2 + 16);
+		int gearWidth = gear.size() * 11;
+		int w = Math.max(124, 34 + Math.max(Ui.width(name), gearWidth) + 40);
+		int h = 34;
+		int[] b = place(g, "target", w, h, (g.guiWidth() - w) / 2, g.guiHeight() / 2 + 40);
 		int x = b[0], y = b[1];
 		panel(g, x, y, w, h);
 
 		if (entity instanceof AbstractClientPlayer player) {
-			Identifier skin = player.getSkin().body().texturePath();
-			g.blit(RenderPipelines.GUI_TEXTURED, skin, x + 7, y + 7, 8, 8, 32, 32, 8, 8, 64, 64, -1);
-			g.blit(RenderPipelines.GUI_TEXTURED, skin, x + 7, y + 7, 40, 8, 32, 32, 8, 8, 64, 64, -1);
+			face(g, player, x + 5, y + 5, 24);
 		} else {
-			Ui.logo(g, x + 7, y + 7, 32);
+			Ui.logo(g, x + 5, y + 5, 24);
 		}
 
-		Ui.text(g, name, x + 46, y + 8, TEXT);
-		String info = String.format("%.1f HP", health);
-		if (entity.getAbsorptionAmount() > 0) info += String.format("  +%.1f", entity.getAbsorptionAmount());
-		Ui.text(g, info, x + 46, y + 20, DIM);
-		if (entity != mc.player) {
-			String distance = String.format("%.1f m", mc.player.distanceTo(entity));
-			Ui.text(g, distance, x + w - 8 - Ui.width(distance), y + 20, DIM);
-		}
-		int bar = w - 54;
-		Ui.round(g, x + 46, y + 33, bar, 5, 2, 0xFF2A2A36);
-		Ui.round(g, x + 46, y + 33, Math.round(bar * lagHealth), 5, 2, 0x99FFFFFF);
-		Ui.round(g, x + 46, y + 33, Math.round(bar * shownHealth), 5, 2, accent);
+		Ui.text(g, name, x + 34, gear.isEmpty() ? y + 13 : y + 7, TEXT);
 		for (int i = 0; i < gear.size(); i++) {
-			g.renderItem(gear.get(i), x + 8 + i * 20, y + 44);
-			g.renderItemDecorations(mc.font, gear.get(i), x + 8 + i * 20, y + 44);
+			g.pose().pushMatrix();
+			g.pose().translate(x + 34 + i * 11, y + 19);
+			g.pose().scale(0.625f);
+			g.renderItem(gear.get(i), 0, 0);
+			g.pose().popMatrix();
 		}
+
+		// круг здоровья из точек
+		int cx = x + w - 18, cy = y + 17;
+		int color = part > 0.5f ? 0xFF5CE68A : part > 0.25f ? 0xFFFFC233 : 0xFFFF4D6D;
+		ring(g, cx, cy, 1f, 0x30FFFFFF);
+		ring(g, cx, cy, shownHealth, color);
+		String hp = String.valueOf((int) Math.ceil(health + entity.getAbsorptionAmount()));
+		Ui.text(g, hp, cx - Ui.width(hp) / 2, cy - 4, TEXT);
+	}
+
+	private static void ring(GuiGraphics g, int cx, int cy, float part, int color) {
+		float scale = (float) Minecraft.getInstance().getWindow().getGuiScale();
+		int dot = Math.max(2, Math.round(2 * scale));
+		g.pose().pushMatrix();
+		g.pose().scale(1f / scale);
+		int steps = Math.round(48 * part);
+		for (int i = 0; i < steps; i++) {
+			double angle = -Math.PI / 2 + Math.PI * 2 * i / 48;
+			int px = (int) Math.round((cx + Math.cos(angle) * 11) * scale) - dot / 2;
+			int py = (int) Math.round((cy + Math.sin(angle) * 11) * scale) - dot / 2;
+			Ui.dot(g, px, py, dot, color);
+		}
+		g.pose().popMatrix();
 	}
 
 	private static void modules(GuiGraphics g, Config c, int accent) {
