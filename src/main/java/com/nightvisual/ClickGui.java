@@ -197,12 +197,12 @@ public class ClickGui extends Screen {
 				new Slider("Углы HUD", "Corners", 0, 12, () -> c.hudRound, v -> c.hudRound = Math.round(v)));
 
 		Module esp = add(1, "Target ESP", "Target ESP", () -> c.targetEsp, () -> c.targetEsp = !c.targetEsp);
-		choice(esp, "Режим", "Mode", new String[]{"Square (рамка)", "Ghosts (призраки)", "Hologram (голограмма)"},
-				new String[]{"Square", "Ghosts", "Hologram"}, () -> c.espMode, v -> c.espMode = v);
-		BooleanSupplier square = () -> c.espMode == 0, ghost = () -> c.espMode == 1, holo = () -> c.espMode == 2;
+		choice(esp, "Режим", "Mode", new String[]{"Квадрат", "Призраки (Ghosts)", "Кольцо"},
+				new String[]{"Square", "Ghosts", "Ring"}, () -> Math.min(c.espMode, 2), v -> c.espMode = v);
+		BooleanSupplier square = () -> c.espMode == 0, ghost = () -> c.espMode == 1;
 		when(esp, square, "Объёмная (3D)", "3D box", () -> c.espBox, () -> c.espBox = !c.espBox);
 		when(esp, () -> c.espMode == 0 && c.espBox, "Заливка", "Fill", () -> c.espFill, () -> c.espFill = !c.espFill);
-		when(esp, square, "Вращать уголки", "Spin corners", () -> c.espSpin, () -> c.espSpin = !c.espSpin);
+		when(esp, square, "Вращать квадрат", "Rotate square", () -> c.espRotate, () -> c.espRotate = !c.espRotate);
 		when(esp, square, "Краснеть при ударе", "Red when hit", () -> c.espHurt, () -> c.espHurt = !c.espHurt);
 		toggle(esp, "RGB перелив", "RGB cycle", () -> c.espRainbow, () -> c.espRainbow = !c.espRainbow);
 		List<Slider> espSliders = new ArrayList<>(List.of(
@@ -211,10 +211,9 @@ public class ClickGui extends Screen {
 				new Slider("Свечение", "Glow", 0, 1, () -> c.espGlow, v -> c.espGlow = v),
 				new Slider("Скорость", "Speed", 0.2f, 3, () -> c.espSpeed, v -> c.espSpeed = v)));
 		espSliders.add(only(square, new Slider("Скругление", "Rounding", 0, 1, () -> c.espRound, v -> c.espRound = v)));
-		espSliders.add(only(ghost, new Slider("Копии", "Copies", 2, 8, () -> c.espGhosts, v -> c.espGhosts = Math.round(v))));
-		espSliders.add(only(ghost, new Slider("Задержка", "Delay", 0.04f, 0.35f, () -> c.espGhostDelay, v -> c.espGhostDelay = v)));
-		espSliders.add(only(square, new Slider("Размер", "Size", 0.6f, 1.8f, () -> c.espSize, v -> c.espSize = v)));
-		espSliders.add(only(() -> c.espMode != 1, new Slider("Частицы", "Particles", 0, 60, () -> c.espParticles, v -> c.espParticles = Math.round(v))));
+		espSliders.add(only(ghost, new Slider("Длина линий", "Trail length", 0.4f, 2, () -> c.espTrail, v -> c.espTrail = v)));
+		espSliders.add(new Slider("Размер", "Size", 0.6f, 1.8f, () -> c.espSize, v -> c.espSize = v));
+		espSliders.add(only(square, new Slider("Частицы", "Particles", 0, 60, () -> c.espParticles, v -> c.espParticles = Math.round(v))));
 		esp.sliders.addAll(espSliders);
 		esp.picker = true;
 		esp.hex = new Hex(() -> c.espColor, v -> c.espColor = v);
@@ -235,9 +234,10 @@ public class ClickGui extends Screen {
 				new Slider("Дальность", "Distance", 24, 384, () -> c.fogDistance, v -> c.fogDistance = Math.round(v)));
 
 		Module swing = add(2, "Анимация удара", "Swing animation", () -> c.swing, () -> c.swing = !c.swing,
-				new Slider("Сила", "Strength", 0.3f, 1.5f, () -> c.swingPower, v -> c.swingPower = v));
-		choice(swing, "Вид", "Type", new String[]{"Рубящий", "Плавный", "Вращение", "Выпад", "Взмах сбоку"},
-				new String[]{"Chop", "Smooth", "Spin", "Thrust", "Side sweep"}, () -> c.swingStyle, v -> c.swingStyle = v);
+				new Slider("Сила", "Strength", 0.3f, 1.5f, () -> c.swingPower, v -> c.swingPower = v),
+				new Slider("Длительность удара", "Swing time", 0.15f, 0.8f, () -> c.swingTime, v -> c.swingTime = v));
+		choice(swing, "Вид", "Type", new String[]{"Как в 1.7", "Свайп", "Удар сверху", "Широкий взмах", "Укол", "Вращение"},
+				new String[]{"1.7", "Swipe", "Overhead", "Wide sweep", "Stab", "Spin"}, () -> c.swingStyle, v -> c.swingStyle = v);
 
 		Module wings = add(2, "Крылья", "Wings", () -> c.wings, () -> c.wings = !c.wings,
 				new Slider("Размер", "Size", 0.6f, 1.6f, () -> c.wingSize, v -> c.wingSize = v),
@@ -703,7 +703,7 @@ public class ClickGui extends Screen {
 		if (mc.player != null) Hud.face(g, mc.player, 11, H - 28, 18);
 		else Ui.logo(g, 11, H - 28, 18);
 		Ui.text(g, fit(mc.getUser().getName(), SIDE - 42), 34, H - 29, 0xFFF2F2F7);
-		small(g, "Night Visual 2.5", 34, H - 17, SIDE - 42, 0xFF6F6F82);
+		small(g, "Night Visual 2.7", 34, H - 17, SIDE - 42, 0xFF6F6F82);
 	}
 
 	private void header(GuiGraphics g, int mouseX, int mouseY, float delta, int accent) {

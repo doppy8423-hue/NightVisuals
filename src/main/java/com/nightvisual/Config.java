@@ -88,10 +88,11 @@ public class Config {
 	public boolean swing = false;
 	public int swingStyle = 0;
 	public float swingPower = 1;
+	public float swingTime = 0.35f;
 	// крылья: 0 демон, 1 ангел, 2 неон
 	public boolean wings = false;
 	public int wingStyle = 0;
-	// Target ESP: 0 рамка, 1 призраки, 2 голограмма
+	// Target ESP: 0 квадрат, 1 копии, 2 голограмма, 3 шлейфы по кругу
 	public boolean targetEsp = false;
 	public int espMode = 0;
 	public String espColor = "#8A5CFF";
@@ -102,12 +103,11 @@ public class Config {
 	public float espRound = 0.45f;
 	public boolean espBox = false;
 	public boolean espFill = true;
-	public float espGhosts = 4;
-	public float espGhostDelay = 0.12f;
+	public float espTrail = 1;
 	public float espParticles = 24;
 	public float espSpeed = 1;
 	public float espSize = 1;
-	public boolean espSpin = false;
+	public boolean espRotate = true;
 	public boolean espHurt = true;
 	public float wingSize = 1;
 	public float wingSpeed = 1;

@@ -2,25 +2,20 @@ package com.nightvisual;
 
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import net.minecraft.client.Minecraft;
-import net.minecraft.util.Mth;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.phys.Vec3;
 import org.joml.Matrix4f;
 
-import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Подсветка текущей цели (в кого целишься или кого ударил): рамка, призраки, голограмма.
+ * Подсветка текущей цели (в кого целишься или кого ударил): рамка, призраки, кольцо.
  * Рисуется с проверкой глубины: сквозь стены и на невидимых не видно.
  * Все точки считаются относительно камеры, чтобы линии не дрожали на больших координатах.
  */
 public final class TargetEsp {
-	private record Snap(long time, Vec3 pos, float body, float head, float pitch, float limb, float swing, float sneak) {}
-
-	private static final ArrayDeque<Snap> HISTORY = new ArrayDeque<>();
 	private static LivingEntity shown;
 	private static int mode;
 	private static float appear;
@@ -36,6 +31,7 @@ public final class TargetEsp {
 		float frame = Math.min(0.1f, (nano - last) / 1.0e9f);
 		last = nano;
 		long now = System.currentTimeMillis();
+		if (c.espMode > 2) c.espMode = 1;
 
 		LivingEntity wanted = c.targetEsp && valid(mc, Effects.target, now) ? Effects.target : null;
 		// смена цели или режима: старый эффект плавно гаснет, потом появляется новый
@@ -45,7 +41,6 @@ public final class TargetEsp {
 				appear = 0;
 				shown = wanted;
 				mode = c.espMode;
-				HISTORY.clear();
 			}
 		} else if (shown != null) {
 			appear = Math.min(1, appear + frame * 4);
@@ -60,14 +55,13 @@ public final class TargetEsp {
 		buffer = out;
 		matrix = m;
 		Vec3 world = shown.getPosition(partial);
-		record(now, world, partial);
 		Vec3 base = world.subtract(camera);
 		float a = appear * appear * (3 - 2 * appear);
 		double time = (now % 1_000_000) / 1000.0 * c.espSpeed;
 
 		switch (mode) {
-			case 1 -> ghosts(now, camera, a, time);
-			case 2 -> hologram(base, a, time);
+			case 1 -> ghosts(base, a, time);
+			case 2 -> ring(base, a, time);
 			default -> {
 				if (c.espBox) box(base, a, time);
 				else frame(base, a, time);
@@ -111,9 +105,12 @@ public final class TargetEsp {
 		Vec3 centre = middle.subtract(forward.scale(Math.min(0.45, shown.getBbWidth() * 0.7)));
 
 		// при включении уголки «слетаются», потом слегка дышат
-		float half = (float) (shown.getBbWidth() * 0.68 * c.espSize
-				* (1 + 0.7 * (1 - a) + 0.05 * Math.sin(time * 3)));
-		double turn = c.espSpin ? time * 0.9 : 0;
+		double wanted = shown.getBbWidth() * 0.68 * c.espSize;
+		// вблизи рамка уменьшается вместе с расстоянием и не закрывает пол-экрана
+		float near = (float) Math.min(1, distance * 0.11 * c.espSize / wanted);
+		float half = (float) (wanted * near * (1 + 0.7 * (1 - a) + 0.05 * Math.sin(time * 3)));
+		// крутится то в одну, то в другую сторону
+		double turn = c.espRotate ? Math.sin(time * 1.1) * Math.PI : 0;
 		Vec3 x = right.scale(Math.cos(turn)).add(up.scale(Math.sin(turn)));
 		Vec3 y = up.scale(Math.cos(turn)).subtract(right.scale(Math.sin(turn)));
 
@@ -128,10 +125,10 @@ public final class TargetEsp {
 		for (int sx = -1; sx <= 1; sx += 2) {
 			for (int sy = -1; sy <= 1; sy += 2) {
 				List<float[]> path = bracket(sx, sy, half, arm, radius);
-				ribbon(centre, x, y, path, width() * 2.4f, sy > 0 ? high : low, c.espGlow);
+				ribbon(centre, x, y, path, width() * 2.0f * near, sy > 0 ? high : low, c.espGlow * near);
 			}
 		}
-		orbit(base, right, up, a, time, high, low);
+		orbit(base, right, up, a * (0.4f + 0.6f * near), time, high, low);
 	}
 
 	/** Уголок: от конца одной стороны через скругление к концу другой. */
@@ -202,14 +199,18 @@ public final class TargetEsp {
 			float fade = (float) Math.sin(life * Math.PI);
 			float size = 0.035f + 0.035f * (float) ((i * 0.737) % 1);
 			int tone = i % 2 == 0 ? high : low;
-			int centreColor = ((int) ((tone >>> 24) * fade) << 24) | (tone & 0xFFFFFF);
-			int clear = tone & 0xFFFFFF;
-			for (int k = 0; k < 8; k++) {
-				double s = Math.PI * 2 * k / 8, e = Math.PI * 2 * (k + 1) / 8;
-				Vec3 p1 = p.add(right.scale(Math.cos(s) * size)).add(up.scale(Math.sin(s) * size));
-				Vec3 p2 = p.add(right.scale(Math.cos(e) * size)).add(up.scale(Math.sin(e) * size));
-				quad(p, p1, p2, p, centreColor, clear, clear, centreColor);
-			}
+			dot(p, right, up, size, ((int) ((tone >>> 24) * fade) << 24) | (tone & 0xFFFFFF));
+		}
+	}
+
+	/** Круглая точка с мягкими краями. */
+	private static void dot(Vec3 p, Vec3 right, Vec3 up, float size, int color) {
+		int clear = color & 0xFFFFFF;
+		for (int k = 0; k < 8; k++) {
+			double s = Math.PI * 2 * k / 8, e = Math.PI * 2 * (k + 1) / 8;
+			Vec3 p1 = p.add(right.scale(Math.cos(s) * size)).add(up.scale(Math.sin(s) * size));
+			Vec3 p2 = p.add(right.scale(Math.cos(e) * size)).add(up.scale(Math.sin(e) * size));
+			quad(p, p1, p2, p, color, clear, clear, color);
 		}
 	}
 
@@ -261,180 +262,57 @@ public final class TargetEsp {
 
 	// ---------- режим 2: призраки ----------
 
-	private static void record(long now, Vec3 pos, float partial) {
-		Snap newest = HISTORY.peekLast();
-		if (newest != null && now - newest.time() < 15) return;
-		float body = Mth.rotLerp(partial, shown.yBodyRotO, shown.yBodyRot);
-		float head = Mth.rotLerp(partial, shown.yHeadRotO, shown.yHeadRot);
-		HISTORY.addLast(new Snap(now, pos, body, head, shown.getViewXRot(partial),
-				shown.walkAnimation.position(partial), Math.min(1, shown.walkAnimation.speed(partial)),
-				shown.isCrouching() ? 1 : 0));
-		while (HISTORY.size() > 2 && now - HISTORY.peekFirst().time() > 3000) HISTORY.pollFirst();
-	}
-
-	/** Где цель была в указанный момент (плавно между записями). */
-	private static Snap past(long time) {
-		Snap before = null;
-		for (Snap s : HISTORY) {
-			if (s.time() >= time) {
-				if (before == null) return s;
-				float t = (time - before.time()) / (float) Math.max(1, s.time() - before.time());
-				return new Snap(time, before.pos().lerp(s.pos(), t), Mth.rotLerp(t, before.body(), s.body()),
-						Mth.rotLerp(t, before.head(), s.head()), Mth.lerp(t, before.pitch(), s.pitch()),
-						Mth.lerp(t, before.limb(), s.limb()), Mth.lerp(t, before.swing(), s.swing()),
-						Mth.lerp(t, before.sneak(), s.sneak()));
-			}
-			before = s;
-		}
-		return before;
-	}
-
-	private static void ghosts(long now, Vec3 camera, float a, double time) {
-		int count = Math.round(Config.INSTANCE.espGhosts);
-		// дальние первыми, чтобы ближние ложились поверх
-		for (int i = count; i >= 1; i--) {
-			Snap s = past(now - (long) (Config.INSTANCE.espGhostDelay * 1000 * i));
-			if (s == null) continue;
-			// на месте призраки мягко расходятся в стороны
-			double turn = time * 1.6 + i * Math.PI * 2 / count;
-			double spread = 0.07 + 0.03 * i + (1 - a) * 0.5;
-			Vec3 offset = new Vec3(Math.cos(turn) * spread, Math.sin(time * 2 + i) * 0.03, Math.sin(turn) * spread);
-			float fade = a * (1 - i / (count + 1f));
-			model(s.pos().subtract(camera).add(offset), s, fade);
-		}
-	}
-
-	/** Силуэт игрока из шести частей с походкой и поворотом головы. */
-	private static void model(Vec3 base, Snap s, float fade) {
-		float unit = shown.getBbHeight() / (s.sneak() > 0.5f ? 1.5f : 1.8f) * 0.9375f / 16f;
-		double drop = s.sneak() * 3 * unit;
-		float walk = (float) Math.cos(s.limb() * 0.6662f) * s.swing();
-
-		part(base, s.body(), -2 * unit, 12 * unit - drop, walk * 1.3f, -2, -12, -2, 2, 0, 2, unit, fade);
-		part(base, s.body(), 2 * unit, 12 * unit - drop, -walk * 1.3f, -2, -12, -2, 2, 0, 2, unit, fade);
-		part(base, s.body(), 0, 12 * unit - drop, s.sneak() * 0.45f, -4, 0, -2, 4, 12, 2, unit, fade);
-		part(base, s.body(), -6 * unit, 22 * unit - drop, -walk, -2, -10, -2, 2, 2, 2, unit, fade);
-		part(base, s.body(), 6 * unit, 22 * unit - drop, walk, -2, -10, -2, 2, 2, 2, unit, fade);
-		part(base, s.head(), 0, 24 * unit - drop, (float) Math.toRadians(s.pitch()), -4, 0, -4, 4, 8, 4, unit, fade);
-	}
-
-	/**
-	 * Параллелепипед с точкой вращения (side, up). Размеры в пикселях модели,
-	 * yaw — поворот тела или головы, tilt — наклон вперёд-назад.
-	 */
-	private static void part(Vec3 base, float yaw, double side, double up, float tilt,
-			float x1, float y1, float z1, float x2, float y2, float z2, float unit, float fade) {
-		double rad = Math.toRadians(yaw);
-		Vec3 forward = new Vec3(-Math.sin(rad), 0, Math.cos(rad));
-		Vec3 right = new Vec3(Math.cos(rad), 0, Math.sin(rad));
-		Vec3 pivot = base.add(right.scale(side)).add(0, up, 0);
-		double cos = Math.cos(tilt), sin = Math.sin(tilt);
-
-		Vec3[] v = new Vec3[8];
-		for (int i = 0; i < 8; i++) {
-			double x = ((i & 1) == 0 ? x1 : x2) * unit;
-			double y = ((i & 2) == 0 ? y1 : y2) * unit;
-			double z = ((i & 4) == 0 ? z1 : z2) * unit;
-			v[i] = pivot.add(right.scale(x)).add(0, y * cos - z * sin, 0).add(forward.scale(y * sin + z * cos));
-		}
-		int fill = color(0.22f * fade);
-		int[][] faces = {{0, 1, 3, 2}, {4, 5, 7, 6}, {0, 4, 6, 2}, {1, 5, 7, 3}, {2, 3, 7, 6}, {0, 1, 5, 4}};
-		for (int[] f : faces) quad(v[f[0]], v[f[1]], v[f[2]], v[f[3]], fill, fill, fill, fill);
-		int[][] edges = {{0, 1}, {2, 3}, {4, 5}, {6, 7}, {0, 2}, {1, 3}, {4, 6}, {5, 7}, {0, 4}, {1, 5}, {2, 6}, {3, 7}};
-		for (int[] e : edges) line(v[e[0]], v[e[1]], width() * 0.45f, color(0.75f * fade), Config.INSTANCE.espGlow * 0.5f);
-	}
-
-	// ---------- режим 3: голограмма ----------
-
-	private static void hologram(Vec3 base, float a, double time) {
+	/** Две светящиеся линии кружат вокруг цели навстречу друг другу. */
+	private static void ghosts(Vec3 base, float a, double time) {
 		Config c = Config.INSTANCE;
-		float glow = c.espGlow;
 		double h = shown.getBbHeight();
-		double r = (shown.getBbWidth() * 0.95 + 0.12) * (1 + 0.6 * (1 - a));
+		double radius = shown.getBbWidth() * 0.95 * c.espSize * (1 + 0.8 * (1 - a));
+		int length = Math.round(44 * c.espTrail);
+		float thick = 0.6f + c.espWidth * 0.13f;
+		for (int k = 0; k < 2; k++) {
+			int direction = k == 0 ? 1 : -1;
+			for (int i = length - 1; i >= 0; i--) {
+				double moment = time * 3.2 - i * 0.07;
+				double angle = direction * moment + k * Math.PI;
+				double height = h * (0.5 + 0.34 * Math.sin(moment * 0.55 + k * Math.PI));
+				Vec3 p = base.add(Math.cos(angle) * radius, height, Math.sin(angle) * radius);
+				double distance = p.length();
+				if (distance < 0.3) continue;
+				Vec3 forward = p.scale(1 / distance);
+				Vec3 right = new Vec3(-forward.z, 0, forward.x);
+				right = right.lengthSqr() < 1.0e-6 ? new Vec3(1, 0, 0) : right.normalize();
+				Vec3 up = right.cross(forward);
 
-		// два кольца у ног крутятся навстречу друг другу
-		arcs(base.add(0, 0.03, 0), r * 1.18, time * 0.9, 3, 0.70, width() * 1.3f, color(a), glow);
-		arcs(base.add(0, 0.03, 0), r * 0.88, -time * 1.5, 6, 0.45, width() * 0.8f, color(0.8f * a), glow);
-		// деления по кругу
-		for (int i = 0; i < 36; i++) {
-			double angle = i * Math.PI / 18 + time * 0.3;
-			double outer = i % 3 == 0 ? r * 1.42 : r * 1.33;
-			line(base.add(Math.cos(angle) * r * 1.27, 0.03, Math.sin(angle) * r * 1.27),
-					base.add(Math.cos(angle) * outer, 0.03, Math.sin(angle) * outer), width() * 0.5f, color(0.7f * a), 0);
-		}
-		arcs(base.add(0, h + 0.12, 0), r * 0.8, time * -0.7, 4, 0.6, width(), color(a), glow);
-
-		// сканирующее кольцо со шлейфом
-		double level = h * (0.5 - 0.5 * Math.cos(time * 2.2));
-		double trail = Math.sin(time * 2.2) > 0 ? -0.35 : 0.35;
-		double edge = Math.max(0, Math.min(h, level + trail));
-		for (int i = 0; i < 32; i++) {
-			double p = Math.PI * 2 * i / 32, q = Math.PI * 2 * (i + 1) / 32;
-			Vec3 p1 = base.add(Math.cos(p) * r, level, Math.sin(p) * r), q1 = base.add(Math.cos(q) * r, level, Math.sin(q) * r);
-			Vec3 p2 = new Vec3(p1.x, base.y + edge, p1.z), q2 = new Vec3(q1.x, base.y + edge, q1.z);
-			quad(p1, q1, q2, p2, color(0.34f * a), color(0.34f * a), color(0), color(0));
-			line(p1, q1, width() * 0.8f, color(a), glow);
-		}
-
-		// четыре дуговые скобы вокруг тела
-		for (int k = 0; k < 4; k++) {
-			double mid = k * Math.PI / 2 + time * 0.55;
-			for (double y : new double[]{h * 0.16, h * 0.86}) {
-				double dir = y < h / 2 ? 1 : -1;
-				Vec3 previous = null;
-				for (int i = 0; i <= 5; i++) {
-					double angle = mid - 0.28 + 0.56 * i / 5;
-					Vec3 point = base.add(Math.cos(angle) * r * 1.08, y, Math.sin(angle) * r * 1.08);
-					if (previous != null) line(previous, point, width(), color(a), glow);
-					previous = point;
-				}
-				for (double side : new double[]{-0.28, 0.28}) {
-					Vec3 from = base.add(Math.cos(mid + side) * r * 1.08, y, Math.sin(mid + side) * r * 1.08);
-					line(from, from.add(0, dir * h * 0.14, 0), width(), color(a), glow);
-				}
+				float tail = 1 - i / (float) length;
+				float near = (float) Math.min(1, distance / 2.5);
+				float size = (0.018f + 0.055f * tail) * thick * near;
+				if (c.espGlow > 0) dot(p, right, up, size * (1.4f + c.espGlow), color(0.28f * c.espGlow * a * tail));
+				dot(p, right, up, size, color(0.85f * a * tail));
+				// яркая голова линии
+				if (i == 0) dot(p, right, up, size * 0.55f, ((int) (255 * a) << 24) | 0xFFFFFF);
 			}
-		}
-
-		// частицы поднимаются по спирали
-		int particles = Math.round(c.espParticles);
-		for (int i = 0; i < particles; i++) {
-			double life = (time * (0.22 + (i % 5) * 0.035) + i * 0.618) % 1;
-			double angle = i * 2.399 + time * (i % 2 == 0 ? 0.8 : -0.6);
-			double radius = r * (0.85 + 0.45 * ((i * 0.381) % 1));
-			Vec3 p = base.add(Math.cos(angle) * radius, life * h * 1.2, Math.sin(angle) * radius);
-			double size = 0.012 + 0.012 * ((i * 0.737) % 1);
-			line(p.add(0, -size, 0), p.add(0, size, 0), (float) size * 0.8f, color((float) Math.sin(life * Math.PI) * a), glow);
-		}
-
-		// ромб-метка над головой
-		Vec3 top = base.add(0, h + 0.45 + Math.sin(time * 2) * 0.04, 0);
-		Vec3 up = top.add(0, 0.17, 0), down = top.add(0, -0.17, 0);
-		Vec3[] sides = new Vec3[4];
-		for (int k = 0; k < 4; k++) {
-			double angle = time * 1.8 + k * Math.PI / 2;
-			sides[k] = top.add(Math.cos(angle) * 0.11, 0, Math.sin(angle) * 0.11);
-		}
-		for (int k = 0; k < 4; k++) {
-			Vec3 s = sides[k], next = sides[(k + 1) % 4];
-			quad(up, s, next, up, color(0.3f * a), color(0.3f * a), color(0.3f * a), color(0.3f * a));
-			quad(down, s, next, down, color(0.15f * a), color(0.15f * a), color(0.15f * a), color(0.15f * a));
-			line(up, s, width() * 0.6f, color(a), glow);
-			line(down, s, width() * 0.6f, color(a), glow);
-			line(s, next, width() * 0.6f, color(a), glow);
 		}
 	}
 
-	private static void arcs(Vec3 centre, double radius, double turn, int count, double fill,
-			float width, int color, float glow) {
-		double sector = Math.PI * 2 / count;
-		for (int k = 0; k < count; k++) {
-			Vec3 previous = null;
-			for (int i = 0; i <= 10; i++) {
-				double angle = turn + k * sector + sector * fill * i / 10;
-				Vec3 point = centre.add(Math.cos(angle) * radius, 0, Math.sin(angle) * radius);
-				if (previous != null) line(previous, point, width, color, glow);
-				previous = point;
-			}
+	// ---------- режим 3: кольцо ----------
+
+	/** Кольцо плавно ходит вверх-вниз по телу и тянет за собой мягкий шлейф. */
+	private static void ring(Vec3 base, float a, double time) {
+		Config c = Config.INSTANCE;
+		double h = shown.getBbHeight();
+		double r = shown.getBbWidth() * 0.9 * c.espSize * (1 + 0.6 * (1 - a));
+		double phase = time * 2.4;
+		double level = h * (0.5 - 0.5 * Math.cos(phase));
+		// шлейф всегда позади движения и без скачков исчезает в верхней и нижней точке
+		double edge = Math.max(0, Math.min(h, level - Math.sin(phase) * h * 0.4));
+		int parts = 56;
+		for (int i = 0; i < parts; i++) {
+			double p = Math.PI * 2 * i / parts, q = Math.PI * 2 * (i + 1) / parts;
+			Vec3 p1 = base.add(Math.cos(p) * r, level, Math.sin(p) * r);
+			Vec3 q1 = base.add(Math.cos(q) * r, level, Math.sin(q) * r);
+			Vec3 p2 = new Vec3(p1.x, base.y + edge, p1.z), q2 = new Vec3(q1.x, base.y + edge, q1.z);
+			quad(p1, q1, q2, p2, color(0.55f * a), color(0.55f * a), color(0), color(0));
+			line(p1, q1, width() * 1.2f, color(a), c.espGlow);
 		}
 	}
 

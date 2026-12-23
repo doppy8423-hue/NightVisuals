@@ -20,19 +20,20 @@ public class ItemInHandRendererMixin {
 	@Inject(method = "renderArmWithItem", at = @At("HEAD"))
 	private void nightvisual$push(CallbackInfo ci, @Local(argsOnly = true) PoseStack poseStack,
 			@Local(argsOnly = true) AbstractClientPlayer player, @Local(argsOnly = true) InteractionHand hand,
-			@Local(argsOnly = true) ItemStack stack, @Local(argsOnly = true, ordinal = 2) LocalFloatRef swing) {
+			@Local(argsOnly = true) ItemStack stack, @Local(argsOnly = true, ordinal = 2) LocalFloatRef swing,
+			@Local(argsOnly = true, ordinal = 3) LocalFloatRef equip) {
 		poseStack.pushPose();
 		Config c = Config.INSTANCE;
 		if (c.handView) {
 			poseStack.translate(c.handX, c.handY, c.handZ);
 			poseStack.scale(c.handScale, c.handScale, c.handScale);
 		}
-		// своя анимация вместо ванильной; у копья остаётся его обычный выпад
-		float progress = swing.get();
-		if (c.swing && progress > 0 && !stack.getItem().getDescriptionId().endsWith("_spear")) {
-			HumanoidArm arm = hand == InteractionHand.MAIN_HAND ? player.getMainArm() : player.getMainArm().getOpposite();
-			SwingAnimations.apply(poseStack, progress, arm == HumanoidArm.RIGHT ? 1 : -1);
+		// своя поза и удар только для меча в основной руке, остальное как в ванили
+		if (c.swing && hand == InteractionHand.MAIN_HAND && stack.getItem().getDescriptionId().endsWith("_sword")) {
+			SwingAnimations.apply(poseStack, swing.get(), player.getMainArm() == HumanoidArm.RIGHT ? 1 : -1);
 			swing.set(0);
+			// меч не проседает после каждого удара
+			equip.set(0);
 		}
 	}
 
