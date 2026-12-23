@@ -5,6 +5,7 @@ import net.fabricmc.api.ClientModInitializer;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.keybinding.v1.KeyBindingHelper;
 import net.minecraft.client.KeyMapping;
+import net.minecraft.client.gui.screens.TitleScreen;
 import net.minecraft.resources.Identifier;
 
 public class NightVisual implements ClientModInitializer {
@@ -14,15 +15,27 @@ public class NightVisual implements ClientModInitializer {
 		KeyMapping menuKey = KeyBindingHelper.registerKeyBinding(new KeyMapping(
 				"key.nightvisual.menu", InputConstants.Type.KEYSYM, InputConstants.KEY_RSHIFT, category));
 
+		boolean[] windowReady = {false};
 		ClientTickEvents.END_CLIENT_TICK.register(client -> {
+			if (!windowReady[0]) {
+				windowReady[0] = true;
+				WindowIcon.apply();
+				client.updateTitle();
+			}
 			while (menuKey.consumeClick()) {
 				client.setScreen(new ClickGui());
+			}
+			// подменяем ванильное главное меню своим
+			if (Config.INSTANCE.customMenu && !NightTitle.useVanilla && client.screen != null
+					&& client.screen.getClass() == TitleScreen.class) {
+				client.setScreen(new NightTitle());
 			}
 		});
 
 		Hud.register();
 		Effects.register();
 		WorldVisuals.register();
+		Intro.register();
 	}
 
 	public static Identifier id(String path) {

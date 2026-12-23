@@ -40,6 +40,31 @@ public class Config {
 	public float crossLength = 4;
 	public float outlineWidth = 0.008f;
 	public boolean keys = true;
+	public boolean english = false;
+	public boolean customMenu = true;
+	public boolean intro = true;
+	public float guiAlpha = 0.95f;
+	public float hudAlpha = 0.75f;
+	public float hudRound = 8;
+	// визуалы
+	public boolean targetHud = true;
+	public boolean moduleList = false;
+	public boolean halo = false;
+	public boolean fireflies = false;
+	public boolean gamma = false;
+	public double previousGamma = 0.5;
+	public boolean gammaApplied = false;
+	// хитбоксы
+	public boolean hitbox = false;
+	public boolean hitboxFill = true;
+	public boolean hitboxEye = false;
+	public String hitboxColor = "#FFFFFF";
+	public float hitboxDistance = 32;
+	// убрать
+	public boolean noFire, noWater, noOverlays, noScoreboard, noBossbar, noEffectIcons, noHurtCam;
+	// оптимизация
+	public boolean noParticles, noBreakParticles, noWeather, noClouds, noStands, noFarMobs;
+	public float mobDistance = 40;
 	public float trailHeight = 0.5f;
 	public float trailTime = 0.8f;
 	/** Позиции HUD-элементов (доли экрана), меняются перетаскиванием. */
@@ -54,6 +79,16 @@ public class Config {
 		if (!rainbow) return color & 0xFFFFFF;
 		float hue = (System.currentTimeMillis() % 4000L) / 4000f;
 		return java.awt.Color.HSBtoRGB(hue, 0.7f, 1f) & 0xFFFFFF;
+	}
+
+	/** "#RRGGBB" в число; если код неверный — белый. */
+	public static int hex(String text) {
+		String s = text.startsWith("#") ? text.substring(1) : text;
+		try {
+			return s.length() == 6 ? Integer.parseInt(s, 16) : 0xFFFFFF;
+		} catch (NumberFormatException e) {
+			return 0xFFFFFF;
+		}
 	}
 
 	public int argb(int alpha) {

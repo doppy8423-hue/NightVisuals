@@ -6,6 +6,8 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.core.particles.DustParticleOptions;
 import net.minecraft.world.InteractionResult;
+import net.minecraft.world.entity.LivingEntity;
+import com.nightvisual.mixin.OptionAccessor;
 import net.minecraft.world.phys.Vec3;
 
 import java.util.ArrayList;
@@ -23,13 +25,23 @@ public final class Effects {
 
 	public static final java.util.ArrayDeque<Point> TRAIL = new java.util.ArrayDeque<>();
 
+	/** true, пока частицы создаёт сам мод (их не трогает «Убрать частицы»). */
+	public static boolean own;
+	public static LivingEntity target;
+	public static long targetTime;
+
 	private static boolean wasOnGround = true;
 	private static Vec3 lastPos = Vec3.ZERO;
 
 	public static void register() {
 		AttackEntityCallback.EVENT.register((player, level, hand, entity, hit) -> {
+			if (level.isClientSide() && entity instanceof LivingEntity living && !living.isInvisible()) {
+				target = living;
+				targetTime = System.currentTimeMillis();
+			}
 			if (level.isClientSide() && Config.INSTANCE.hitParticles) {
 				DustParticleOptions dust = new DustParticleOptions(Config.INSTANCE.rgb(), Config.INSTANCE.hitSize);
+				own = true;
 				for (int i = 0; i < (int) Config.INSTANCE.hitCount; i++) {
 					level.addParticle(dust,
 							entity.getX() + (Math.random() - 0.5) * 1.2,
@@ -37,11 +49,29 @@ public final class Effects {
 							entity.getZ() + (Math.random() - 0.5) * 1.2,
 							0, 0, 0);
 				}
+				own = false;
 			}
 			return InteractionResult.PASS; // сам удар не меняем
 		});
 
 		ClientTickEvents.END_CLIENT_TICK.register(Effects::tick);
+	}
+
+	private static void applyGamma(Minecraft mc) {
+		Config c = Config.INSTANCE;
+		OptionAccessor gamma = (OptionAccessor) (Object) mc.options.gamma();
+		if (c.gamma) {
+			if (!c.gammaApplied) {
+				c.previousGamma = Math.min(1.0, mc.options.gamma().get());
+				c.gammaApplied = true;
+				c.save();
+			}
+			if (mc.options.gamma().get() < 10.0) gamma.nightvisual$setValue(10.0);
+		} else if (c.gammaApplied) {
+			gamma.nightvisual$setValue(c.previousGamma);
+			c.gammaApplied = false;
+			c.save();
+		}
 	}
 
 	private static void tick(Minecraft mc) {
@@ -66,6 +96,16 @@ public final class Effects {
 			// после телепорта не тянем полосу через всю карту
 			if (p.position().distanceToSqr(lastPos) > 64) TRAIL.clear();
 			TRAIL.addLast(new Point(p.position(), now));
+		}
+
+		applyGamma(mc);
+
+		if (Config.INSTANCE.fireflies) {
+			own = true;
+			mc.level.addParticle(new DustParticleOptions(Config.INSTANCE.rgb(), 0.5f),
+					p.getX() + (Math.random() - 0.5) * 16, p.getY() + Math.random() * 5,
+					p.getZ() + (Math.random() - 0.5) * 16, 0, 0, 0);
+			own = false;
 		}
 
 		wasOnGround = p.onGround();

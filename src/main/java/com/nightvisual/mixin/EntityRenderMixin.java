@@ -1,0 +1,31 @@
+package com.nightvisual.mixin;
+
+import com.llamalad7.mixinextras.sugar.Local;
+import com.nightvisual.Config;
+import org.spongepowered.asm.mixin.Mixin;
+import org.spongepowered.asm.mixin.injection.At;
+import org.spongepowered.asm.mixin.injection.Inject;
+import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
+import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.renderer.entity.EntityRenderDispatcher;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.Mob;
+
+@Mixin(EntityRenderDispatcher.class)
+public class EntityRenderMixin {
+	@Inject(method = "shouldRender", at = @At("HEAD"), cancellable = true, require = 0)
+	private void nightvisual$cull(CallbackInfoReturnable<Boolean> cir, @Local(argsOnly = true) Entity entity) {
+		Config c = Config.INSTANCE;
+		if (c.noStands && (entity.getType() == EntityType.ARMOR_STAND || entity.getType() == EntityType.ITEM_FRAME
+				|| entity.getType() == EntityType.GLOW_ITEM_FRAME)) {
+			cir.setReturnValue(false);
+		}
+		Minecraft mc = Minecraft.getInstance();
+		if (c.noFarMobs && entity instanceof Mob && mc.player != null
+				&& entity.distanceToSqr(mc.player) > c.mobDistance * c.mobDistance) {
+			cir.setReturnValue(false);
+		}
+	}
+}

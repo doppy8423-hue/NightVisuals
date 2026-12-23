@@ -8,6 +8,8 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.client.renderer.rendertype.RenderTypes;
 import net.minecraft.client.renderer.state.BlockOutlineRenderState;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.HitResult;
@@ -28,12 +30,8 @@ public final class WorldVisuals {
 		LocalPlayer player = mc.player;
 		if (player == null) return;
 
-		boolean hat = Config.INSTANCE.chinaHat && !mc.options.getCameraType().isFirstPerson()
-				&& !player.isInvisible();
-		if (!hat && Effects.CIRCLES.isEmpty() && Effects.TRAIL.size() < 2) {
-			drawOutline(context);
-			return;
-		}
+		boolean third = !mc.options.getCameraType().isFirstPerson();
+		boolean hat = Config.INSTANCE.chinaHat && third && !player.isInvisible();
 
 		PoseStack matrices = context.matrices();
 		Vec3 camera = context.worldState().cameraRenderState.pos;
@@ -50,7 +48,14 @@ public final class WorldVisuals {
 			ring(buffer, m, circle.pos(), radius - 0.12f, 0f, radius, 0f, color, color);
 		}
 
-		trail(buffer, m, now);
+		if (third) trail(buffer, m, now);
+		if (Config.INSTANCE.hitbox) hitboxes(buffer, m, mc, third);
+		if (Config.INSTANCE.halo && third && !player.isInvisible()) {
+			float pt = mc.getDeltaTracker().getGameTimeDeltaPartialTick(false);
+			Vec3 top = player.getPosition(pt).add(0, player.getBbHeight() + 0.45, 0);
+			int gold = Config.INSTANCE.argb(230);
+			ring(buffer, m, top, 0.24f, 0f, 0.34f, 0f, gold, gold);
+		}
 
 		if (hat) {
 			float partial = mc.getDeltaTracker().getGameTimeDeltaPartialTick(false);
@@ -81,6 +86,56 @@ public final class WorldVisuals {
 			}
 			prev = point;
 		}
+	}
+
+	private static void hitboxes(VertexConsumer buffer, Matrix4f m, Minecraft mc, boolean third) {
+		Config cfg = Config.INSTANCE;
+		float pt = mc.getDeltaTracker().getGameTimeDeltaPartialTick(false);
+		int rgb = Config.hex(cfg.hitboxColor);
+		int line = 0xFF000000 | rgb;
+		for (Entity e : mc.level.entitiesForRendering()) {
+			// невидимых не показываем; от 1-го лица свой хитбокс не нужен
+			if (!(e instanceof LivingEntity) || e.isInvisible() || (e == mc.player && !third)) continue;
+			if (e.distanceToSqr(mc.player) > cfg.hitboxDistance * cfg.hitboxDistance) continue;
+
+			AABB box = e.getBoundingBox().move(e.getPosition(pt).subtract(e.position()));
+			if (cfg.hitboxFill) solid(buffer, m, box.minX, box.minY, box.minZ, box.maxX, box.maxY, box.maxZ, 0x40000000 | rgb);
+			double w = 0.008;
+			double[] xs = {box.minX, box.maxX};
+			double[] ys = {box.minY, box.maxY};
+			double[] zs = {box.minZ, box.maxZ};
+			for (double y : ys) for (double z : zs) solid(buffer, m, box.minX - w, y - w, z - w, box.maxX + w, y + w, z + w, line);
+			for (double x : xs) for (double z : zs) solid(buffer, m, x - w, box.minY - w, z - w, x + w, box.maxY + w, z + w, line);
+			for (double x : xs) for (double y : ys) solid(buffer, m, x - w, y - w, box.minZ - w, x + w, y + w, box.maxZ + w, line);
+
+			if (cfg.hitboxEye) {
+				Vec3 eye = e.getEyePosition(pt);
+				Vec3 end = eye.add(e.getViewVector(pt).scale(1.5));
+				float ax = (float) eye.x, ay = (float) eye.y, az = (float) eye.z;
+				float bx = (float) end.x, by = (float) end.y, bz = (float) end.z;
+				float t = 0.01f;
+				quad(buffer, m, new float[][]{{ax, ay - t, az}, {bx, by - t, bz}, {bx, by + t, bz}, {ax, ay + t, az}}, line);
+				quad(buffer, m, new float[][]{{ax - t, ay, az}, {bx - t, by, bz}, {bx + t, by, bz}, {ax + t, ay, az}}, line);
+			}
+		}
+	}
+
+	/** Четырёхугольник, видимый с обеих сторон. */
+	private static void quad(VertexConsumer b, Matrix4f m, float[][] v, int color) {
+		for (int k = 0; k < 4; k++) b.addVertex(m, v[k][0], v[k][1], v[k][2]).setColor(color);
+		for (int k = 3; k >= 0; k--) b.addVertex(m, v[k][0], v[k][1], v[k][2]).setColor(color);
+	}
+
+	private static void solid(VertexConsumer b, Matrix4f m, double x1, double y1, double z1,
+			double x2, double y2, double z2, int color) {
+		float a = (float) x1, c = (float) y1, d = (float) z1;
+		float e = (float) x2, f = (float) y2, g = (float) z2;
+		quad(b, m, new float[][]{{a, c, d}, {e, c, d}, {e, f, d}, {a, f, d}}, color);
+		quad(b, m, new float[][]{{e, c, g}, {a, c, g}, {a, f, g}, {e, f, g}}, color);
+		quad(b, m, new float[][]{{a, c, g}, {a, c, d}, {a, f, d}, {a, f, g}}, color);
+		quad(b, m, new float[][]{{e, c, d}, {e, c, g}, {e, f, g}, {e, f, d}}, color);
+		quad(b, m, new float[][]{{a, f, d}, {e, f, d}, {e, f, g}, {a, f, g}}, color);
+		quad(b, m, new float[][]{{a, c, g}, {e, c, g}, {e, c, d}, {a, c, d}}, color);
 	}
 
 	/** Кольцо или конус из четырёхугольников, видимый с обеих сторон. */

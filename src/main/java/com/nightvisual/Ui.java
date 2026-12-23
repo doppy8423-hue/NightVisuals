@@ -51,6 +51,17 @@ public final class Ui {
 		g.blit(RenderPipelines.GUI_TEXTURED, CIRCLE, x, y, u, v, r, r, 32, 32, 64, 64, color);
 	}
 
+	private static final Identifier LOGO = NightVisual.id("textures/logo.png");
+
+	public static void logo(GuiGraphics g, int x, int y, int size) {
+		g.blit(RenderPipelines.GUI_TEXTURED, LOGO, x, y, 0, 0, size, size, size, size);
+	}
+
+	/** Логотип с прозрачностью (цвет ARGB). */
+	public static void logo(GuiGraphics g, int x, int y, int size, int color) {
+		g.blit(RenderPipelines.GUI_TEXTURED, LOGO, x, y, 0, 0, size, size, size, size, color);
+	}
+
 	/** Смешивает два ARGB-цвета, t от 0 до 1. */
 	public static int mix(int a, int b, float t) {
 		int result = 0;
