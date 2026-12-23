@@ -43,7 +43,7 @@ public class Config {
 	public boolean english = false;
 	public boolean customMenu = true;
 	public boolean intro = true;
-	public float guiAlpha = 0.95f;
+	public float menuAlpha = 0.82f;
 	public float hudAlpha = 0.75f;
 	public float hudRound = 8;
 	// визуалы
@@ -65,6 +65,7 @@ public class Config {
 	public boolean removals = true;
 	// размер HUD: общий и отдельный для каждого элемента
 	public float hudScale = 1.0f;
+	public float menuScale = 1.0f;
 	public java.util.Map<String, Float> sizes = new java.util.HashMap<>();
 	// убрать
 	public boolean noFire, noWater, noOverlays, noScoreboard, noBossbar, noEffectIcons, noHurtCam;

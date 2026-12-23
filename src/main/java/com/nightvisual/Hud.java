@@ -290,7 +290,7 @@ public final class Hud {
 	}
 
 	/** Голова игрока из его скина (два слоя). */
-	private static void face(GuiGraphics g, AbstractClientPlayer player, int x, int y, int size) {
+	static void face(GuiGraphics g, AbstractClientPlayer player, int x, int y, int size) {
 		Identifier skin = player.getSkin().body().texturePath();
 		g.blit(RenderPipelines.GUI_TEXTURED, skin, x, y, 8, 8, size, size, 8, 8, 64, 64, -1);
 		g.blit(RenderPipelines.GUI_TEXTURED, skin, x, y, 40, 8, size, size, 8, 8, 64, 64, -1);
