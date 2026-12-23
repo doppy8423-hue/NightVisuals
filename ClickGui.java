@@ -447,7 +447,7 @@ public class ClickGui extends Screen {
 		String name = Minecraft.getInstance().getUser().getName();
 		while (name.length() > 1 && Ui.width(name) > SIDE - 40) name = name.substring(0, name.length() - 1);
 		label(g, name, 33, H - 27, 0xFFFFFFFF);
-		label(g, "v1.6", 33, H - 16, 0xFF6C6A76);
+		label(g, "v1.7", 33, H - 16, 0xFF6C6A76);
 	}
 
 	/** Простые значки категорий 9×9 из прямоугольников. */
