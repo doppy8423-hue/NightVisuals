@@ -186,15 +186,34 @@ public class ClickGui extends Screen {
 
 		Module sky = add(1, "Небо", "Sky", () -> c.sky, () -> c.sky = !c.sky,
 				new Slider("Час", "Hour", 0, 24, () -> c.skyHour, v -> c.skyHour = Math.round(v)));
-		String[] skyRu = {"Цвет: фиолетовый", "Цвет: ночь со звёздами", "Цвет: закат", "Цвет: свой (HEX)"};
-		String[] skyEn = {"Color: purple", "Color: starry night", "Color: sunset", "Color: custom (HEX)"};
-		for (int i = 0; i < skyRu.length; i++) {
+		for (int i = 0; i < Sky.THEMES.length; i++) {
 			int style = i;
-			toggle(sky, skyRu[i], skyEn[i], () -> c.skyStyle == style, () -> c.skyStyle = style);
+			toggle(sky, Sky.THEMES[i].ru(), Sky.THEMES[i].en(), () -> c.skyStyle == style, () -> c.skyStyle = style);
 		}
-		toggle(sky, "Красить горизонт", "Tint the horizon", () -> c.skyFog, () -> c.skyFog = !c.skyFog);
+		toggle(sky, "Красить горизонт и облака", "Tint horizon and clouds", () -> c.skyFog, () -> c.skyFog = !c.skyFog);
 		toggle(sky, "Солнце по ползунку «Час»", "Sun follows the Hour slider", () -> c.skyTime, () -> c.skyTime = !c.skyTime);
 		sky.hex = new Hex(() -> c.skyColor, v -> c.skyColor = v);
+
+		Module fog = add(1, "Туман", "Fog", () -> c.fog, () -> c.fog = !c.fog,
+				new Slider("Дальность", "Distance", 24, 384, () -> c.fogDistance, v -> c.fogDistance = Math.round(v)));
+
+		Module swing = add(2, "Анимация удара", "Swing animation", () -> c.swing, () -> c.swing = !c.swing,
+				new Slider("Сила", "Strength", 0.3f, 1.5f, () -> c.swingPower, v -> c.swingPower = v));
+		String[] swingRu = {"Рубящий", "Плавный", "Вращение", "Выпад", "Взмах сбоку"};
+		String[] swingEn = {"Chop", "Smooth", "Spin", "Thrust", "Side sweep"};
+		for (int i = 0; i < swingRu.length; i++) {
+			int style = i;
+			toggle(swing, swingRu[i], swingEn[i], () -> c.swingStyle == style, () -> c.swingStyle = style);
+		}
+
+		Module wings = add(2, "Крылья", "Wings", () -> c.wings, () -> c.wings = !c.wings,
+				new Slider("Размер", "Size", 0.6f, 1.6f, () -> c.wingSize, v -> c.wingSize = v));
+		String[] wingRu = {"Демон", "Ангел", "Неон"};
+		String[] wingEn = {"Demon", "Angel", "Neon"};
+		for (int i = 0; i < wingRu.length; i++) {
+			int style = i;
+			toggle(wings, wingRu[i], wingEn[i], () -> c.wingStyle == style, () -> c.wingStyle = style);
+		}
 
 		Module zoom = add(1, "Зум", "Zoom", () -> c.zoom, () -> c.zoom = !c.zoom,
 				new Slider("Кратность", "Level", 2, 10, () -> c.zoomLevel, v -> c.zoomLevel = v));
@@ -215,7 +234,10 @@ public class ClickGui extends Screen {
 		refreshConfigs();
 
 		// короткие подписи на карточках
-		describe("Sky", "Цвет неба и солнце", "Sky color and sun");
+		describe("Sky", "Темы неба и солнце", "Sky themes and sun");
+		describe("Fog", "Своя дальность дымки", "Custom haze distance");
+		describe("Swing animation", "Удар от 1 лица", "First person swing");
+		describe("Wings", "Видны от 3 лица", "Third person only");
 		describe("Zoom", "Держи C, колесо — сила", "Hold C, wheel to adjust");
 		describe("New config", "Имя впиши внизу", "Type a name below");
 		describe("Watermark", "Верхняя панель с FPS", "Top bar with FPS");
@@ -562,7 +584,7 @@ public class ClickGui extends Screen {
 		if (mc.player != null) Hud.face(g, mc.player, 11, H - 28, 18);
 		else Ui.logo(g, 11, H - 28, 18);
 		Ui.text(g, fit(mc.getUser().getName(), SIDE - 42), 34, H - 29, 0xFFF2F2F7);
-		small(g, "Night Visual 2.0", 34, H - 17, SIDE - 42, 0xFF6F6F82);
+		small(g, "Night Visual 2.2", 34, H - 17, SIDE - 42, 0xFF6F6F82);
 	}
 
 	private void header(GuiGraphics g, int mouseX, int mouseY, float delta, int accent) {

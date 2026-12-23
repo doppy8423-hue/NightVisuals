@@ -196,7 +196,7 @@ public final class Hud {
 		Config cfg = Config.INSTANCE;
 		int accent = cfg.argb(255);
 
-		column = 130;
+		column = columnWidth(mc, cfg);
 		if (cfg.watermark) watermark(g, mc, cfg, accent);
 		if (cfg.info) coords(g, mc, accent);
 		if (cfg.effects) effects(g, mc, accent);
@@ -296,10 +296,32 @@ public final class Hud {
 		g.blit(RenderPipelines.GUI_TEXTURED, skin, x, y, 40, 8, size, size, 8, 8, 64, 64, -1);
 	}
 
-	private static void coords(GuiGraphics g, Minecraft mc, int accent) {
-		String text = String.format("%d  %d  %d", mc.player.blockPosition().getX(),
+	/** Ширина левой колонки по самой длинной строке: без пустого места и ровно. */
+	private static int columnWidth(Minecraft mc, Config cfg) {
+		int w = 60;
+		if (cfg.info) w = Math.max(w, Ui.width(position(mc)) + 36);
+		if (cfg.effects) {
+			boolean any = false;
+			for (MobEffectInstance e : mc.player.getActiveEffects()) {
+				if (e.getEffect().equals(MobEffects.NIGHT_VISION) && !e.showIcon()) continue;
+				any = true;
+				String name = e.getEffect().value().getDisplayName().getString() + " " + (e.getAmplifier() + 1);
+				String time = e.isInfiniteDuration() ? "∞" : "00:00";
+				w = Math.max(w, Ui.width(name) + Ui.width(time) + 36);
+			}
+			if (any || editing) w = Math.max(w, Ui.width(Lang.t("Эффекты", "Effects")) + 14);
+		}
+		return w;
+	}
+
+	private static String position(Minecraft mc) {
+		return String.format("%d  %d  %d", mc.player.blockPosition().getX(),
 				mc.player.blockPosition().getY(), mc.player.blockPosition().getZ());
-		int w = Math.max(column, Ui.width(text) + 36);
+	}
+
+	private static void coords(GuiGraphics g, Minecraft mc, int accent) {
+		String text = position(mc);
+		int w = column;
 		begin(g, "coords", w, 18, 6, 6);
 		panel(g, 0, 0, w, 18);
 		Ui.text(g, "XYZ", 7, 5, accent);
@@ -321,7 +343,6 @@ public final class Hud {
 				time = String.format("%d:%02d", s / 60, s % 60);
 			}
 			rows.add(new String[]{name, time});
-			w = Math.max(w, Ui.width(name) + Ui.width(time) + 40);
 		}
 		if (rows.isEmpty() && !editing) return;
 

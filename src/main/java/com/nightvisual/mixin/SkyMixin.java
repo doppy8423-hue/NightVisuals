@@ -22,7 +22,12 @@ public class SkyMixin {
 		if (c.sky) {
 			if (key == EnvironmentAttributes.SKY_COLOR) value = Sky.skyColor();
 			else if (key == EnvironmentAttributes.FOG_COLOR && c.skyFog) value = Sky.fogColor();
-			else if (key == EnvironmentAttributes.STAR_BRIGHTNESS && c.skyStyle == 1) value = 1.0f;
+			else if (key == EnvironmentAttributes.CLOUD_COLOR && c.skyFog) value = Sky.cloudColor();
+			else if (key == EnvironmentAttributes.STAR_BRIGHTNESS && Sky.stars() > 0) value = Sky.stars();
+		}
+		if (c.fog) {
+			if (key == EnvironmentAttributes.FOG_START_DISTANCE) value = c.fogDistance * 0.25f;
+			else if (key == EnvironmentAttributes.FOG_END_DISTANCE) value = c.fogDistance;
 		}
 		if (c.skyTime) {
 			if (key == EnvironmentAttributes.SUN_ANGLE || key == EnvironmentAttributes.STAR_ANGLE) value = Sky.sunAngle();

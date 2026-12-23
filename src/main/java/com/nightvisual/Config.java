@@ -82,6 +82,16 @@ public class Config {
 	public boolean skyFog = true;
 	public boolean skyTime = false;
 	public float skyHour = 0;
+	public boolean fog = false;
+	public float fogDistance = 128;
+	// анимация удара: 0 рубящий, 1 плавный, 2 вращение, 3 выпад, 4 сбоку
+	public boolean swing = false;
+	public int swingStyle = 0;
+	public float swingPower = 1;
+	// крылья: 0 демон, 1 ангел, 2 неон
+	public boolean wings = false;
+	public int wingStyle = 0;
+	public float wingSize = 1;
 	public java.util.Map<String, Float> sizes = new java.util.HashMap<>();
 	// убрать
 	public boolean noFire, noWater, noOverlays, noScoreboard, noBossbar, noEffectIcons, noHurtCam;

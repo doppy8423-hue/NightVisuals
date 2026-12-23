@@ -46,6 +46,9 @@ public final class WorldVisuals {
 		}
 
 		if (third) trail(buffer, m, now);
+		if (Config.INSTANCE.wings && third) {
+			Wings.draw(buffer, m, player, mc.getDeltaTracker().getGameTimeDeltaPartialTick(false));
+		}
 		if (Config.INSTANCE.hitbox) hitboxes(buffer, m, mc, third);
 		if (Config.INSTANCE.halo && third && !player.isInvisible()) {
 			float pt = mc.getDeltaTracker().getGameTimeDeltaPartialTick(false);
