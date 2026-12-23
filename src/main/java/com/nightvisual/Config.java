@@ -91,7 +91,30 @@ public class Config {
 	// крылья: 0 демон, 1 ангел, 2 неон
 	public boolean wings = false;
 	public int wingStyle = 0;
+	// Target ESP: 0 рамка, 1 призраки, 2 голограмма
+	public boolean targetEsp = false;
+	public int espMode = 0;
+	public String espColor = "#8A5CFF";
+	public boolean espRainbow = false;
+	public float espAlpha = 0.9f;
+	public float espWidth = 3;
+	public float espGlow = 0.6f;
+	public float espRound = 0.45f;
+	public boolean espBox = false;
+	public boolean espFill = true;
+	public float espGhosts = 4;
+	public float espGhostDelay = 0.12f;
+	public float espParticles = 24;
+	public float espSpeed = 1;
+	public float espSize = 1;
+	public boolean espSpin = false;
+	public boolean espHurt = true;
 	public float wingSize = 1;
+	public float wingSpeed = 1;
+	public float wingFlap = 1;
+	public float wingAlpha = 1;
+	public boolean wingOwnColor = false;
+	public String wingColor = "#8A5CFF";
 	public java.util.Map<String, Float> sizes = new java.util.HashMap<>();
 	// убрать
 	public boolean noFire, noWater, noOverlays, noScoreboard, noBossbar, noEffectIcons, noHurtCam;

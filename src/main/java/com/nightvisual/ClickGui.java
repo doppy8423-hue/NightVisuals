@@ -11,9 +11,12 @@ import net.minecraft.resources.Identifier;
 
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.HashSet;
+import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Set;
 import java.util.function.BooleanSupplier;
 import java.util.function.Consumer;
 import java.util.function.Supplier;
@@ -44,6 +47,11 @@ public class ClickGui extends Screen {
 		Hex hex;
 		EditBox box;
 		boolean swatches;
+		/** Палитра для выбора цвета мышкой. */
+		boolean picker;
+		/** Раскрывающийся список «выбери одно». */
+		final List<Toggle> choices = new ArrayList<>();
+		String choiceRu, choiceEn;
 
 		Module(int category, String ru, String en, BooleanSupplier on, Runnable click, List<Slider> sliders) {
 			this.category = category;
@@ -70,6 +78,10 @@ public class ClickGui extends Screen {
 
 	// запоминаются до перезапуска игры
 	private static int category = 0;
+	private static int scroll, setScroll;
+	/** Какая функция была открыта в каждой вкладке и какие списки раскрыты. */
+	private static final Map<Integer, String> REMEMBERED = new HashMap<>();
+	private static final Set<String> OPENED = new HashSet<>();
 	private static int offsetX = 0, offsetY = 0;
 
 	private final List<Module> modules = new ArrayList<>();
@@ -78,13 +90,18 @@ public class ClickGui extends Screen {
 	private float frame;
 	private float scale = 1;
 	private Module selected;
-	private int setScroll;
 	// прогресс анимаций от 0 до 1
 	private float opening, listSlide = 1, setSlide = 1;
 	private Slider dragging;
 	private int dragX, dragW;
+	/** Настройки, которые видны только в своём режиме. */
+	private final Map<Object, BooleanSupplier> visibleWhen = new IdentityHashMap<>();
+	// палитра: 0 не тянем, 1 квадрат, 2 полоса оттенков
+	private int pickDrag, pickX, pickY, pickW;
+	private final float[] hsv = new float[3];
+	private int hsvFor = -1;
+	private static final int PICK_H = 52;
 	private boolean moving;
-	private int scroll;
 	private EditBox search;
 	private String query = "";
 	private String newName = "";
@@ -108,13 +125,8 @@ public class ClickGui extends Screen {
 		Module jump = add(1, "Круги при прыжке", "Jump circles", () -> c.jumpCircle, () -> c.jumpCircle = !c.jumpCircle,
 				new Slider("Радиус", "Radius", 0.6f, 3, () -> c.circleRadius, v -> c.circleRadius = v),
 				new Slider("Время", "Time", 0.5f, 3, () -> c.circleTime, v -> c.circleTime = v));
-		// стили: включён всегда только один
-		String[] stylesRu = {"Стиль: неон", "Стиль: двойная волна", "Стиль: надпись", "Стиль: снег"};
-		String[] stylesEn = {"Style: neon", "Style: double wave", "Style: text", "Style: snow"};
-		for (int i = 0; i < stylesRu.length; i++) {
-			int style = i;
-			toggle(jump, stylesRu[i], stylesEn[i], () -> c.circleStyle == style, () -> c.circleStyle = style);
-		}
+		choice(jump, "Стиль", "Style", new String[]{"Неон", "Двойная волна", "Надпись", "Снег"},
+				new String[]{"Neon", "Double wave", "Text", "Snow"}, () -> c.circleStyle, v -> c.circleStyle = v);
 		add(1, "Трейл", "Trail", () -> c.trail, () -> c.trail = !c.trail,
 				new Slider("Высота", "Height", 0.2f, 1.5f, () -> c.trailHeight, v -> c.trailHeight = v),
 				new Slider("Время", "Time", 0.2f, 2, () -> c.trailTime, v -> c.trailTime = v));
@@ -184,12 +196,37 @@ public class ClickGui extends Screen {
 				new Slider("Фон HUD", "HUD background", 0.1f, 1, () -> c.hudAlpha, v -> c.hudAlpha = v),
 				new Slider("Углы HUD", "Corners", 0, 12, () -> c.hudRound, v -> c.hudRound = Math.round(v)));
 
+		Module esp = add(1, "Target ESP", "Target ESP", () -> c.targetEsp, () -> c.targetEsp = !c.targetEsp);
+		choice(esp, "Режим", "Mode", new String[]{"Square (рамка)", "Ghosts (призраки)", "Hologram (голограмма)"},
+				new String[]{"Square", "Ghosts", "Hologram"}, () -> c.espMode, v -> c.espMode = v);
+		BooleanSupplier square = () -> c.espMode == 0, ghost = () -> c.espMode == 1, holo = () -> c.espMode == 2;
+		when(esp, square, "Объёмная (3D)", "3D box", () -> c.espBox, () -> c.espBox = !c.espBox);
+		when(esp, () -> c.espMode == 0 && c.espBox, "Заливка", "Fill", () -> c.espFill, () -> c.espFill = !c.espFill);
+		when(esp, square, "Вращать уголки", "Spin corners", () -> c.espSpin, () -> c.espSpin = !c.espSpin);
+		when(esp, square, "Краснеть при ударе", "Red when hit", () -> c.espHurt, () -> c.espHurt = !c.espHurt);
+		toggle(esp, "RGB перелив", "RGB cycle", () -> c.espRainbow, () -> c.espRainbow = !c.espRainbow);
+		List<Slider> espSliders = new ArrayList<>(List.of(
+				new Slider("Прозрачность", "Opacity", 0.2f, 1, () -> c.espAlpha, v -> c.espAlpha = v),
+				new Slider("Толщина", "Thickness", 1, 8, () -> c.espWidth, v -> c.espWidth = v),
+				new Slider("Свечение", "Glow", 0, 1, () -> c.espGlow, v -> c.espGlow = v),
+				new Slider("Скорость", "Speed", 0.2f, 3, () -> c.espSpeed, v -> c.espSpeed = v)));
+		espSliders.add(only(square, new Slider("Скругление", "Rounding", 0, 1, () -> c.espRound, v -> c.espRound = v)));
+		espSliders.add(only(ghost, new Slider("Копии", "Copies", 2, 8, () -> c.espGhosts, v -> c.espGhosts = Math.round(v))));
+		espSliders.add(only(ghost, new Slider("Задержка", "Delay", 0.04f, 0.35f, () -> c.espGhostDelay, v -> c.espGhostDelay = v)));
+		espSliders.add(only(square, new Slider("Размер", "Size", 0.6f, 1.8f, () -> c.espSize, v -> c.espSize = v)));
+		espSliders.add(only(() -> c.espMode != 1, new Slider("Частицы", "Particles", 0, 60, () -> c.espParticles, v -> c.espParticles = Math.round(v))));
+		esp.sliders.addAll(espSliders);
+		esp.picker = true;
+		esp.hex = new Hex(() -> c.espColor, v -> c.espColor = v);
+
 		Module sky = add(1, "Небо", "Sky", () -> c.sky, () -> c.sky = !c.sky,
 				new Slider("Час", "Hour", 0, 24, () -> c.skyHour, v -> c.skyHour = Math.round(v)));
+		String[] themeRu = new String[Sky.THEMES.length], themeEn = new String[Sky.THEMES.length];
 		for (int i = 0; i < Sky.THEMES.length; i++) {
-			int style = i;
-			toggle(sky, Sky.THEMES[i].ru(), Sky.THEMES[i].en(), () -> c.skyStyle == style, () -> c.skyStyle = style);
+			themeRu[i] = Sky.THEMES[i].ru();
+			themeEn[i] = Sky.THEMES[i].en();
 		}
+		choice(sky, "Тема", "Theme", themeRu, themeEn, () -> c.skyStyle, v -> c.skyStyle = v);
 		toggle(sky, "Красить горизонт и облака", "Tint horizon and clouds", () -> c.skyFog, () -> c.skyFog = !c.skyFog);
 		toggle(sky, "Солнце по ползунку «Час»", "Sun follows the Hour slider", () -> c.skyTime, () -> c.skyTime = !c.skyTime);
 		sky.hex = new Hex(() -> c.skyColor, v -> c.skyColor = v);
@@ -199,21 +236,18 @@ public class ClickGui extends Screen {
 
 		Module swing = add(2, "Анимация удара", "Swing animation", () -> c.swing, () -> c.swing = !c.swing,
 				new Slider("Сила", "Strength", 0.3f, 1.5f, () -> c.swingPower, v -> c.swingPower = v));
-		String[] swingRu = {"Рубящий", "Плавный", "Вращение", "Выпад", "Взмах сбоку"};
-		String[] swingEn = {"Chop", "Smooth", "Spin", "Thrust", "Side sweep"};
-		for (int i = 0; i < swingRu.length; i++) {
-			int style = i;
-			toggle(swing, swingRu[i], swingEn[i], () -> c.swingStyle == style, () -> c.swingStyle = style);
-		}
+		choice(swing, "Вид", "Type", new String[]{"Рубящий", "Плавный", "Вращение", "Выпад", "Взмах сбоку"},
+				new String[]{"Chop", "Smooth", "Spin", "Thrust", "Side sweep"}, () -> c.swingStyle, v -> c.swingStyle = v);
 
 		Module wings = add(2, "Крылья", "Wings", () -> c.wings, () -> c.wings = !c.wings,
-				new Slider("Размер", "Size", 0.6f, 1.6f, () -> c.wingSize, v -> c.wingSize = v));
-		String[] wingRu = {"Демон", "Ангел", "Неон"};
-		String[] wingEn = {"Demon", "Angel", "Neon"};
-		for (int i = 0; i < wingRu.length; i++) {
-			int style = i;
-			toggle(wings, wingRu[i], wingEn[i], () -> c.wingStyle == style, () -> c.wingStyle = style);
-		}
+				new Slider("Размер", "Size", 0.6f, 1.6f, () -> c.wingSize, v -> c.wingSize = v),
+				new Slider("Скорость взмаха", "Flap speed", 0, 2.5f, () -> c.wingSpeed, v -> c.wingSpeed = v),
+				new Slider("Размах", "Flap amount", 0, 1.8f, () -> c.wingFlap, v -> c.wingFlap = v),
+				new Slider("Плотность", "Opacity", 0.2f, 1, () -> c.wingAlpha, v -> c.wingAlpha = v));
+		choice(wings, "Вид", "Type", new String[]{"Демон", "Ангел", "Неон", "Чёрные", "Фиолетовые", "Прозрачные"},
+				new String[]{"Demon", "Angel", "Neon", "Black", "Purple", "Glass"}, () -> c.wingStyle, v -> c.wingStyle = v);
+		toggle(wings, "Свой цвет крыльев", "Own wing color", () -> c.wingOwnColor, () -> c.wingOwnColor = !c.wingOwnColor);
+		wings.hex = new Hex(() -> c.wingColor, v -> c.wingColor = v);
 
 		Module zoom = add(1, "Зум", "Zoom", () -> c.zoom, () -> c.zoom = !c.zoom,
 				new Slider("Кратность", "Level", 2, 10, () -> c.zoomLevel, v -> c.zoomLevel = v));
@@ -234,6 +268,7 @@ public class ClickGui extends Screen {
 		refreshConfigs();
 
 		// короткие подписи на карточках
+		describe("Target ESP", "Подсветка твоей цели", "Highlights your target");
 		describe("Sky", "Темы неба и солнце", "Sky themes and sun");
 		describe("Fog", "Своя дальность дымки", "Custom haze distance");
 		describe("Swing animation", "Удар от 1 лица", "First person swing");
@@ -271,7 +306,7 @@ public class ClickGui extends Screen {
 	}
 
 	private Module add(int cat, String ru, String en, BooleanSupplier on, Runnable click, Slider... sliders) {
-		Module m = new Module(cat, ru, en, on, click, List.of(sliders));
+		Module m = new Module(cat, ru, en, on, click, new ArrayList<>(List.of(sliders)));
 		modules.add(m);
 		return m;
 	}
@@ -303,6 +338,75 @@ public class ClickGui extends Screen {
 		}
 	}
 
+	/** Список вариантов, из которых выбран всегда один. */
+	private void choice(Module m, String ru, String en, String[] namesRu, String[] namesEn,
+			Supplier<Integer> get, Consumer<Integer> set) {
+		m.choiceRu = ru;
+		m.choiceEn = en;
+		for (int i = 0; i < namesRu.length; i++) {
+			int index = i;
+			m.choices.add(new Toggle(namesRu[i], namesEn[i], () -> get.get() == index, () -> set.accept(index)));
+		}
+	}
+
+	private <T> T only(BooleanSupplier visible, T setting) {
+		visibleWhen.put(setting, visible);
+		return setting;
+	}
+
+	private void when(Module m, BooleanSupplier visible, String ru, String en, BooleanSupplier get, Runnable flip) {
+		m.toggles.add(only(visible, new Toggle(ru, en, get, flip)));
+	}
+
+	private boolean visibleNow(Object setting) {
+		BooleanSupplier visible = visibleWhen.get(setting);
+		return visible == null || visible.getAsBoolean();
+	}
+
+	private <T> List<T> active(List<T> settings) {
+		List<T> list = new ArrayList<>();
+		for (T s : settings) if (visibleNow(s)) list.add(s);
+		return list;
+	}
+
+	/** Перечитывает HSV, только если цвет поменяли не палитрой: так не теряется оттенок. */
+	private void syncPicker(Module m) {
+		int rgb = Config.hex(m.hex.get.get());
+		if (rgb == hsvFor) return;
+		java.awt.Color.RGBtoHSB(rgb >> 16 & 0xFF, rgb >> 8 & 0xFF, rgb & 0xFF, hsv);
+		hsvFor = rgb;
+	}
+
+	private void pick(double px, double py) {
+		Module m = current();
+		if (m == null || m.hex == null) return;
+		float x = (float) Math.max(0, Math.min(1, (px - pickX) / pickW));
+		if (pickDrag == 1) {
+			hsv[1] = x;
+			hsv[2] = 1 - (float) Math.max(0, Math.min(1, (py - pickY) / PICK_H));
+		} else {
+			hsv[0] = Math.min(0.999f, x);
+		}
+		hsvFor = java.awt.Color.HSBtoRGB(hsv[0], hsv[1], hsv[2]) & 0xFFFFFF;
+		m.hex.set.accept(String.format("#%06X", hsvFor));
+	}
+
+	private void picker(GuiGraphics g, Module m, int x, int y, int w) {
+		syncPicker(m);
+		// квадрат: по горизонтали насыщенность, по вертикали яркость
+		for (int i = 0; i < w; i++) {
+			int top = 0xFF000000 | java.awt.Color.HSBtoRGB(hsv[0], i / (float) (w - 1), 1);
+			g.fillGradient(x + i, y, x + i + 1, y + PICK_H, top, 0xFF000000);
+		}
+		for (int i = 0; i < w; i++) {
+			g.fill(x + i, y + PICK_H + 5, x + i + 1, y + PICK_H + 11, 0xFF000000 | java.awt.Color.HSBtoRGB(i / (float) w, 0.85f, 1));
+		}
+		int cx = x + Math.round(hsv[1] * (w - 1)), cy = y + Math.round((1 - hsv[2]) * (PICK_H - 1));
+		Ui.round(g, cx - 4, cy - 4, 8, 8, 4, 0xFFFFFFFF);
+		Ui.round(g, cx - 2, cy - 2, 4, 4, 2, 0xFF000000 | hsvFor);
+		Ui.round(g, x + Math.round(hsv[0] * (w - 3)), y + PICK_H + 3, 3, 10, 1, 0xFFFFFFFF);
+	}
+
 	private void describe(String en, String aboutRu, String aboutEn) {
 		for (Module m : modules) {
 			if (!m.en.equals(en)) continue;
@@ -313,7 +417,7 @@ public class ClickGui extends Screen {
 
 	/** Есть ли что раскрывать. */
 	private static boolean expandable(Module m) {
-		return !m.sliders.isEmpty() || !m.toggles.isEmpty() || m.hex != null;
+		return !m.sliders.isEmpty() || !m.toggles.isEmpty() || !m.choices.isEmpty() || m.hex != null;
 	}
 
 	/** Отключает всё тяжёлое и ставит прорисовку на 6 чанков. */
@@ -331,6 +435,7 @@ public class ClickGui extends Screen {
 	@Override
 	protected void init() {
 		fitScale();
+		clampScroll();
 		search = new EditBox(font, 0, 0, 120, 10, Component.literal("Search"));
 		search.setBordered(false);
 		search.setMaxLength(24);
@@ -394,6 +499,7 @@ public class ClickGui extends Screen {
 		if (query.isBlank()) return m.category == category;
 		StringBuilder text = new StringBuilder(m.ru + " " + m.en + " " + m.aboutRu + " " + m.aboutEn);
 		for (Toggle t : m.toggles) text.append(' ').append(t.ru).append(' ').append(t.en);
+		for (Toggle t : m.choices) text.append(' ').append(t.ru).append(' ').append(t.en);
 		return text.toString().toLowerCase(Locale.ROOT).contains(query.trim().toLowerCase(Locale.ROOT));
 	}
 
@@ -407,18 +513,31 @@ public class ClickGui extends Screen {
 	private Module current() {
 		List<Module> list = visible();
 		if (selected != null && list.contains(selected)) return selected;
+		// после повторного открытия меню возвращаемся туда, где были
+		String name = REMEMBERED.get(category);
+		for (Module m : list) if (m.en.equals(name)) return m;
 		return list.isEmpty() ? null : list.get(0);
 	}
 
 	private void select(Module m) {
-		if (current() == m) return;
+		boolean same = current() == m;
 		selected = m;
+		if (query.isBlank()) REMEMBERED.put(category, m.en);
+		if (same) return;
 		setScroll = 0;
 		setSlide = 0;
 	}
 
-	private static int settingsHeight(Module m) {
-		return (m.on != null ? TOGGLE : 0) + m.toggles.size() * TOGGLE + m.sliders.size() * SLIDER
+	/** Прокручивает список так, чтобы запомненная функция была видна. */
+	private void reveal() {
+		int index = visible().indexOf(current());
+		scroll = Math.max(0, (index + 1) * ROW - LIST_H);
+	}
+
+	private int settingsHeight(Module m) {
+		int choices = m.choices.isEmpty() ? 0 : TOGGLE + (OPENED.contains(m.en) ? m.choices.size() * TOGGLE : 0);
+		return choices + (m.on != null ? TOGGLE : 0) + active(m.toggles).size() * TOGGLE + active(m.sliders).size() * SLIDER
+				+ (m.picker ? PICK_H + 16 : 0)
 				+ (m.swatches ? 44 : 0) + (m.hex != null ? 20 : 0);
 	}
 
@@ -584,7 +703,7 @@ public class ClickGui extends Screen {
 		if (mc.player != null) Hud.face(g, mc.player, 11, H - 28, 18);
 		else Ui.logo(g, 11, H - 28, 18);
 		Ui.text(g, fit(mc.getUser().getName(), SIDE - 42), 34, H - 29, 0xFFF2F2F7);
-		small(g, "Night Visual 2.2", 34, H - 17, SIDE - 42, 0xFF6F6F82);
+		small(g, "Night Visual 2.5", 34, H - 17, SIDE - 42, 0xFF6F6F82);
 	}
 
 	private void header(GuiGraphics g, int mouseX, int mouseY, float delta, int accent) {
@@ -623,7 +742,25 @@ public class ClickGui extends Screen {
 			pill(g, x + w - 30, y + 3, v, accent);
 			y += TOGGLE;
 		}
-		for (Toggle t : m.toggles) {
+		if (!m.choices.isEmpty()) {
+			boolean opened = OPENED.contains(m.en);
+			String picked = "";
+			for (Toggle t : m.choices) if (t.get.getAsBoolean()) picked = Lang.t(t.ru, t.en);
+			Ui.round(g, x + 5, y + 1, w - 10, 15, 5, bg(0xFF262632));
+			small(g, Lang.t(m.choiceRu, m.choiceEn) + ": " + picked, x + 10, y + 5, w - 34, 0xFFFFFFFF);
+			Ui.text(g, opened ? "-" : "+", x + w - 16, y + 4, accent);
+			y += TOGGLE;
+			if (opened) {
+				for (Toggle t : m.choices) {
+					boolean on = t.get.getAsBoolean();
+					if (on) Ui.round(g, x + 12, y + 1, w - 20, 14, 5, Ui.mix(bg(0xFF23232D), accent, 0.35f));
+					Ui.round(g, x + 17, y + 6, 4, 4, 2, on ? accent : 0xFF55556A);
+					small(g, Lang.t(t.ru, t.en), x + 26, y + 5, w - 36, on ? 0xFFFFFFFF : 0xFF9A9AAE);
+					y += TOGGLE;
+				}
+			}
+		}
+		for (Toggle t : active(m.toggles)) {
 			if (t.get == null) {
 				Ui.round(g, x + 6, y + 1, w - 12, 14, 5, Ui.mix(0xFF17171F, accent, 0.5f));
 				small(g, Lang.t(t.ru, t.en), x + 12, y + 5, w - 24, 0xFFFFFFFF);
@@ -634,7 +771,7 @@ public class ClickGui extends Screen {
 			}
 			y += TOGGLE;
 		}
-		for (Slider s : m.sliders) {
+		for (Slider s : active(m.sliders)) {
 			float value = s.get.get();
 			float t = Math.max(0, Math.min(1, (value - s.min) / (s.max - s.min)));
 			int bw = w - 16;
@@ -653,6 +790,10 @@ public class ClickGui extends Screen {
 				Ui.round(g, sx, sy, 16, 16, 8, 0xFF000000 | COLORS[i]);
 			}
 			y += 44;
+		}
+		if (m.picker) {
+			picker(g, m, x + 8, y + 4, w - 16);
+			y += PICK_H + 16;
 		}
 		if (m.hex != null && m.box != null) {
 			if (m.hex.text()) {
@@ -698,7 +839,8 @@ public class ClickGui extends Screen {
 					category = i;
 					search.setValue("");
 					selected = null;
-					scroll = setScroll = 0;
+					setScroll = 0;
+					reveal();
 					listSlide = setSlide = 0;
 					animations.remove("mark");
 				}
@@ -733,14 +875,31 @@ public class ClickGui extends Screen {
 			}
 			y += TOGGLE;
 		}
-		for (Toggle t : m.toggles) {
+		if (!m.choices.isEmpty()) {
+			if (py >= y && py < y + TOGGLE) {
+				if (!OPENED.remove(m.en)) OPENED.add(m.en);
+				clampScroll();
+				return true;
+			}
+			y += TOGGLE;
+			if (OPENED.contains(m.en)) {
+				for (Toggle t : m.choices) {
+					if (py >= y && py < y + TOGGLE) {
+						t.flip.run();
+						return true;
+					}
+					y += TOGGLE;
+				}
+			}
+		}
+		for (Toggle t : active(m.toggles)) {
 			if (py >= y && py < y + TOGGLE) {
 				t.flip.run();
 				return true;
 			}
 			y += TOGGLE;
 		}
-		for (Slider s : m.sliders) {
+		for (Slider s : active(m.sliders)) {
 			if (py >= y && py < y + SLIDER) {
 				dragging = s;
 				dragX = SET_X + 8;
@@ -754,6 +913,16 @@ public class ClickGui extends Screen {
 			for (int i = 0; i < COLORS.length; i++) {
 				if (inside(px, py, SET_X + 8 + i % 4 * 24, y + 3 + i / 4 * 20, 16, 16)) Config.INSTANCE.color = COLORS[i];
 			}
+			y += 44;
+		}
+		if (m.picker) {
+			pickX = SET_X + 8;
+			pickY = y + 4;
+			pickW = SET_W - 16;
+			syncPicker(m);
+			if (inside(px, py, pickX, pickY, pickW, PICK_H)) pickDrag = 1;
+			else if (inside(px, py, pickX, pickY + PICK_H + 2, pickW, 12)) pickDrag = 2;
+			if (pickDrag != 0) pick(px, py);
 		}
 		return true;
 	}
@@ -765,6 +934,10 @@ public class ClickGui extends Screen {
 
 	@Override
 	public boolean mouseDragged(MouseButtonEvent event, double dx, double dy) {
+		if (pickDrag != 0) {
+			pick(localX(event.x()), localY(event.y()));
+			return true;
+		}
 		if (dragging != null) {
 			slide(localX(event.x()));
 			return true;
@@ -780,6 +953,7 @@ public class ClickGui extends Screen {
 	@Override
 	public boolean mouseReleased(MouseButtonEvent event) {
 		dragging = null;
+		pickDrag = 0;
 		moving = false;
 		return true;
 	}

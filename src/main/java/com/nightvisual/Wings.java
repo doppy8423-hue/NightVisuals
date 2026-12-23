@@ -15,68 +15,85 @@ public final class Wings {
 			{0.00f, 0.10f}, {0.35f, 0.48f}, {0.72f, 0.62f}, {1.15f, 0.38f}, {0.88f, 0.14f},
 			{0.92f, -0.30f}, {0.62f, -0.10f}, {0.52f, -0.55f}, {0.30f, -0.22f}, {0.05f, -0.38f}};
 
+	/** Крыло ангела: гладкий верх и перья уступами снизу. */
+	private static final float[][] ANGEL = {
+			{0.00f, 0.12f}, {0.22f, 0.42f}, {0.52f, 0.60f}, {0.88f, 0.64f}, {1.22f, 0.50f},
+			{1.00f, 0.38f}, {1.12f, 0.24f}, {0.86f, 0.18f}, {0.96f, 0.00f}, {0.70f, 0.00f},
+			{0.76f, -0.22f}, {0.52f, -0.14f}, {0.54f, -0.42f}, {0.32f, -0.24f}, {0.24f, -0.48f},
+			{0.12f, -0.22f}, {0.02f, -0.20f}};
+
+	private static double phase;
+	private static double rate = 2.4;
+	private static float crouch;
+	private static long last = System.nanoTime();
+
 	public static void draw(VertexConsumer b, Matrix4f m, LocalPlayer player, float partial) {
+		long now = System.nanoTime();
+		float frame = Math.min(0.1f, (now - last) / 1.0e9f);
+		last = now;
 		if (player.isInvisible() || player.isFallFlying() || player.isVisuallySwimming() || player.isSleeping()
 				|| player.getItemBySlot(EquipmentSlot.CHEST).is(Items.ELYTRA)) return;
+
+		Config c = Config.INSTANCE;
+		// фаза копится по кадрам, а скорость меняется плавно: так крылья не дёргаются
+		double target = !player.onGround() ? 7.0 : player.isSprinting() ? 4.5 : 2.4;
+		rate += (target - rate) * Math.min(1, frame * 3);
+		phase = (phase + frame * rate * c.wingSpeed) % (Math.PI * 2);
+		crouch += ((player.isCrouching() ? 1 : 0) - crouch) * Math.min(1, frame * 12);
 
 		double yaw = Math.toRadians(Mth.rotLerp(partial, player.yBodyRotO, player.yBodyRot));
 		Vec3 forward = new Vec3(-Math.sin(yaw), 0, Math.cos(yaw));
 		Vec3 right = new Vec3(-Math.cos(yaw), 0, -Math.sin(yaw));
-		boolean sneak = player.isCrouching();
-		Vec3 back = player.getPosition(partial).add(0, sneak ? 1.02 : 1.28, 0)
-				.subtract(forward.scale(sneak ? 0.30 : 0.17));
+		Vec3 back = player.getPosition(partial).add(0, 1.28 - 0.26 * crouch, 0)
+				.subtract(forward.scale(0.17 + 0.13 * crouch));
 
-		long now = System.currentTimeMillis();
-		// в прыжке крылья машут быстрее
-		double speed = player.onGround() ? 420.0 : 150.0;
-		double angle = 0.55 + 0.28 * Math.sin(now / speed);
-		float size = Config.INSTANCE.wingSize;
+		double angle = 0.55 + 0.28 * c.wingFlap * Math.sin(phase);
+		float size = c.wingSize;
+		int accent = c.wingOwnColor ? Config.hex(c.wingColor) : c.rgb();
 
 		for (int side = -1; side <= 1; side += 2) {
 			Vec3 out = right.scale(side * Math.cos(angle)).subtract(forward.scale(Math.sin(angle)));
 			Vec3 root = back.add(right.scale(side * 0.07));
-			switch (Config.INSTANCE.wingStyle) {
+			switch (c.wingStyle) {
 				case 1 -> angel(b, m, root, out, size);
-				case 2 -> neon(b, m, root, out, size);
-				default -> demon(b, m, root, out, size);
+				case 2 -> neon(b, m, root, out, size, accent);
+				case 3 -> fan(b, m, root, out, size, DEMON, color(255, 0x0B0A0F));
+				case 4 -> fan(b, m, root, out, size, DEMON, color(255, accent));
+				case 5 -> fan(b, m, root, out, size, DEMON, color(0x55, accent));
+				default -> demon(b, m, root, out, size, accent);
 			}
 		}
 	}
 
-	private static void demon(VertexConsumer b, Matrix4f m, Vec3 root, Vec3 out, float size) {
-		int skin = 0xD014101C;
-		int edge = Config.INSTANCE.argb(255);
-		fan(b, m, root, out, size, DEMON, skin);
+	/** Цвет с учётом ползунка «Плотность». */
+	private static int color(int alpha, int rgb) {
+		return ((int) (alpha * Config.INSTANCE.wingAlpha) << 24) | (rgb & 0xFFFFFF);
+	}
+
+	private static void demon(VertexConsumer b, Matrix4f m, Vec3 root, Vec3 out, float size, int accent) {
+		int edge = color(255, accent);
+		fan(b, m, root, out, size, DEMON, color(0xD0, 0x14101C));
 		outline(b, m, root, out, size, DEMON, edge);
 		// «кости» к концам перепонки
 		for (int i : new int[]{3, 5, 7}) line(b, m, root, out, size, DEMON[2], DEMON[i], 0.012f, edge);
 	}
 
-	private static void neon(VertexConsumer b, Matrix4f m, Vec3 root, Vec3 out, float size) {
-		fan(b, m, root, out, size, DEMON, Config.INSTANCE.argb(0x45));
-		outline(b, m, root, out, size, DEMON, Config.INSTANCE.argb(255));
+	private static void neon(VertexConsumer b, Matrix4f m, Vec3 root, Vec3 out, float size, int accent) {
+		fan(b, m, root, out, size, DEMON, color(0x45, accent));
+		outline(b, m, root, out, size, DEMON, color(255, accent));
 		float[][] inner = new float[DEMON.length][];
 		for (int i = 0; i < DEMON.length; i++) inner[i] = new float[]{DEMON[i][0] * 0.65f, DEMON[i][1] * 0.65f};
-		outline(b, m, root, out, size, inner, Config.INSTANCE.argb(0xA0));
+		outline(b, m, root, out, size, inner, color(0xA0, accent));
 	}
 
-	/** Перья веером: сверху длиннее, снизу короче. */
 	private static void angel(VertexConsumer b, Matrix4f m, Vec3 root, Vec3 out, float size) {
-		for (int i = 0; i < 9; i++) {
-			float t = i / 8f;
-			float bx = 0.12f + 0.6f * (1 - t), by = 0.30f * (1 - t) + 0.02f;
-			float length = 0.72f - 0.34f * t;
-			double dir = Math.toRadians(8 - 105 * t);
-			float tx = bx + (float) Math.cos(dir) * length, ty = by + (float) Math.sin(dir) * length;
-			float nx = (float) -Math.sin(dir) * 0.07f, ny = (float) Math.cos(dir) * 0.07f;
-			int color = i % 2 == 0 ? 0xF0FFFFFF : 0xF0DCDCEB;
-			quad(b, m, root, out, size, new float[]{bx - nx, by - ny},
-					new float[]{(bx + tx) / 2 - nx, (by + ty) / 2 - ny}, new float[]{tx, ty},
-					new float[]{(bx + tx) / 2 + nx, (by + ty) / 2 + ny}, color);
+		fan(b, m, root, out, size, ANGEL, color(255, 0xF4F4FA));
+		// границы между перьями
+		float[] base = {0.30f, 0.20f};
+		for (int i : new int[]{5, 7, 9, 11, 13}) {
+			line(b, m, root, out, size, base, ANGEL[i], 0.010f, color(255, 0xC9C9DA));
 		}
-		float[] a = {0, 0.02f}, c = {0.40f, 0.46f}, d = {0.80f, 0.34f};
-		line(b, m, root, out, size, a, c, 0.05f, 0xFFFFFFFF);
-		line(b, m, root, out, size, c, d, 0.04f, 0xFFFFFFFF);
+		for (int i = 0; i < 4; i++) line(b, m, root, out, size, ANGEL[i], ANGEL[i + 1], 0.030f, color(255, 0xFFFFFF));
 	}
 
 	private static void fan(VertexConsumer b, Matrix4f m, Vec3 root, Vec3 out, float size, float[][] shape, int color) {

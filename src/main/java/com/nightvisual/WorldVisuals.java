@@ -35,10 +35,12 @@ public final class WorldVisuals {
 
 		PoseStack matrices = context.matrices();
 		Vec3 camera = context.worldState().cameraRenderState.pos;
+		VertexConsumer buffer = context.consumers().getBuffer(RenderTypes.debugFilledBox());
+		// до сдвига: Target ESP считает точки относительно камеры
+		TargetEsp.draw(buffer, matrices.last().pose(), camera, mc.getDeltaTracker().getGameTimeDeltaPartialTick(false));
 		matrices.pushPose();
 		matrices.translate(-camera.x, -camera.y, -camera.z);
 		Matrix4f m = matrices.last().pose();
-		VertexConsumer buffer = context.consumers().getBuffer(RenderTypes.debugFilledBox());
 
 		long now = System.currentTimeMillis();
 		for (Effects.Circle circle : Effects.CIRCLES) {

@@ -103,6 +103,13 @@ public final class Effects {
 
 		applyGamma(mc);
 
+		// без Target HUD цель по прицелу выбираем здесь
+		if (Config.INSTANCE.targetEsp && !Config.INSTANCE.targetHud
+				&& mc.crosshairPickEntity instanceof LivingEntity looked && !looked.isInvisible()) {
+			target = looked;
+			targetTime = now;
+		}
+
 		if (Config.INSTANCE.fireflies) {
 			own = true;
 			mc.level.addParticle(new DustParticleOptions(Config.INSTANCE.rgb(), 0.5f),
