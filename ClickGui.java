@@ -88,6 +88,7 @@ public class ClickGui extends Screen {
 		ABOUT.put("Join intro", new String[]{"Анимация при входе", "Animation on join"});
 		ABOUT.put("Edit HUD", new String[]{"Двигать элементы HUD", "Move HUD elements"});
 		ABOUT.put("Reset HUD", new String[]{"Вернуть всё на место", "Restore default layout"});
+		ABOUT.put("Menu decorations", new String[]{"Снег, фон и свечение", "Snow, logo and glow"});
 		ABOUT.put("Appearance", new String[]{"Прозрачность и размеры", "Opacity and sizes"});
 	}
 
@@ -194,6 +195,11 @@ public class ClickGui extends Screen {
 			c.sizes.clear();
 			c.hudScale = 1;
 		});
+		Module deco = add(5, "Оформление меню", "Menu decorations", null, () -> {});
+		deco.alwaysOpen = true;
+		toggle(deco, "Снег", "Snow", () -> c.menuSnow, () -> c.menuSnow = !c.menuSnow);
+		toggle(deco, "Большая N на фоне", "Big N background", () -> c.menuLogo, () -> c.menuLogo = !c.menuLogo);
+		toggle(deco, "Свечение", "Glow", () -> c.menuGlow, () -> c.menuGlow = !c.menuGlow);
 		Module look = add(5, "Внешний вид", "Appearance", null, () -> {},
 				new Slider("Меню", "Menu", 0.25f, 1, () -> c.guiAlpha, v -> c.guiAlpha = v),
 				new Slider("Размер HUD", "HUD size", 0.5f, 1.5f, () -> c.hudScale, v -> c.hudScale = v),
@@ -392,10 +398,10 @@ public class ClickGui extends Screen {
 		g.pose().translate(-W / 2f, -H / 2f);
 
 		// фиолетовое свечение вокруг окна
-		for (int i = 6; i >= 1; i--) rect(g, -i, -i, W + i * 2, H + i * 2, 12 + i, Config.INSTANCE.argb(0x0E));
+		if (Config.INSTANCE.menuGlow) for (int i = 6; i >= 1; i--) rect(g, -i, -i, W + i * 2, H + i * 2, 12 + i, Config.INSTANCE.argb(0x0E));
 		panel(g, 0, 0, W, H, 12, 0xF00C0818);
 		panel(g, 3, 3, SIDE - 6, H - 6, 9, 0x70241646);
-		Ui.nLogo(g, GRID_X + (GRID_W - 200) / 2, TOP + 12, 200, faded(0x38FFFFFF));
+		if (Config.INSTANCE.menuLogo) Ui.nLogo(g, GRID_X + (GRID_W - 200) / 2, TOP + 12, 200, faded(0x38FFFFFF));
 		snow(g, 0, 0, W, H, 34);
 		rect(g, SIDE, 1, 1, H - 2, 0, 0x22FFFFFF);
 		rect(g, SIDE + 8, TOP - 3, GRID_W, 1, 0, 0x18FFFFFF);
@@ -409,6 +415,7 @@ public class ClickGui extends Screen {
 
 	/** Падающий снег: положение каждой снежинки считается из времени, хранить ничего не нужно. */
 	private void snow(GuiGraphics g, int left, int top, int w, int h, int count) {
+		if (!Config.INSTANCE.menuSnow) return;
 		float time = (System.currentTimeMillis() % 3_600_000L) / 1000f;
 		for (int i = 0; i < count; i++) {
 			float speed = 7 + (i * 7 % 11);
@@ -447,7 +454,7 @@ public class ClickGui extends Screen {
 		String name = Minecraft.getInstance().getUser().getName();
 		while (name.length() > 1 && Ui.width(name) > SIDE - 40) name = name.substring(0, name.length() - 1);
 		label(g, name, 33, H - 27, 0xFFFFFFFF);
-		label(g, "v1.7", 33, H - 16, 0xFF6C6A76);
+		label(g, "v1.8", 33, H - 16, 0xFF6C6A76);
 	}
 
 	/** Простые значки категорий 9×9 из прямоугольников. */
