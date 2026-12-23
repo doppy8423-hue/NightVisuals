@@ -11,7 +11,9 @@
     "ClientLevelMixin",
     "EntityRenderMixin",
     "OptionAccessor",
-    "MinecraftMixin"
+    "MinecraftMixin",
+    "SkyMixin",
+    "MouseScrollMixin"
   ],
   "injectors": {
     "defaultRequire": 1

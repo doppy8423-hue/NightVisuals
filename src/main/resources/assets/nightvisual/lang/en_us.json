@@ -18,5 +18,6 @@
   "nightvisual.on": "ON",
   "nightvisual.off": "OFF",
   "nightvisual.done": "Done",
-  "nightvisual.keys": "Keystrokes"
+  "nightvisual.keys": "Keystrokes",
+  "key.nightvisual.zoom": "Zoom"
 }

@@ -25,7 +25,12 @@ public class ClickGui extends Screen {
 	/** Переключатель внутри настроек; get == null — просто кнопка. */
 	private record Toggle(String ru, String en, BooleanSupplier get, Runnable flip) {}
 
-	private record Hex(Supplier<String> get, Consumer<String> set) {}
+	/** Поле ввода: цвет HEX или, если text, обычная строка. */
+	private record Hex(Supplier<String> get, Consumer<String> set, boolean text) {
+		Hex(Supplier<String> get, Consumer<String> set) {
+			this(get, set, false);
+		}
+	}
 
 	/** Одна функция. on == null: это кнопка или блок настроек, а не переключатель. */
 	private static final class Module {
@@ -50,9 +55,10 @@ public class ClickGui extends Screen {
 		}
 	}
 
-	private static final String[] RU = {"HUD", "Эффекты", "Косметика", "Misc", "Тема", "Настройки"};
-	private static final String[] EN = {"HUD", "Effects", "Cosmetics", "Misc", "Theme", "Settings"};
+	private static final String[] RU = {"HUD", "Эффекты", "Косметика", "Misc", "Тема", "Настройки", "Конфиги"};
+	private static final String[] EN = {"HUD", "Effects", "Cosmetics", "Misc", "Theme", "Settings", "Configs"};
 	private static final int THEME = 4;
+	private static final int CONFIGS = 6;
 	private static final int[] COLORS = {0x8A5CFF, 0x5B7CFF, 0x33B5FF, 0x3DDC97, 0xFFC233, 0xFF4D6D, 0xFF7AD9, 0xFFFFFF};
 	private static final Identifier ICONS = NightVisual.id("textures/icons.png");
 	private static final int W = 460, H = 268, SIDE = 112, HEAD = 32;
@@ -81,6 +87,8 @@ public class ClickGui extends Screen {
 	private int scroll;
 	private EditBox search;
 	private String query = "";
+	private String newName = "";
+	private Module creator;
 
 	public ClickGui() {
 		super(Component.literal("Night Visual"));
@@ -97,8 +105,16 @@ public class ClickGui extends Screen {
 		add(1, "Частицы удара", "Hit particles", () -> c.hitParticles, () -> c.hitParticles = !c.hitParticles,
 				new Slider("Кол-во", "Count", 4, 60, () -> c.hitCount, v -> c.hitCount = Math.round(v)),
 				new Slider("Размер", "Size", 0.4f, 3, () -> c.hitSize, v -> c.hitSize = v));
-		add(1, "Круги при прыжке", "Jump circles", () -> c.jumpCircle, () -> c.jumpCircle = !c.jumpCircle,
-				new Slider("Радиус", "Radius", 0.6f, 3, () -> c.circleRadius, v -> c.circleRadius = v));
+		Module jump = add(1, "Круги при прыжке", "Jump circles", () -> c.jumpCircle, () -> c.jumpCircle = !c.jumpCircle,
+				new Slider("Радиус", "Radius", 0.6f, 3, () -> c.circleRadius, v -> c.circleRadius = v),
+				new Slider("Время", "Time", 0.5f, 3, () -> c.circleTime, v -> c.circleTime = v));
+		// стили: включён всегда только один
+		String[] stylesRu = {"Стиль: неон", "Стиль: двойная волна", "Стиль: надпись", "Стиль: снег"};
+		String[] stylesEn = {"Style: neon", "Style: double wave", "Style: text", "Style: snow"};
+		for (int i = 0; i < stylesRu.length; i++) {
+			int style = i;
+			toggle(jump, stylesRu[i], stylesEn[i], () -> c.circleStyle == style, () -> c.circleStyle = style);
+		}
 		add(1, "Трейл", "Trail", () -> c.trail, () -> c.trail = !c.trail,
 				new Slider("Высота", "Height", 0.2f, 1.5f, () -> c.trailHeight, v -> c.trailHeight = v),
 				new Slider("Время", "Time", 0.2f, 2, () -> c.trailTime, v -> c.trailTime = v));
@@ -168,7 +184,40 @@ public class ClickGui extends Screen {
 				new Slider("Фон HUD", "HUD background", 0.1f, 1, () -> c.hudAlpha, v -> c.hudAlpha = v),
 				new Slider("Углы HUD", "Corners", 0, 12, () -> c.hudRound, v -> c.hudRound = Math.round(v)));
 
+		Module sky = add(1, "Небо", "Sky", () -> c.sky, () -> c.sky = !c.sky,
+				new Slider("Час", "Hour", 0, 24, () -> c.skyHour, v -> c.skyHour = Math.round(v)));
+		String[] skyRu = {"Цвет: фиолетовый", "Цвет: ночь со звёздами", "Цвет: закат", "Цвет: свой (HEX)"};
+		String[] skyEn = {"Color: purple", "Color: starry night", "Color: sunset", "Color: custom (HEX)"};
+		for (int i = 0; i < skyRu.length; i++) {
+			int style = i;
+			toggle(sky, skyRu[i], skyEn[i], () -> c.skyStyle == style, () -> c.skyStyle = style);
+		}
+		toggle(sky, "Красить горизонт", "Tint the horizon", () -> c.skyFog, () -> c.skyFog = !c.skyFog);
+		toggle(sky, "Солнце по ползунку «Час»", "Sun follows the Hour slider", () -> c.skyTime, () -> c.skyTime = !c.skyTime);
+		sky.hex = new Hex(() -> c.skyColor, v -> c.skyColor = v);
+
+		Module zoom = add(1, "Зум", "Zoom", () -> c.zoom, () -> c.zoom = !c.zoom,
+				new Slider("Кратность", "Level", 2, 10, () -> c.zoomLevel, v -> c.zoomLevel = v));
+		toggle(zoom, "Плавное приближение", "Smooth zoom", () -> c.zoomSmooth, () -> c.zoomSmooth = !c.zoomSmooth);
+		toggle(zoom, "Плавная камера", "Cinematic camera", () -> c.zoomCinematic, () -> c.zoomCinematic = !c.zoomCinematic);
+
+		creator = add(CONFIGS, "Новый конфиг", "New config", null, () -> {});
+		toggle(creator, "Сохранить текущие настройки", "Save current settings", null, () -> {
+			String name = Configs.clean(newName);
+			if (name.isEmpty()) name = Configs.freeName();
+			if (Configs.save(name)) {
+				newName = "";
+				if (creator.box != null) creator.box.setValue("");
+				refreshConfigs();
+			}
+		});
+		creator.hex = new Hex(() -> newName, v -> newName = v, true);
+		refreshConfigs();
+
 		// короткие подписи на карточках
+		describe("Sky", "Цвет неба и солнце", "Sky color and sun");
+		describe("Zoom", "Держи C, колесо — сила", "Hold C, wheel to adjust");
+		describe("New config", "Имя впиши внизу", "Type a name below");
 		describe("Watermark", "Верхняя панель с FPS", "Top bar with FPS");
 		describe("Coordinates", "Твои координаты XYZ", "Your XYZ position");
 		describe("Keystrokes", "Нажатия WASD", "Shows WASD presses");
@@ -207,6 +256,29 @@ public class ClickGui extends Screen {
 
 	private void toggle(Module m, String ru, String en, BooleanSupplier get, Runnable flip) {
 		m.toggles.add(new Toggle(ru, en, get, flip));
+	}
+
+	/** Заново строит список файлов на вкладке «Конфиги». */
+	private void refreshConfigs() {
+		modules.removeIf(m -> m.category == CONFIGS && m != creator);
+		for (String name : Configs.list()) {
+			Module file = add(CONFIGS, name, name, null, () -> {});
+			file.aboutRu = file.aboutEn = name + ".cfg";
+			toggle(file, "Загрузить", "Load", null, () -> {
+				file.aboutRu = Configs.load(name) ? "Загружен" : "Ошибка в файле";
+				file.aboutEn = file.aboutRu.equals("Загружен") ? "Loaded" : "Broken file";
+			});
+			toggle(file, "Перезаписать", "Overwrite", null, () -> {
+				if (Configs.save(name)) {
+					file.aboutRu = "Сохранён";
+					file.aboutEn = "Saved";
+				}
+			});
+			toggle(file, "Удалить", "Delete", null, () -> {
+				Configs.delete(name);
+				refreshConfigs();
+			});
+		}
 	}
 
 	private void describe(String en, String aboutRu, String aboutEn) {
@@ -250,10 +322,11 @@ public class ClickGui extends Screen {
 		for (Module m : modules) {
 			if (m.hex == null) continue;
 			EditBox box = new EditBox(font, 0, 0, 70, 14, Component.literal("HEX"));
-			box.setMaxLength(7);
+			box.setMaxLength(m.hex.text() ? 24 : 7);
 			box.setValue(m.hex.get().get());
 			box.setResponder(text -> {
-				if (text.matches("#?[0-9a-fA-F]{6}")) m.hex.set().accept(text.startsWith("#") ? text : "#" + text);
+				if (m.hex.text()) m.hex.set().accept(text);
+				else if (text.matches("#?[0-9a-fA-F]{6}")) m.hex.set().accept(text.startsWith("#") ? text : "#" + text);
 			});
 			box.visible = false;
 			m.box = box;
@@ -354,7 +427,7 @@ public class ClickGui extends Screen {
 	}
 
 	private static void icon(GuiGraphics g, int index, int x, int y, int size, int color) {
-		g.blit(RenderPipelines.GUI_TEXTURED, ICONS, x, y, index * 64, 0, size, size, 64, 64, 448, 64, color);
+		g.blit(RenderPipelines.GUI_TEXTURED, ICONS, x, y, index * 64, 0, size, size, 64, 64, 512, 64, color);
 	}
 
 	private static String fit(String text, int max) {
@@ -478,7 +551,8 @@ public class ClickGui extends Screen {
 			boolean active = i == category && query.isBlank();
 			float h = animate("hover" + i, active || inside(mx, my, 7, y, SIDE - 14, 20) ? 1 : 0);
 			int color = Ui.mix(0xFF8B8B9E, 0xFFFFFFFF, h);
-			icon(g, i, 14, y + 5, 10, color);
+			// в картинке под номером 6 лежит лупа, папка — под номером 7
+			icon(g, i == CONFIGS ? 7 : i, 14, y + 5, 10, color);
 			Ui.text(g, Lang.t(RU[i], EN[i]), 30, y + 6, color);
 		}
 
@@ -488,7 +562,7 @@ public class ClickGui extends Screen {
 		if (mc.player != null) Hud.face(g, mc.player, 11, H - 28, 18);
 		else Ui.logo(g, 11, H - 28, 18);
 		Ui.text(g, fit(mc.getUser().getName(), SIDE - 42), 34, H - 29, 0xFFF2F2F7);
-		small(g, "Night Visual 1.8", 34, H - 17, SIDE - 42, 0xFF6F6F82);
+		small(g, "Night Visual 2.0", 34, H - 17, SIDE - 42, 0xFF6F6F82);
 	}
 
 	private void header(GuiGraphics g, int mouseX, int mouseY, float delta, int accent) {
@@ -559,8 +633,12 @@ public class ClickGui extends Screen {
 			y += 44;
 		}
 		if (m.hex != null && m.box != null) {
-			small(g, Lang.t("Цвет HEX", "HEX color"), x + 8, y + 6, 56, 0xFF9A9AAE);
-			Ui.round(g, x + w - 22, y + 2, 14, 14, 4, 0xFF000000 | Config.hex(m.hex.get.get()));
+			if (m.hex.text()) {
+				small(g, Lang.t("Имя", "Name"), x + 8, y + 6, 56, 0xFF9A9AAE);
+			} else {
+				small(g, Lang.t("Цвет HEX", "HEX color"), x + 8, y + 6, 56, 0xFF9A9AAE);
+				Ui.round(g, x + w - 22, y + 2, 14, 14, 4, 0xFF000000 | Config.hex(m.hex.get.get()));
+			}
 			m.box.setX(x + w - 98);
 			m.box.setY(y + 2);
 			m.box.visible = y >= top && y + 16 <= top + view;

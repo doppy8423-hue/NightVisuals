@@ -42,10 +42,7 @@ public final class WorldVisuals {
 
 		long now = System.currentTimeMillis();
 		for (Effects.Circle circle : Effects.CIRCLES) {
-			float t = Math.min(1f, (now - circle.start()) / (float) Effects.CIRCLE_LIFE_MS);
-			float radius = 0.3f + t * (Config.INSTANCE.circleRadius - 0.3f);
-			int color = Config.INSTANCE.argb((int) (220 * (1 - t)));
-			ring(buffer, m, circle.pos(), radius - 0.12f, 0f, radius, 0f, color, color);
+			JumpCircles.draw(buffer, m, circle.pos(), now - circle.start());
 		}
 
 		if (third) trail(buffer, m, now);

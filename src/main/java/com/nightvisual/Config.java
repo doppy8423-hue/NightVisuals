@@ -33,6 +33,9 @@ public class Config {
 	public float hitCount = 24;
 	public float hitSize = 1.2f;
 	public float circleRadius = 1.5f;
+	public float circleTime = 1.4f;
+	/** 0 неон, 1 двойная волна, 2 надпись, 3 снег. */
+	public int circleStyle = 2;
 	public float trailSize = 1.0f;
 	public float hatRadius = 0.6f;
 	public float hatHeight = 0.3f;
@@ -66,6 +69,19 @@ public class Config {
 	// размер HUD: общий и отдельный для каждого элемента
 	public float hudScale = 1.0f;
 	public float menuScale = 1.0f;
+	// зум
+	public boolean zoom = true;
+	public float zoomLevel = 4;
+	public boolean zoomSmooth = true;
+	public boolean zoomCinematic = false;
+	// небо
+	public boolean sky = false;
+	/** 0 фиолетовое, 1 ночь, 2 закат, 3 свой цвет. */
+	public int skyStyle = 0;
+	public String skyColor = "#3A2A7A";
+	public boolean skyFog = true;
+	public boolean skyTime = false;
+	public float skyHour = 0;
 	public java.util.Map<String, Float> sizes = new java.util.HashMap<>();
 	// убрать
 	public boolean noFire, noWater, noOverlays, noScoreboard, noBossbar, noEffectIcons, noHurtCam;

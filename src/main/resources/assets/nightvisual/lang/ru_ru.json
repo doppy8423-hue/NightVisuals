@@ -18,5 +18,6 @@
   "nightvisual.on": "ВКЛ",
   "nightvisual.off": "ВЫКЛ",
   "nightvisual.done": "Готово",
-  "nightvisual.keys": "Клавиши"
+  "nightvisual.keys": "Клавиши",
+  "key.nightvisual.zoom": "Зум"
 }

@@ -19,7 +19,6 @@ public final class Effects {
 	public record Circle(Vec3 pos, long start) {}
 
 	public static final List<Circle> CIRCLES = new ArrayList<>();
-	public static final long CIRCLE_LIFE_MS = 900;
 
 	/** Точка трейла. */
 	public record Point(Vec3 pos, long time) {}
@@ -86,7 +85,7 @@ public final class Effects {
 			return;
 		}
 		long now = System.currentTimeMillis();
-		CIRCLES.removeIf(c -> now - c.start() > CIRCLE_LIFE_MS);
+		CIRCLES.removeIf(c -> now - c.start() > JumpCircles.lifeMillis());
 
 		if (Config.INSTANCE.jumpCircle && wasOnGround && !p.onGround() && p.getDeltaMovement().y > 0) {
 			CIRCLES.add(new Circle(new Vec3(p.getX(), Math.floor(lastPos.y * 16) / 16 + 0.02, p.getZ()), now));
