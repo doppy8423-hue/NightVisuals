@@ -63,10 +63,12 @@ public class ClickGui extends Screen {
 		}
 	}
 
-	private static final String[] RU = {"HUD", "Эффекты", "Косметика", "Misc", "Тема", "Настройки", "Конфиги"};
-	private static final String[] EN = {"HUD", "Effects", "Cosmetics", "Misc", "Theme", "Settings", "Configs"};
-	private static final int THEME = 4;
-	private static final int CONFIGS = 6;
+	private static final String[] TABS = {"Visuals", "Cosmetics", "World", "Utility", "Themes", "Interface", "Effects"};
+	/** Номер значка каждого раздела в icons.png. */
+	private static final int[] TAB_ICONS = {8, 2, 9, 3, 4, 0, 1};
+	private static final int VISUALS = 0, COSMETICS = 1, WORLD = 2, UTILITY = 3, THEME = 4, INTERFACE = 5, EFFECTS = 6;
+	/** Конфиги открываются кнопкой с папкой рядом с поиском. */
+	private static final int CONFIGS = 7;
 	private static final int[] COLORS = {0x8A5CFF, 0x5B7CFF, 0x33B5FF, 0x3DDC97, 0xFFC233, 0xFF4D6D, 0xFF7AD9, 0xFFFFFF};
 	private static final Identifier ICONS = NightVisual.id("textures/icons.png");
 	private static final int W = 460, H = 268, SIDE = 112, HEAD = 32;
@@ -106,54 +108,60 @@ public class ClickGui extends Screen {
 	private String query = "";
 	private String newName = "";
 	private Module creator;
+	// галерея тем
+	private Module editor;
+	private static boolean customPage;
+	private static int slot, themeScroll;
+	private static final int AREA_X = SIDE + 7, AREA_W = W - SIDE - 14, AREA_Y = HEAD + 24, AREA_H = H - HEAD - 30;
+	private static final int CARD_W = 105, CARD_H = 42, GAP = 5;
 
 	public ClickGui() {
 		super(Component.literal("Night Visual"));
 		Config c = Config.INSTANCE;
 
-		add(0, "Ватермарка", "Watermark", () -> c.watermark, () -> c.watermark = !c.watermark);
-		add(0, "Координаты", "Coordinates", () -> c.info, () -> c.info = !c.info);
-		add(0, "Клавиши", "Keystrokes", () -> c.keys, () -> c.keys = !c.keys);
-		add(0, "Броня", "Armor", () -> c.armor, () -> c.armor = !c.armor);
-		add(0, "Эффекты зелий", "Potion effects", () -> c.effects, () -> c.effects = !c.effects);
-		add(0, "Target HUD", "Target HUD", () -> c.targetHud, () -> c.targetHud = !c.targetHud);
-		add(0, "Список функций", "Module list", () -> c.moduleList, () -> c.moduleList = !c.moduleList);
+		add(INTERFACE, "Ватермарка", "Watermark", () -> c.watermark, () -> c.watermark = !c.watermark);
+		add(INTERFACE, "Координаты", "Coordinates", () -> c.info, () -> c.info = !c.info);
+		add(INTERFACE, "Клавиши", "Keystrokes", () -> c.keys, () -> c.keys = !c.keys);
+		add(INTERFACE, "Броня", "Armor", () -> c.armor, () -> c.armor = !c.armor);
+		add(INTERFACE, "Эффекты зелий", "Potion effects", () -> c.effects, () -> c.effects = !c.effects);
+		add(INTERFACE, "Target HUD", "Target HUD", () -> c.targetHud, () -> c.targetHud = !c.targetHud);
+		add(INTERFACE, "Список функций", "Module list", () -> c.moduleList, () -> c.moduleList = !c.moduleList);
 
-		add(1, "Частицы удара", "Hit particles", () -> c.hitParticles, () -> c.hitParticles = !c.hitParticles,
+		add(EFFECTS, "Частицы удара", "Hit particles", () -> c.hitParticles, () -> c.hitParticles = !c.hitParticles,
 				new Slider("Кол-во", "Count", 4, 60, () -> c.hitCount, v -> c.hitCount = Math.round(v)),
 				new Slider("Размер", "Size", 0.4f, 3, () -> c.hitSize, v -> c.hitSize = v));
-		Module jump = add(1, "Круги при прыжке", "Jump circles", () -> c.jumpCircle, () -> c.jumpCircle = !c.jumpCircle,
+		Module jump = add(VISUALS, "Круги при прыжке", "Jump circles", () -> c.jumpCircle, () -> c.jumpCircle = !c.jumpCircle,
 				new Slider("Радиус", "Radius", 0.6f, 3, () -> c.circleRadius, v -> c.circleRadius = v),
 				new Slider("Время", "Time", 0.5f, 3, () -> c.circleTime, v -> c.circleTime = v));
 		choice(jump, "Стиль", "Style", new String[]{"Неон", "Двойная волна", "Надпись", "Снег"},
 				new String[]{"Neon", "Double wave", "Text", "Snow"}, () -> c.circleStyle, v -> c.circleStyle = v);
-		add(1, "Трейл", "Trail", () -> c.trail, () -> c.trail = !c.trail,
+		add(EFFECTS, "Трейл", "Trail", () -> c.trail, () -> c.trail = !c.trail,
 				new Slider("Высота", "Height", 0.2f, 1.5f, () -> c.trailHeight, v -> c.trailHeight = v),
 				new Slider("Время", "Time", 0.2f, 2, () -> c.trailTime, v -> c.trailTime = v));
-		add(1, "Светлячки", "Fireflies", () -> c.fireflies, () -> c.fireflies = !c.fireflies);
-		add(1, "Gamma", "Gamma", () -> c.gamma, () -> c.gamma = !c.gamma);
+		add(EFFECTS, "Светлячки", "Fireflies", () -> c.fireflies, () -> c.fireflies = !c.fireflies);
+		add(WORLD, "Gamma", "Gamma", () -> c.gamma, () -> c.gamma = !c.gamma);
 
-		Module hitbox = add(2, "Хитбоксы", "Hitboxes", () -> c.hitbox, () -> c.hitbox = !c.hitbox,
+		Module hitbox = add(VISUALS, "Хитбоксы", "Hitboxes", () -> c.hitbox, () -> c.hitbox = !c.hitbox,
 				new Slider("Дальность", "Range", 8, 64, () -> c.hitboxDistance, v -> c.hitboxDistance = Math.round(v)));
 		hitbox.hex = new Hex(() -> c.hitboxColor, v -> c.hitboxColor = v);
 		toggle(hitbox, "Заливка", "Fill", () -> c.hitboxFill, () -> c.hitboxFill = !c.hitboxFill);
 		toggle(hitbox, "Линия взгляда", "Eye line", () -> c.hitboxEye, () -> c.hitboxEye = !c.hitboxEye);
-		add(2, "Китайская шляпа", "China hat", () -> c.chinaHat, () -> c.chinaHat = !c.chinaHat,
+		add(COSMETICS, "Китайская шляпа", "China hat", () -> c.chinaHat, () -> c.chinaHat = !c.chinaHat,
 				new Slider("Радиус", "Radius", 0.3f, 1.2f, () -> c.hatRadius, v -> c.hatRadius = v),
 				new Slider("Высота", "Height", 0.05f, 0.8f, () -> c.hatHeight, v -> c.hatHeight = v));
-		add(2, "Нимб", "Halo", () -> c.halo, () -> c.halo = !c.halo);
-		add(2, "Свой прицел", "Crosshair", () -> c.crosshair, () -> c.crosshair = !c.crosshair,
+		add(COSMETICS, "Нимб", "Halo", () -> c.halo, () -> c.halo = !c.halo);
+		add(INTERFACE, "Свой прицел", "Crosshair", () -> c.crosshair, () -> c.crosshair = !c.crosshair,
 				new Slider("Зазор", "Gap", 0, 10, () -> c.crossGap, v -> c.crossGap = Math.round(v)),
 				new Slider("Длина", "Length", 1, 12, () -> c.crossLength, v -> c.crossLength = Math.round(v)));
-		add(2, "Обводка блока", "Block outline", () -> c.blockOutline, () -> c.blockOutline = !c.blockOutline,
+		add(VISUALS, "Обводка блока", "Block outline", () -> c.blockOutline, () -> c.blockOutline = !c.blockOutline,
 				new Slider("Толщина", "Width", 0.003f, 0.04f, () -> c.outlineWidth, v -> c.outlineWidth = v));
-		add(2, "Положение рук", "Hand position", () -> c.handView, () -> c.handView = !c.handView,
+		add(VISUALS, "Положение рук", "Hand position", () -> c.handView, () -> c.handView = !c.handView,
 				new Slider("X", "X", -0.6f, 0.6f, () -> c.handX, v -> c.handX = v),
 				new Slider("Y", "Y", -0.6f, 0.6f, () -> c.handY, v -> c.handY = v),
 				new Slider("Z", "Z", -0.8f, 0.4f, () -> c.handZ, v -> c.handZ = v),
 				new Slider("Размер", "Scale", 0.4f, 1.5f, () -> c.handScale, v -> c.handScale = v));
 
-		Module opt = add(3, "Оптимизация", "Optimization", () -> c.optimization, () -> c.optimization = !c.optimization,
+		Module opt = add(UTILITY, "Оптимизация", "Optimization", () -> c.optimization, () -> c.optimization = !c.optimization,
 				new Slider("Дальность мобов", "Mob range", 16, 96, () -> c.mobDistance, v -> c.mobDistance = Math.round(v)));
 		toggle(opt, "Режим «Слабый ПК»", "Low-end PC preset", null, ClickGui::lowPreset);
 		toggle(opt, "Убрать частицы", "No particles", () -> c.noParticles, () -> c.noParticles = !c.noParticles);
@@ -163,7 +171,7 @@ public class ClickGui extends Screen {
 		toggle(opt, "Скрыть стойки и рамки", "Hide stands and frames", () -> c.noStands, () -> c.noStands = !c.noStands);
 		toggle(opt, "Скрыть дальних мобов", "Hide far mobs", () -> c.noFarMobs, () -> c.noFarMobs = !c.noFarMobs);
 
-		Module rem = add(3, "Убрать с экрана", "Removals", () -> c.removals, () -> c.removals = !c.removals);
+		Module rem = add(UTILITY, "Убрать с экрана", "Removals", () -> c.removals, () -> c.removals = !c.removals);
 		toggle(rem, "Огонь", "Fire", () -> c.noFire, () -> c.noFire = !c.noFire);
 		toggle(rem, "Вода", "Water", () -> c.noWater, () -> c.noWater = !c.noWater);
 		toggle(rem, "Тыква и виньетка", "Pumpkin and vignette", () -> c.noOverlays, () -> c.noOverlays = !c.noOverlays);
@@ -172,53 +180,63 @@ public class ClickGui extends Screen {
 		toggle(rem, "Значки эффектов", "Effect icons", () -> c.noEffectIcons, () -> c.noEffectIcons = !c.noEffectIcons);
 		toggle(rem, "Тряска при уроне", "Hurt shake", () -> c.noHurtCam, () -> c.noHurtCam = !c.noHurtCam);
 
-		add(THEME, "Радужный цвет", "Rainbow", () -> c.rainbow, () -> c.rainbow = !c.rainbow);
-		Module color = add(THEME, "Цвет клиента", "Custom color (HEX)", null, () -> {});
-		color.swatches = true;
-		color.hex = new Hex(() -> String.format("#%06X", c.color & 0xFFFFFF), v -> c.color = Config.hex(v));
+		// редактор своей темы: палитра и HEX для выбранного из трёх цветов
+		editor = new Module(THEME, "", "", null, () -> {}, new ArrayList<>());
+		editor.picker = true;
+		editor.hex = new Hex(() -> slot == 0 ? c.customA : slot == 1 ? c.customB : c.customC, v -> {
+			if (slot == 0) c.customA = v;
+			else if (slot == 1) c.customB = v;
+			else c.customC = v;
+			c.theme = "custom";
+		});
+		modules.add(editor);
 
-		add(5, "Язык: Русский", "Language: English", null, () -> c.english = !c.english);
-		add(5, "Своё главное меню", "Custom main menu", () -> c.customMenu, () -> {
+		add(INTERFACE, "Язык: Русский", "Language: English", null, () -> c.english = !c.english);
+		add(INTERFACE, "Своё главное меню", "Custom main menu", () -> c.customMenu, () -> {
 			c.customMenu = !c.customMenu;
 			NightTitle.useVanilla = false;
 		});
-		add(5, "Интро при входе", "Join intro", () -> c.intro, () -> c.intro = !c.intro);
-		add(5, "Редактировать HUD", "Edit HUD", null, () -> Minecraft.getInstance().setScreen(new HudEditor()));
-		add(5, "Сбросить HUD", "Reset HUD", null, () -> {
+		add(INTERFACE, "Интро при входе", "Join intro", () -> c.intro, () -> c.intro = !c.intro);
+		add(INTERFACE, "Редактировать HUD", "Edit HUD", null, () -> Minecraft.getInstance().setScreen(new HudEditor()));
+		add(INTERFACE, "Сбросить HUD", "Reset HUD", null, () -> {
 			c.positions.clear();
 			c.sizes.clear();
 			c.hudScale = 1;
 		});
-		Module look = add(5, "Внешний вид", "Appearance", null, () -> {},
+		Module look = add(INTERFACE, "Внешний вид", "Appearance", null, () -> {},
 				new Slider("Прозрачность меню", "Menu opacity", 0.25f, 1, () -> c.menuAlpha, v -> c.menuAlpha = v),
 				new Slider("Размер меню", "Menu size", 0.7f, 1.5f, () -> c.menuScale, v -> c.menuScale = v),
 				new Slider("Размер HUD", "HUD size", 0.5f, 1.5f, () -> c.hudScale, v -> c.hudScale = v),
 				new Slider("Фон HUD", "HUD background", 0.1f, 1, () -> c.hudAlpha, v -> c.hudAlpha = v),
 				new Slider("Углы HUD", "Corners", 0, 12, () -> c.hudRound, v -> c.hudRound = Math.round(v)));
 
-		Module esp = add(1, "Target ESP", "Target ESP", () -> c.targetEsp, () -> c.targetEsp = !c.targetEsp);
-		choice(esp, "Режим", "Mode", new String[]{"Квадрат", "Призраки (Ghosts)", "Кольцо"},
-				new String[]{"Square", "Ghosts", "Ring"}, () -> Math.min(c.espMode, 2), v -> c.espMode = v);
-		BooleanSupplier square = () -> c.espMode == 0, ghost = () -> c.espMode == 1;
-		when(esp, square, "Объёмная (3D)", "3D box", () -> c.espBox, () -> c.espBox = !c.espBox);
-		when(esp, () -> c.espMode == 0 && c.espBox, "Заливка", "Fill", () -> c.espFill, () -> c.espFill = !c.espFill);
-		when(esp, square, "Вращать квадрат", "Rotate square", () -> c.espRotate, () -> c.espRotate = !c.espRotate);
-		when(esp, square, "Краснеть при ударе", "Red when hit", () -> c.espHurt, () -> c.espHurt = !c.espHurt);
-		toggle(esp, "RGB перелив", "RGB cycle", () -> c.espRainbow, () -> c.espRainbow = !c.espRainbow);
-		List<Slider> espSliders = new ArrayList<>(List.of(
-				new Slider("Прозрачность", "Opacity", 0.2f, 1, () -> c.espAlpha, v -> c.espAlpha = v),
-				new Slider("Толщина", "Thickness", 1, 8, () -> c.espWidth, v -> c.espWidth = v),
-				new Slider("Свечение", "Glow", 0, 1, () -> c.espGlow, v -> c.espGlow = v),
-				new Slider("Скорость", "Speed", 0.2f, 3, () -> c.espSpeed, v -> c.espSpeed = v)));
-		espSliders.add(only(square, new Slider("Скругление", "Rounding", 0, 1, () -> c.espRound, v -> c.espRound = v)));
+		Module esp = add(VISUALS, "Target ESP", "Target ESP", () -> c.targetEsp, () -> c.targetEsp = !c.targetEsp);
+		String[] styles = {"Circle", "Ghost", "Nexor", "Hologram", "Lightning", "Chains", "Shards", "Halo"};
+		choice(esp, "Стиль", "Style", styles, styles, TargetEsp::style, v -> c.espStyle = v);
+		BooleanSupplier ghost = () -> TargetEsp.style() == TargetEsp.GHOST, holo = () -> TargetEsp.style() == TargetEsp.HOLOGRAM;
+		when(esp, holo, "Hologram Mode: Bottom", "Hologram Mode: Bottom", () -> !c.espHoloDual, () -> c.espHoloDual = false);
+		when(esp, holo, "Hologram Mode: Dual", "Hologram Mode: Dual", () -> c.espHoloDual, () -> c.espHoloDual = true);
+		toggle(esp, "Цвет темы (Theme Sync)", "Theme Sync", () -> c.espThemeSync, () -> c.espThemeSync = !c.espThemeSync);
+		BooleanSupplier custom = () -> !c.espThemeSync;
+		when(esp, custom, "RGB перелив", "RGB cycle", () -> c.espRainbow, () -> c.espRainbow = !c.espRainbow);
+		List<Slider> espSliders = new ArrayList<>();
 		espSliders.add(only(ghost, new Slider("Длина линий", "Trail length", 0.4f, 2, () -> c.espTrail, v -> c.espTrail = v)));
+		espSliders.add(only(() -> TargetEsp.style() == TargetEsp.SHARDS, new Slider("Осколки (Shard Amount)", "Shard Amount", 4, 18, () -> c.espShards, v -> c.espShards = Math.round(v))));
+		espSliders.add(only(() -> TargetEsp.style() == TargetEsp.LIGHTNING, new Slider("Молнии", "Bolts", 2, 6, () -> c.espBolts, v -> c.espBolts = Math.round(v))));
+		espSliders.add(only(() -> TargetEsp.style() == TargetEsp.CHAINS, new Slider("Размер звеньев", "Link size", 0.7f, 1.6f, () -> c.espLink, v -> c.espLink = v)));
+		espSliders.add(only(() -> TargetEsp.style() == TargetEsp.HALO, new Slider("Высота нимба", "Halo height", 0.1f, 0.8f, () -> c.espHaloHeight, v -> c.espHaloHeight = v)));
 		espSliders.add(new Slider("Размер", "Size", 0.6f, 1.8f, () -> c.espSize, v -> c.espSize = v));
-		espSliders.add(only(square, new Slider("Частицы", "Particles", 0, 60, () -> c.espParticles, v -> c.espParticles = Math.round(v))));
+		espSliders.add(new Slider("Прозрачность", "Opacity", 0.2f, 1, () -> c.espAlpha, v -> c.espAlpha = v));
+		espSliders.add(new Slider("Толщина", "Thickness", 1, 8, () -> c.espWidth, v -> c.espWidth = v));
+		espSliders.add(new Slider("Свечение", "Glow", 0, 1, () -> c.espGlow, v -> c.espGlow = v));
+		espSliders.add(new Slider("Скорость", "Speed", 0.2f, 3, () -> c.espSpeed, v -> c.espSpeed = v));
 		esp.sliders.addAll(espSliders);
 		esp.picker = true;
 		esp.hex = new Hex(() -> c.espColor, v -> c.espColor = v);
+		// палитра и HEX видны только со своим цветом
+		only(custom, esp);
 
-		Module sky = add(1, "Небо", "Sky", () -> c.sky, () -> c.sky = !c.sky,
+		Module sky = add(WORLD, "Небо", "Sky", () -> c.sky, () -> c.sky = !c.sky,
 				new Slider("Час", "Hour", 0, 24, () -> c.skyHour, v -> c.skyHour = Math.round(v)));
 		String[] themeRu = new String[Sky.THEMES.length], themeEn = new String[Sky.THEMES.length];
 		for (int i = 0; i < Sky.THEMES.length; i++) {
@@ -230,16 +248,17 @@ public class ClickGui extends Screen {
 		toggle(sky, "Солнце по ползунку «Час»", "Sun follows the Hour slider", () -> c.skyTime, () -> c.skyTime = !c.skyTime);
 		sky.hex = new Hex(() -> c.skyColor, v -> c.skyColor = v);
 
-		Module fog = add(1, "Туман", "Fog", () -> c.fog, () -> c.fog = !c.fog,
+		Module fog = add(WORLD, "Туман", "Fog", () -> c.fog, () -> c.fog = !c.fog,
 				new Slider("Дальность", "Distance", 24, 384, () -> c.fogDistance, v -> c.fogDistance = Math.round(v)));
 
-		Module swing = add(2, "Анимация удара", "Swing animation", () -> c.swing, () -> c.swing = !c.swing,
+		Module swing = add(VISUALS, "Анимация удара", "Swing animation", () -> c.swing, () -> c.swing = !c.swing,
 				new Slider("Сила", "Strength", 0.3f, 1.5f, () -> c.swingPower, v -> c.swingPower = v),
+				new Slider("Размер меча", "Sword size", 0.6f, 1.4f, () -> c.swingSize, v -> c.swingSize = v),
 				new Slider("Длительность удара", "Swing time", 0.15f, 0.8f, () -> c.swingTime, v -> c.swingTime = v));
-		choice(swing, "Вид", "Type", new String[]{"Как в 1.7", "Свайп", "Удар сверху", "Широкий взмах", "Укол", "Вращение"},
-				new String[]{"1.7", "Swipe", "Overhead", "Wide sweep", "Stab", "Spin"}, () -> c.swingStyle, v -> c.swingStyle = v);
+		choice(swing, "Вид", "Type", new String[]{"Как в 1.7", "Свайп", "Удар сверху", "Широкий взмах", "Укол", "Вращение", "Smooth"},
+				new String[]{"1.7", "Swipe", "Overhead", "Wide sweep", "Stab", "Spin", "Smooth"}, () -> c.swingStyle, v -> c.swingStyle = v);
 
-		Module wings = add(2, "Крылья", "Wings", () -> c.wings, () -> c.wings = !c.wings,
+		Module wings = add(COSMETICS, "Крылья", "Wings", () -> c.wings, () -> c.wings = !c.wings,
 				new Slider("Размер", "Size", 0.6f, 1.6f, () -> c.wingSize, v -> c.wingSize = v),
 				new Slider("Скорость взмаха", "Flap speed", 0, 2.5f, () -> c.wingSpeed, v -> c.wingSpeed = v),
 				new Slider("Размах", "Flap amount", 0, 1.8f, () -> c.wingFlap, v -> c.wingFlap = v),
@@ -249,7 +268,7 @@ public class ClickGui extends Screen {
 		toggle(wings, "Свой цвет крыльев", "Own wing color", () -> c.wingOwnColor, () -> c.wingOwnColor = !c.wingOwnColor);
 		wings.hex = new Hex(() -> c.wingColor, v -> c.wingColor = v);
 
-		Module zoom = add(1, "Зум", "Zoom", () -> c.zoom, () -> c.zoom = !c.zoom,
+		Module zoom = add(UTILITY, "Зум", "Zoom", () -> c.zoom, () -> c.zoom = !c.zoom,
 				new Slider("Кратность", "Level", 2, 10, () -> c.zoomLevel, v -> c.zoomLevel = v));
 		toggle(zoom, "Плавное приближение", "Smooth zoom", () -> c.zoomSmooth, () -> c.zoomSmooth = !c.zoomSmooth);
 		toggle(zoom, "Плавная камера", "Cinematic camera", () -> c.zoomCinematic, () -> c.zoomCinematic = !c.zoomCinematic);
@@ -266,6 +285,10 @@ public class ClickGui extends Screen {
 		});
 		creator.hex = new Hex(() -> newName, v -> newName = v, true);
 		refreshConfigs();
+
+		// Target ESP — первым в Visuals
+		modules.remove(esp);
+		modules.add(0, esp);
 
 		// короткие подписи на карточках
 		describe("Target ESP", "Подсветка твоей цели", "Highlights your target");
@@ -378,7 +401,7 @@ public class ClickGui extends Screen {
 	}
 
 	private void pick(double px, double py) {
-		Module m = current();
+		Module m = category == THEME ? editor : current();
 		if (m == null || m.hex == null) return;
 		float x = (float) Math.max(0, Math.min(1, (px - pickX) / pickW));
 		if (pickDrag == 1) {
@@ -496,6 +519,7 @@ public class ClickGui extends Screen {
 
 	/** Что показывать: вкладка или результаты поиска. */
 	private boolean shown(Module m) {
+		if (m == editor) return false;
 		if (query.isBlank()) return m.category == category;
 		StringBuilder text = new StringBuilder(m.ru + " " + m.en + " " + m.aboutRu + " " + m.aboutEn);
 		for (Toggle t : m.toggles) text.append(' ').append(t.ru).append(' ').append(t.en);
@@ -537,8 +561,8 @@ public class ClickGui extends Screen {
 	private int settingsHeight(Module m) {
 		int choices = m.choices.isEmpty() ? 0 : TOGGLE + (OPENED.contains(m.en) ? m.choices.size() * TOGGLE : 0);
 		return choices + (m.on != null ? TOGGLE : 0) + active(m.toggles).size() * TOGGLE + active(m.sliders).size() * SLIDER
-				+ (m.picker ? PICK_H + 16 : 0)
-				+ (m.swatches ? 44 : 0) + (m.hex != null ? 20 : 0);
+				+ (m.picker && visibleNow(m) ? PICK_H + 16 : 0)
+				+ (m.swatches ? 44 : 0) + (m.hex != null && visibleNow(m) ? 20 : 0);
 	}
 
 	private void clampScroll() {
@@ -568,7 +592,7 @@ public class ClickGui extends Screen {
 	}
 
 	private static void icon(GuiGraphics g, int index, int x, int y, int size, int color) {
-		g.blit(RenderPipelines.GUI_TEXTURED, ICONS, x, y, index * 64, 0, size, size, 64, 64, 512, 64, color);
+		g.blit(RenderPipelines.GUI_TEXTURED, ICONS, x, y, index * 64, 0, size, size, 64, 64, 640, 64, color);
 	}
 
 	private static String fit(String text, int max) {
@@ -586,7 +610,8 @@ public class ClickGui extends Screen {
 	}
 
 	private static void pill(GuiGraphics g, int x, int y, float on, int accent) {
-		Ui.round(g, x, y, 22, 11, 6, Ui.mix(0xFF30303D, accent, on));
+		Ui.gradient(g, x, y, 22, 11, 6, Ui.mix(0xFF30303D, accent, on),
+				Ui.mix(0xFF30303D, 0xFF000000 | Config.INSTANCE.rgb2(), on));
 		Ui.round(g, x + 2 + Math.round(11 * on), y + 2, 7, 7, 4, 0xFFFFFFFF);
 	}
 
@@ -610,17 +635,21 @@ public class ClickGui extends Screen {
 		g.pose().pushMatrix();
 		g.pose().translate(ox, oy);
 		g.pose().scale(zoom);
-		Ui.round(g, -1, -1, W + 2, H + 2, 11, Config.INSTANCE.argb(0x50));
-		Ui.round(g, 0, 0, W, H, 10, bg(0xFF101015));
+		Ui.gradient(g, -1, -1, W + 2, H + 2, 11, Config.INSTANCE.argb(0x80), 0x80000000 | Config.INSTANCE.rgb2());
+		Ui.round(g, 0, 0, W, H, 10, bg(Ui.mix(0xFF101015, 0xFF000000 | Config.INSTANCE.rgb(), 0.05f)));
 		g.fill(SIDE, 6, SIDE + 1, H - 6, 0x18FFFFFF);
 		g.fill(SIDE + 7, HEAD - 1, W - 7, HEAD, 0x18FFFFFF);
-		Ui.round(g, SET_X, LIST_Y, SET_W, LIST_H, 8, bg(0xFF17171F));
+		if (category != THEME) Ui.round(g, SET_X, LIST_Y, SET_W, LIST_H, 8, bg(0xFF17171F));
 		sidebar(g, mx, my, accent);
 		header(g, mouseX, mouseY, delta, accent);
 		g.pose().popMatrix();
 
-		list(g, ox, oy, zoom, mx, my, accent);
-		settings(g, ox, oy, zoom, mouseX, mouseY, delta, accent);
+		if (category == THEME) {
+			themes(g, ox, oy, zoom, mx, my, mouseX, mouseY, delta);
+		} else {
+			list(g, ox, oy, zoom, mx, my, accent);
+			settings(g, ox, oy, zoom, mouseX, mouseY, delta, accent);
+		}
 	}
 
 	/** Включает обрезку (в координатах экрана) и переходит в координаты окна. */
@@ -683,18 +712,17 @@ public class ClickGui extends Screen {
 	private void sidebar(GuiGraphics g, int mx, int my, int accent) {
 		Ui.logo(g, 10, 9, 18);
 		Ui.text(g, "Night", 33, 14, 0xFFFFFFFF);
-		Ui.text(g, "Visual", 33 + Ui.width("Night"), 14, accent);
+		Ui.gradientText(g, "Visual", 33 + Ui.width("Night"), 14, accent, 0xFF000000 | Config.INSTANCE.rgb2());
 
-		float marker = animate("tab", category * 24);
-		if (query.isBlank()) Ui.round(g, 7, HEAD + 8 + Math.round(marker), SIDE - 14, 20, 6, accent);
-		for (int i = 0; i < RU.length; i++) {
+		float marker = animate("tab", Math.min(category, TABS.length - 1) * 24);
+		if (query.isBlank() && category < TABS.length) Ui.gradient(g, 7, HEAD + 8 + Math.round(marker), SIDE - 14, 20, 6, accent, 0xFF000000 | Config.INSTANCE.rgb2());
+		for (int i = 0; i < TABS.length; i++) {
 			int y = HEAD + 8 + i * 24;
 			boolean active = i == category && query.isBlank();
 			float h = animate("hover" + i, active || inside(mx, my, 7, y, SIDE - 14, 20) ? 1 : 0);
 			int color = Ui.mix(0xFF8B8B9E, 0xFFFFFFFF, h);
-			// в картинке под номером 6 лежит лупа, папка — под номером 7
-			icon(g, i == CONFIGS ? 7 : i, 14, y + 5, 10, color);
-			Ui.text(g, Lang.t(RU[i], EN[i]), 30, y + 6, color);
+			icon(g, TAB_ICONS[i], 14, y + 5, 10, color);
+			Ui.text(g, TABS[i], 30, y + 6, color);
 		}
 
 		// профиль внизу
@@ -703,13 +731,17 @@ public class ClickGui extends Screen {
 		if (mc.player != null) Hud.face(g, mc.player, 11, H - 28, 18);
 		else Ui.logo(g, 11, H - 28, 18);
 		Ui.text(g, fit(mc.getUser().getName(), SIDE - 42), 34, H - 29, 0xFFF2F2F7);
-		small(g, "Night Visual 2.7", 34, H - 17, SIDE - 42, 0xFF6F6F82);
+		small(g, "Night Visual 2.10", 34, H - 17, SIDE - 42, 0xFF6F6F82);
 	}
 
 	private void header(GuiGraphics g, int mouseX, int mouseY, float delta, int accent) {
-		String title = query.isBlank() ? Lang.t(RU[category], EN[category]) : Lang.t("Поиск", "Search");
+		String title = !query.isBlank() && category != THEME ? Lang.t("Поиск", "Search")
+				: category == CONFIGS ? Lang.t("Конфиги", "Configs") : TABS[category];
 		Ui.text(g, title, SIDE + 12, 12, 0xFFF2F2F7);
 		int sx = W - 150;
+		boolean configs = category == CONFIGS && query.isBlank();
+		Ui.round(g, sx - 23, 7, 18, 18, 6, configs ? accent : bg(0xFF1E1E25));
+		icon(g, 7, sx - 19, 11, 10, configs ? 0xFFFFFFFF : 0xFF77778A);
 		Ui.round(g, sx, 7, 142, 18, 6, bg(0xFF1E1E25));
 		icon(g, 6, sx + 6, 11, 10, search.isFocused() ? accent : 0xFF77778A);
 		search.setX(sx + 21);
@@ -779,7 +811,7 @@ public class ClickGui extends Screen {
 			small(g, Lang.t(s.ru, s.en), x + 8, y + 4, w - 48, 0xFF9A9AAE);
 			small(g, text, x + w - 8 - Ui.width(text) * 3 / 4, y + 4, 40, accent);
 			Ui.round(g, x + 8, y + 15, bw, 3, 1, 0xFF30303D);
-			Ui.round(g, x + 8, y + 15, (int) (bw * t), 3, 1, accent);
+			Ui.gradient(g, x + 8, y + 15, (int) (bw * t), 3, 1, accent, 0xFF000000 | Config.INSTANCE.rgb2());
 			Ui.round(g, x + 8 + (int) (bw * t) - 3, y + 13, 7, 7, 4, 0xFFFFFFFF);
 			y += SLIDER;
 		}
@@ -791,11 +823,12 @@ public class ClickGui extends Screen {
 			}
 			y += 44;
 		}
-		if (m.picker) {
+		if (m.picker && visibleNow(m)) {
 			picker(g, m, x + 8, y + 4, w - 16);
 			y += PICK_H + 16;
 		}
-		if (m.hex != null && m.box != null) {
+		if (m.box != null && !visibleNow(m)) m.box.visible = false;
+		if (m.hex != null && m.box != null && visibleNow(m)) {
 			if (m.hex.text()) {
 				small(g, Lang.t("Имя", "Name"), x + 8, y + 6, 56, 0xFF9A9AAE);
 			} else {
@@ -812,6 +845,191 @@ public class ClickGui extends Screen {
 		}
 		scrollbar(g, SET_X + SET_W - 4, top, view, settingsHeight(m), setScroll, accent);
 		unclip(g);
+	}
+
+	// ---------- галерея тем ----------
+
+	/** Темы с учётом поиска; null в конце — карточка своей темы. */
+	private List<Themes.Theme> gallery() {
+		String text = query.trim().toLowerCase(Locale.ROOT);
+		List<Themes.Theme> list = new ArrayList<>();
+		for (Themes.Theme t : Themes.LIST) {
+			if (text.isEmpty() || (t.ru() + " " + t.en()).toLowerCase(Locale.ROOT).contains(text)) list.add(t);
+		}
+		list.add(null);
+		return list;
+	}
+
+	private int themeHeight() {
+		return (gallery().size() + 2) / 3 * (CARD_H + GAP);
+	}
+
+	private void themes(GuiGraphics g, float ox, float oy, float zoom, int mx, int my, int mouseX, int mouseY, float delta) {
+		Config c = Config.INSTANCE;
+		int accent = c.argb(255), second = 0xFF000000 | c.rgb2();
+		g.pose().pushMatrix();
+		g.pose().translate(ox, oy);
+		g.pose().scale(zoom);
+		String[] tabs = {Lang.t("Галерея", "Gallery"), Lang.t("Своя тема", "Custom"), Lang.t("Радуга", "Rainbow")};
+		for (int i = 0; i < 3; i++) {
+			int x = AREA_X + i * 66;
+			boolean on = i == 2 ? c.rainbow : customPage == (i == 1);
+			if (on) Ui.gradient(g, x, HEAD + 4, 62, 15, 5, accent, second);
+			else Ui.round(g, x, HEAD + 4, 62, 15, 5, bg(inside(mx, my, x, HEAD + 4, 62, 15) ? 0xFF2A2A36 : 0xFF1C1C25));
+			small(g, tabs[i], x + 8, HEAD + 9, 52, 0xFFFFFFFF);
+		}
+		g.pose().popMatrix();
+
+		if (customPage) {
+			g.pose().pushMatrix();
+			g.pose().translate(ox, oy);
+			g.pose().scale(zoom);
+			customPage(g, mouseX, mouseY, delta);
+			g.pose().popMatrix();
+			return;
+		}
+
+		List<Themes.Theme> list = gallery();
+		themeScroll = Math.max(0, Math.min(themeScroll, themeHeight() - AREA_H));
+		clip(g, ox, oy, zoom, AREA_X - 2, AREA_Y, AREA_W + 4, AREA_H);
+		for (int i = 0; i < list.size(); i++) {
+			int x = AREA_X + i % 3 * (CARD_W + GAP), y = AREA_Y + 2 + i / 3 * (CARD_H + GAP) - themeScroll;
+			if (y + CARD_H < AREA_Y || y > AREA_Y + AREA_H) continue;
+			Themes.Theme t = list.get(i);
+			boolean custom = t == null;
+			int a = 0xFF000000 | (custom ? Config.hex(c.customA) : t.a());
+			int b = 0xFF000000 | (custom ? Config.hex(c.customB) : t.b());
+			boolean picked = !c.rainbow && c.theme.equals(custom ? "custom" : t.id());
+			float hover = animate("card" + i, inside(mx, my, x, y, CARD_W, CARD_H) && my >= AREA_Y ? 1 : 0);
+			int lift = Math.round(2 * hover);
+			if (picked) Ui.round(g, x - 2, y - 2 - lift, CARD_W + 4, CARD_H + 4, 9, 0xFFFFFFFF);
+			Ui.gradient(g, x, y - lift, CARD_W, CARD_H, 7, a, b);
+			// затемнение снизу и блик сверху
+			Ui.round(g, x, y - lift + CARD_H - 19, CARD_W, 19, 7, 0x30000000);
+			g.fill(x + 7, y - lift, x + CARD_W - 7, y - lift + 1, (int) (0x40 + 0x80 * hover) << 24 | 0xFFFFFF);
+
+			String name = custom ? Lang.t("+ Своя тема", "+ Custom") : Lang.t(t.ru(), t.en());
+			label(g, name, x + 6, y - lift + 6, CARD_W - 22);
+			label(g, String.format("#%06X", a & 0xFFFFFF), x + 6, y - lift + 24, 50);
+			label(g, String.format("#%06X", b & 0xFFFFFF), x + 6, y - lift + 33, 50);
+			Ui.round(g, x + CARD_W - 13, y - lift + 5, 8, 8, 4, 0xFFFFFFFF);
+			Ui.round(g, x + CARD_W - 12, y - lift + 6, 6, 6, 3, 0xFF000000 | (custom ? Config.hex(c.customC) : t.c()));
+			Ui.round(g, x + CARD_W - 19, y - lift + 25, 14, 12, 4, 0xF0FFFFFF);
+			String number = picked ? "✓" : custom ? "*" : String.valueOf(Themes.LIST.indexOf(t) + 1);
+			small(g, number, x + CARD_W - 12 - Ui.width(number) * 3 / 8, y - lift + 28, 14, 0xFF15151C);
+		}
+		scrollbar(g, AREA_X + AREA_W - 2, AREA_Y, AREA_H, themeHeight(), themeScroll, accent);
+		unclip(g);
+	}
+
+	/** Белая подпись с тенью: читается и на светлой карточке. */
+	private static void label(GuiGraphics g, String text, int x, int y, int max) {
+		small(g, text, x + 1, y + 1, max, 0x90000000);
+		small(g, text, x, y, max, 0xFFFFFFFF);
+	}
+
+	/** Свои три цвета, палитра и живой предпросмотр. */
+	private void customPage(GuiGraphics g, int mouseX, int mouseY, float delta) {
+		Config c = Config.INSTANCE;
+		String[] names = {Lang.t("Основной", "Main"), Lang.t("Второй", "Second"), Lang.t("Акцент", "Accent")};
+		String[] values = {c.customA, c.customB, c.customC};
+		for (int i = 0; i < 3; i++) {
+			int x = AREA_X + i * 62;
+			if (i == slot) Ui.round(g, x - 1, AREA_Y - 1, 60, 30, 7, 0xFFFFFFFF);
+			Ui.round(g, x, AREA_Y, 58, 28, 6, 0xFF000000 | Config.hex(values[i]));
+			label(g, names[i], x + 5, AREA_Y + 5, 50);
+			label(g, values[i], x + 5, AREA_Y + 17, 50);
+		}
+		picker(g, editor, AREA_X, AREA_Y + 36, 182);
+		int hexY = AREA_Y + 36 + PICK_H + 18;
+		small(g, Lang.t("Цвет HEX", "HEX color"), AREA_X, hexY + 4, 56, 0xFF9A9AAE);
+		if (editor.box != null) {
+			editor.box.setX(AREA_X + 56);
+			editor.box.setY(hexY);
+			editor.box.visible = true;
+			if (!editor.box.isFocused() && !editor.box.getValue().equalsIgnoreCase(editor.hex.get.get())) {
+				editor.box.setValue(editor.hex.get.get());
+			}
+			editor.box.render(g, mouseX, mouseY, delta);
+		}
+		Ui.round(g, AREA_X, hexY + 22, 182, 15, 5, bg(0xFF262632));
+		small(g, Lang.t("Скопировать цвета из выбранной темы", "Copy colors from current theme"), AREA_X + 7, hexY + 27, 170, 0xFFFFFFFF);
+		small(g, Lang.t("Сохраняется само", "Saved automatically"), AREA_X, hexY + 43, 170, 0xFF6F6F82);
+
+		// предпросмотр: кусочек меню и HUD в этих цветах
+		int x = AREA_X + 192, w = AREA_W - 192;
+		int a = 0xFF000000 | Config.hex(c.customA), b = 0xFF000000 | Config.hex(c.customB), acc = 0xFF000000 | Config.hex(c.customC);
+		Ui.gradient(g, x - 1, AREA_Y - 1, w + 2, AREA_H - 2, 9, a, b);
+		Ui.round(g, x, AREA_Y, w, AREA_H - 4, 8, Ui.mix(0xFF101015, a, 0.06f));
+		Ui.text(g, "Night", x + 10, AREA_Y + 10, 0xFFFFFFFF);
+		Ui.gradientText(g, "Visual", x + 10 + Ui.width("Night"), AREA_Y + 10, a, b);
+		Ui.gradient(g, x + 8, AREA_Y + 28, w - 16, 18, 6, a, b);
+		small(g, "Target ESP", x + 14, AREA_Y + 34, w - 28, 0xFFFFFFFF);
+		Ui.gradient(g, x + 8, AREA_Y + 56, 22, 11, 6, a, b);
+		Ui.round(g, x + 21, AREA_Y + 58, 7, 7, 4, 0xFFFFFFFF);
+		Ui.round(g, x + 36, AREA_Y + 60, w - 46, 3, 1, 0xFF30303D);
+		Ui.gradient(g, x + 36, AREA_Y + 60, (w - 46) * 2 / 3, 3, 1, a, b);
+		Ui.gradient(g, x + 8, AREA_Y + 78, w - 16, 44, 9, a, b);
+		Ui.round(g, x + 9, AREA_Y + 79, w - 18, 42, 8, 0xF00E0E14);
+		small(g, "Player", x + 18, AREA_Y + 87, w - 36, 0xFFF2F2F7);
+		small(g, "20 HP", x + 18, AREA_Y + 98, w - 36, acc);
+		Ui.gradient(g, x + 18, AREA_Y + 110, w - 36, 4, 2, a, b);
+		Ui.round(g, x + w / 2 - 8, AREA_Y + 134, 16, 16, 8, acc);
+	}
+
+	private void themeClick(double px, double py) {
+		Config c = Config.INSTANCE;
+		for (int i = 0; i < 3; i++) {
+			if (!inside(px, py, AREA_X + i * 66, HEAD + 4, 62, 15)) continue;
+			if (i == 2) c.rainbow = !c.rainbow;
+			else customPage = i == 1;
+			return;
+		}
+		if (customPage) {
+			for (int i = 0; i < 3; i++) {
+				if (inside(px, py, AREA_X + i * 62, AREA_Y, 58, 28)) slot = i;
+			}
+			pickX = AREA_X;
+			pickY = AREA_Y + 36;
+			pickW = 182;
+			syncPicker(editor);
+			if (inside(px, py, pickX, pickY, pickW, PICK_H)) pickDrag = 1;
+			else if (inside(px, py, pickX, pickY + PICK_H + 2, pickW, 12)) pickDrag = 2;
+			if (pickDrag != 0) {
+				c.rainbow = false;
+				pick(px, py);
+			}
+			if (inside(px, py, AREA_X, AREA_Y + 36 + PICK_H + 40, 182, 15) && !c.theme.equals("custom")) {
+				Themes.Theme t = Themes.current();
+				c.customA = String.format("#%06X", t.a());
+				c.customB = String.format("#%06X", t.b());
+				c.customC = String.format("#%06X", t.c());
+				c.theme = "custom";
+			}
+			return;
+		}
+		if (!inside(px, py, AREA_X, AREA_Y, AREA_W, AREA_H)) return;
+		List<Themes.Theme> list = gallery();
+		for (int i = 0; i < list.size(); i++) {
+			int x = AREA_X + i % 3 * (CARD_W + GAP), y = AREA_Y + 2 + i / 3 * (CARD_H + GAP) - themeScroll;
+			if (!inside(px, py, x, y, CARD_W, CARD_H)) continue;
+			Themes.Theme t = list.get(i);
+			c.rainbow = false;
+			c.theme = t == null ? "custom" : t.id();
+			if (t == null) customPage = true;
+			c.save();
+		}
+	}
+
+	private void open(int tab) {
+		if (category == tab && query.isBlank()) return;
+		category = tab;
+		search.setValue("");
+		selected = null;
+		setScroll = 0;
+		reveal();
+		listSlide = setSlide = 0;
+		animations.remove("mark");
 	}
 
 	@Override
@@ -833,22 +1051,23 @@ public class ClickGui extends Screen {
 		}
 		setFocused(null);
 
-		for (int i = 0; i < RU.length; i++) {
+		for (int i = 0; i < TABS.length; i++) {
 			if (button == 0 && inside(px, py, 7, HEAD + 8 + i * 24, SIDE - 14, 20)) {
-				if (category != i || !query.isBlank()) {
-					category = i;
-					search.setValue("");
-					selected = null;
-					setScroll = 0;
-					reveal();
-					listSlide = setSlide = 0;
-					animations.remove("mark");
-				}
+				open(i);
 				return true;
 			}
 		}
+		if (button == 0 && inside(px, py, W - 173, 7, 18, 18)) {
+			open(CONFIGS);
+			return true;
+		}
 		if (button == 0 && inside(px, py, 0, 0, W, HEAD)) {
 			moving = true;
+			return true;
+		}
+
+		if (category == THEME) {
+			if (button == 0) themeClick(px, py);
 			return true;
 		}
 
@@ -915,7 +1134,7 @@ public class ClickGui extends Screen {
 			}
 			y += 44;
 		}
-		if (m.picker) {
+		if (m.picker && visibleNow(m)) {
 			pickX = SET_X + 8;
 			pickY = y + 4;
 			pickW = SET_W - 16;
@@ -960,6 +1179,10 @@ public class ClickGui extends Screen {
 
 	@Override
 	public boolean mouseScrolled(double mouseX, double mouseY, double horizontal, double vertical) {
+		if (category == THEME) {
+			themeScroll = Math.max(0, Math.min(themeScroll - (int) (vertical * 24), themeHeight() - AREA_H));
+			return true;
+		}
 		// колесо листает ту колонку, над которой мышь
 		if (localX(mouseX) >= SET_X) setScroll -= (int) (vertical * 18);
 		else scroll -= (int) (vertical * 18);

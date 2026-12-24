@@ -30,7 +30,7 @@ public final class JumpCircles {
 	}
 
 	private static int color(float alpha) {
-		return Config.INSTANCE.argb((int) (255 * Math.max(0, Math.min(1, alpha))));
+		return ((int) (255 * Math.max(0, Math.min(1, alpha))) << 24) | Themes.flow(0);
 	}
 
 	/** Тонкая яркая линия с мягким свечением по обе стороны. */

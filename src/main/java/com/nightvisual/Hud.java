@@ -180,12 +180,14 @@ public final class Hud {
 	}
 
 	private static int panelColor() {
-		return ((int) (Config.INSTANCE.hudAlpha * 255) << 24) | 0x0E0E14;
+		// фон панелей чуть подкрашен цветом темы
+		int tint = Ui.mix(0x0E0E14, Config.INSTANCE.rgb(), 0.07f);
+		return ((int) (Config.INSTANCE.hudAlpha * 255) << 24) | (tint & 0xFFFFFF);
 	}
 
 	private static void panel(GuiGraphics g, int x, int y, int w, int h) {
 		int r = (int) Config.INSTANCE.hudRound;
-		Ui.round(g, x - 1, y - 1, w + 2, h + 2, r + 1, Config.INSTANCE.argb(0x30));
+		Ui.gradient(g, x - 1, y - 1, w + 2, h + 2, r + 1, Config.INSTANCE.argb(0x50), 0x50000000 | Config.INSTANCE.rgb2());
 		Ui.round(g, x, y, w, h, r, panelColor());
 	}
 
@@ -238,13 +240,13 @@ public final class Hud {
 
 		begin(g, "bar", w, 22, (g.guiWidth() - scaled(w, "bar")) / 2, 5);
 		int x = 0, y = 0;
-		Ui.round(g, x - 1, y - 1, w + 2, 24, 12, cfg.argb(0x40));
+		Ui.gradient(g, x - 1, y - 1, w + 2, 24, 12, cfg.argb(0x60), 0x60000000 | cfg.rgb2());
 		Ui.round(g, x, y, w, 22, 11, panelColor());
 
 		Ui.logo(g, x + 8, y + 4, 14);
 		int cx = x + 30;
 		Ui.text(g, "Night", cx, y + 7, TEXT);
-		Ui.text(g, "Visual", cx + Ui.width("Night"), y + 7, accent);
+		Ui.gradientText(g, "Visual", cx + Ui.width("Night"), y + 7, accent, 0xFF000000 | cfg.rgb2());
 		cx = separator(g, cx + brand, y);
 
 		// часы

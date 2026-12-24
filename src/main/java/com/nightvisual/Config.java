@@ -25,6 +25,10 @@ public class Config {
 
 	public String name = "Night Visual";
 	public int color = 0x8A5CFF;
+	public String theme = "";
+	public String customA = "#8A5CFF";
+	public String customB = "#00DBDE";
+	public String customC = "#FFB3F8";
 	// сдвиг и размер предмета в руке (меняются прямо в json)
 	public float handX = 0.0f;
 	public float handY = -0.05f;
@@ -89,6 +93,7 @@ public class Config {
 	public int swingStyle = 0;
 	public float swingPower = 1;
 	public float swingTime = 0.35f;
+	public float swingSize = 1;
 	// крылья: 0 демон, 1 ангел, 2 неон
 	public boolean wings = false;
 	public int wingStyle = 0;
@@ -104,6 +109,13 @@ public class Config {
 	public boolean espBox = false;
 	public boolean espFill = true;
 	public float espTrail = 1;
+	public int espStyle = -1;
+	public boolean espThemeSync = true;
+	public boolean espHoloDual = false;
+	public float espShards = 10;
+	public float espBolts = 4;
+	public float espLink = 1;
+	public float espHaloHeight = 0.3f;
 	public float espParticles = 24;
 	public float espSpeed = 1;
 	public float espSize = 1;
@@ -130,10 +142,26 @@ public class Config {
 	private static final Path FILE = FabricLoader.getInstance().getConfigDir().resolve("nightvisual.json");
 	public static Config INSTANCE = load();
 
-	/** Текущий цвет без прозрачности (0xRRGGBB). */
+	/** Главный цвет темы без прозрачности (0xRRGGBB). */
 	public int rgb() {
-		if (!rainbow) return color & 0xFFFFFF;
-		float hue = (System.currentTimeMillis() % 4000L) / 4000f;
+		if (!rainbow) return Themes.current().a();
+		return hue(0);
+	}
+
+	/** Второй цвет темы: вместе с первым даёт переход. */
+	public int rgb2() {
+		if (!rainbow) return Themes.current().b();
+		return hue(0.2f);
+	}
+
+	/** Акцент темы для бликов. */
+	public int rgb3() {
+		if (!rainbow) return Themes.current().c();
+		return hue(0.4f);
+	}
+
+	private static int hue(float offset) {
+		float hue = (System.currentTimeMillis() % 4000L) / 4000f + offset;
 		return java.awt.Color.HSBtoRGB(hue, 0.7f, 1f) & 0xFFFFFF;
 	}
 

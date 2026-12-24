@@ -40,7 +40,7 @@ public final class Effects {
 				targetTime = System.currentTimeMillis();
 			}
 			if (level.isClientSide() && Config.INSTANCE.hitParticles) {
-				DustParticleOptions dust = new DustParticleOptions(Config.INSTANCE.rgb(), Config.INSTANCE.hitSize);
+				DustParticleOptions dust = new DustParticleOptions(Themes.blend((float) Math.random()), Config.INSTANCE.hitSize);
 				own = true;
 				for (int i = 0; i < (int) Config.INSTANCE.hitCount; i++) {
 					level.addParticle(dust,
@@ -112,7 +112,7 @@ public final class Effects {
 
 		if (Config.INSTANCE.fireflies) {
 			own = true;
-			mc.level.addParticle(new DustParticleOptions(Config.INSTANCE.rgb(), 0.5f),
+			mc.level.addParticle(new DustParticleOptions(Themes.blend((float) Math.random()), 0.5f),
 					p.getX() + (Math.random() - 0.5) * 16, p.getY() + Math.random() * 5,
 					p.getZ() + (Math.random() - 0.5) * 16, 0, 0, 0);
 			own = false;

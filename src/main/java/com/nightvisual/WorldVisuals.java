@@ -64,7 +64,7 @@ public final class WorldVisuals {
 			Vec3 head = player.getPosition(partial).add(0, player.getBbHeight() + 0.02, 0);
 			// конус: от вершины (радиус 0) к краю
 			ring(buffer, m, head, 0f, Config.INSTANCE.hatHeight, Config.INSTANCE.hatRadius, 0f,
-					Config.INSTANCE.argb(200), Config.INSTANCE.argb(110));
+					Config.INSTANCE.argb(200), 0x6E000000 | Config.INSTANCE.rgb2());
 		}
 		matrices.popPose();
 		drawOutline(context);
@@ -76,8 +76,8 @@ public final class WorldVisuals {
 		Effects.Point prev = null;
 		for (Effects.Point point : Effects.TRAIL) {
 			if (prev != null) {
-				int c1 = Config.INSTANCE.argb((int) (170 * Math.max(0, 1 - (now - prev.time()) / life)));
-				int c2 = Config.INSTANCE.argb((int) (170 * Math.max(0, 1 - (now - point.time()) / life)));
+				int c1 = ((int) (170 * Math.max(0, 1 - (now - prev.time()) / life)) << 24) | Themes.blend((now - prev.time()) / (float) life);
+				int c2 = ((int) (170 * Math.max(0, 1 - (now - point.time()) / life)) << 24) | Themes.blend((now - point.time()) / (float) life);
 				Vec3 a = prev.pos(), b = point.pos();
 				float[][] v = {
 						{(float) a.x, (float) a.y + 0.05f, (float) a.z}, {(float) a.x, (float) a.y + height, (float) a.z},

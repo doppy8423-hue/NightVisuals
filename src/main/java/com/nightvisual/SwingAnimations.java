@@ -52,6 +52,12 @@ public final class SwingAnimations {
 				x = 0.42f - 0.06f * w; y = -0.28f; z = -0.78f;
 				yaw = -25; pitch = -12; angle = 85 + 360 * p * p * (3 - 2 * p);
 			}
+			case 6 -> { // smooth: мягкий удар вперёд, к прицелу
+				float t = (float) Math.sin(Math.PI * Math.pow(p, 0.75));
+				float f = t * t * (3 - 2 * t) * k;
+				x = 0.46f - 0.24f * f; y = -0.36f + 0.05f * f; z = -0.74f - 0.10f * f;
+				yaw = -30 + 22 * f; pitch = -12 - 58 * f; angle = 102 - 2 * f;
+			}
 			default -> { // как в 1.7
 				x = 0.42f - 0.12f * s; y = -0.36f - 0.02f * s; z = -0.72f - 0.05f * s;
 				yaw = -35 + 10 * s; pitch = -15 - 70 * s; angle = 108 + 12 * s;
@@ -60,12 +66,13 @@ public final class SwingAnimations {
 		// у левой руки всё зеркально; в текстуре клинок идёт под углом 45 градусов
 		float roll = side > 0 ? angle - 45 : 135 - angle;
 		float grip = 3.5f / 16f - 0.5f;
+		float scale = 0.54f * c.swingSize / 0.68f;
 
 		pose.translate(side * x, y, z);
 		pose.mulPose(Axis.YP.rotationDegrees(side * yaw));
 		pose.mulPose(Axis.XP.rotationDegrees(pitch));
 		pose.mulPose(Axis.ZP.rotationDegrees(roll));
-		pose.scale(0.62f / 0.68f, 0.62f / 0.68f, 0.62f / 0.68f);
+		pose.scale(scale, scale, scale);
 		pose.translate(-grip * 0.68f, -grip * 0.68f, 0);
 		// отменяем ванильный поворот модели меча и положение руки
 		pose.mulPose(Axis.ZP.rotationDegrees(-25));
