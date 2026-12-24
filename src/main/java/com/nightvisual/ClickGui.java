@@ -688,7 +688,9 @@ public class ClickGui extends Screen {
 		for (int i = 0; i < list.size(); i++) {
 			Module m = list.get(i);
 			// строки выезжают по очереди
-			float in = ease(Math.max(0, Math.min(1, listSlide * 1.6f - i * 0.08f)));
+			// задержка по месту на экране и не больше 7 строк, иначе дальние карточки не доезжают
+			int order = Math.max(0, Math.min(7, i - scroll / ROW));
+			float in = ease(Math.max(0, Math.min(1, listSlide * 1.6f - order * 0.08f)));
 			int x = LIST_X - Math.round((1 - in) * LIST_W);
 			int y = LIST_Y + i * ROW - scroll;
 			if (y + ROW < LIST_Y || y > LIST_Y + LIST_H) continue;
@@ -731,7 +733,7 @@ public class ClickGui extends Screen {
 		if (mc.player != null) Hud.face(g, mc.player, 11, H - 28, 18);
 		else Ui.logo(g, 11, H - 28, 18);
 		Ui.text(g, fit(mc.getUser().getName(), SIDE - 42), 34, H - 29, 0xFFF2F2F7);
-		small(g, "Night Visual 2.10", 34, H - 17, SIDE - 42, 0xFF6F6F82);
+		small(g, "Night Visual 2.13", 34, H - 17, SIDE - 42, 0xFF6F6F82);
 	}
 
 	private void header(GuiGraphics g, int mouseX, int mouseY, float delta, int accent) {

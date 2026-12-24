@@ -29,23 +29,22 @@ public final class JumpCircles {
 		}
 	}
 
-	private static int color(float alpha) {
-		return ((int) (255 * Math.max(0, Math.min(1, alpha))) << 24) | Themes.flow(0);
+	private static int color(float alpha, double angle) {
+		return ((int) (255 * Math.max(0, Math.min(1, alpha))) << 24) | Themes.half(angle);
 	}
 
 	/** Тонкая яркая линия с мягким свечением по обе стороны. */
 	private static void neon(VertexConsumer b, Matrix4f m, Vec3 c, float r, float fade) {
-		int clear = color(0);
-		ring(b, m, c, r - 0.28f, r - 0.02f, clear, color(0.45f * fade));
-		ring(b, m, c, r - 0.02f, r + 0.02f, color(fade), color(fade));
-		ring(b, m, c, r + 0.02f, r + 0.16f, color(0.45f * fade), clear);
+		ring(b, m, c, r - 0.28f, r - 0.02f, 0, 0.45f * fade);
+		ring(b, m, c, r - 0.02f, r + 0.02f, fade, fade);
+		ring(b, m, c, r + 0.02f, r + 0.16f, 0.45f * fade, 0);
 	}
 
 	/** Два кольца: второе идёт следом. */
 	private static void waves(VertexConsumer b, Matrix4f m, Vec3 c, float r, float fade) {
-		ring(b, m, c, r - 0.05f, r, color(fade), color(fade));
+		ring(b, m, c, r - 0.05f, r, fade, fade);
 		float second = r * 0.65f;
-		ring(b, m, c, second - 0.035f, second, color(0.6f * fade), color(0.6f * fade));
+		ring(b, m, c, second - 0.035f, second, 0.6f * fade, 0.6f * fade);
 	}
 
 	/** Вращающаяся надпись между двумя тонкими кольцами. */
@@ -54,26 +53,25 @@ public final class JumpCircles {
 		float height = (float) (cell * r * 1.15);
 		double turn = age / 3500.0 * Math.PI * 2;
 		float width = 0.008f + r * 0.008f;
-		int main = color(fade);
 
 		for (int i = 0; i < TEXT.length(); i++) {
 			double start = turn + i * cell + cell * 0.18;
 			for (float[] s : glyph(TEXT.charAt(i))) {
 				double a1 = start + s[0] / 4 * cell * 0.64, a2 = start + s[2] / 4 * cell * 0.64;
 				float r1 = r + (s[1] / 6 - 0.5f) * height, r2 = r + (s[3] / 6 - 0.5f) * height;
-				line(b, m, c, x(a1, r1), z(a1, r1), x(a2, r2), z(a2, r2), width, main);
+				line(b, m, c, x(a1, r1), z(a1, r1), x(a2, r2), z(a2, r2), width, color(fade, a1));
 			}
 		}
 		float outer = r + height * 0.75f, inner = r - height * 0.75f;
-		ring(b, m, c, outer, outer + 0.025f, color(0.8f * fade), color(0.8f * fade));
-		ring(b, m, c, inner - 0.025f, inner, color(0.8f * fade), color(0.8f * fade));
-		ring(b, m, c, outer + 0.025f, outer + 0.18f, color(0.3f * fade), color(0));
+		ring(b, m, c, outer, outer + 0.025f, 0.8f * fade, 0.8f * fade);
+		ring(b, m, c, inner - 0.025f, inner, 0.8f * fade, 0.8f * fade);
+		ring(b, m, c, outer + 0.025f, outer + 0.18f, 0.3f * fade, 0);
 	}
 
 	/** Кольцо со снежинками. */
 	private static void snow(VertexConsumer b, Matrix4f m, Vec3 c, float r, float fade, long age) {
-		ring(b, m, c, r - 0.03f, r, color(0.7f * fade), color(0.7f * fade));
-		ring(b, m, c, r - 0.3f, r - 0.03f, color(0), color(0.25f * fade));
+		ring(b, m, c, r - 0.03f, r, 0.7f * fade, 0.7f * fade);
+		ring(b, m, c, r - 0.3f, r - 0.03f, 0, 0.25f * fade);
 		int white = ((int) (255 * fade) << 24) | 0xFFFFFF;
 		float size = 0.05f + r * 0.09f;
 		double turn = age / 2000.0;
@@ -137,7 +135,7 @@ public final class JumpCircles {
 	}
 
 	private static void ring(VertexConsumer b, Matrix4f m, Vec3 c, float inner, float outer,
-			int innerColor, int outerColor) {
+			float innerAlpha, float outerAlpha) {
 		float y = (float) c.y;
 		float ox = (float) c.x, oz = (float) c.z;
 		for (int i = 0; i < SEGMENTS; i++) {
@@ -145,7 +143,7 @@ public final class JumpCircles {
 			float[][] v = {
 					{ox + x(a1, inner), oz + z(a1, inner)}, {ox + x(a1, outer), oz + z(a1, outer)},
 					{ox + x(a2, outer), oz + z(a2, outer)}, {ox + x(a2, inner), oz + z(a2, inner)}};
-			int[] col = {innerColor, outerColor, outerColor, innerColor};
+			int[] col = {color(innerAlpha, a1), color(outerAlpha, a1), color(outerAlpha, a2), color(innerAlpha, a2)};
 			for (int k = 0; k < 4; k++) b.addVertex(m, v[k][0], y, v[k][1]).setColor(col[k]);
 			for (int k = 3; k >= 0; k--) b.addVertex(m, v[k][0], y, v[k][1]).setColor(col[k]);
 		}

@@ -55,16 +55,14 @@ public final class WorldVisuals {
 		if (Config.INSTANCE.halo && third && !player.isInvisible()) {
 			float pt = mc.getDeltaTracker().getGameTimeDeltaPartialTick(false);
 			Vec3 top = player.getPosition(pt).add(0, player.getBbHeight() + 0.45, 0);
-			int gold = Config.INSTANCE.argb(230);
-			ring(buffer, m, top, 0.24f, 0f, 0.34f, 0f, gold, gold);
+			halves(buffer, m, top, 0.24f, 0f, 0.34f, 0f, 230, 230);
 		}
 
 		if (hat) {
 			float partial = mc.getDeltaTracker().getGameTimeDeltaPartialTick(false);
 			Vec3 head = player.getPosition(partial).add(0, player.getBbHeight() + 0.02, 0);
 			// конус: от вершины (радиус 0) к краю
-			ring(buffer, m, head, 0f, Config.INSTANCE.hatHeight, Config.INSTANCE.hatRadius, 0f,
-					Config.INSTANCE.argb(200), 0x6E000000 | Config.INSTANCE.rgb2());
+			halves(buffer, m, head, 0f, Config.INSTANCE.hatHeight, Config.INSTANCE.hatRadius, 0f, 200, 110);
 		}
 		matrices.popPose();
 		drawOutline(context);
@@ -76,13 +74,16 @@ public final class WorldVisuals {
 		Effects.Point prev = null;
 		for (Effects.Point point : Effects.TRAIL) {
 			if (prev != null) {
-				int c1 = ((int) (170 * Math.max(0, 1 - (now - prev.time()) / life)) << 24) | Themes.blend((now - prev.time()) / (float) life);
-				int c2 = ((int) (170 * Math.max(0, 1 - (now - point.time()) / life)) << 24) | Themes.blend((now - point.time()) / (float) life);
+				int a1 = (int) (190 * Math.max(0, 1 - (now - prev.time()) / life)) << 24;
+				int a2 = (int) (190 * Math.max(0, 1 - (now - point.time()) / life)) << 24;
+				// место в волне привязано ко времени появления точки
+				float o1 = (prev.time() % 900) / 900f, o2 = (point.time() % 900) / 900f;
 				Vec3 a = prev.pos(), b = point.pos();
 				float[][] v = {
 						{(float) a.x, (float) a.y + 0.05f, (float) a.z}, {(float) a.x, (float) a.y + height, (float) a.z},
 						{(float) b.x, (float) b.y + height, (float) b.z}, {(float) b.x, (float) b.y + 0.05f, (float) b.z}};
-				int[] c = {c1, c1, c2, c2};
+				int[] c = {a1 | Themes.shimmer(o1), a1 | Themes.shimmer(o1 + 0.3f),
+						a2 | Themes.shimmer(o2 + 0.3f), a2 | Themes.shimmer(o2)};
 				for (int k = 0; k < 4; k++) buffer.addVertex(m, v[k][0], v[k][1], v[k][2]).setColor(c[k]);
 				for (int k = 3; k >= 0; k--) buffer.addVertex(m, v[k][0], v[k][1], v[k][2]).setColor(c[k]);
 			}
@@ -155,6 +156,22 @@ public final class WorldVisuals {
 		}
 	}
 
+	/** Кольцо или конус из двух половин разного цвета темы. */
+	private static void halves(VertexConsumer buffer, Matrix4f m, Vec3 center,
+			float innerR, float innerY, float outerR, float outerY, int innerAlpha, int outerAlpha) {
+		for (int i = 0; i < SEGMENTS; i++) {
+			double a = Math.PI * 2 * i / SEGMENTS;
+			double b = Math.PI * 2 * (i + 1) / SEGMENTS;
+			float[][] v = {
+					point(center, a, innerR, innerY), point(center, a, outerR, outerY),
+					point(center, b, outerR, outerY), point(center, b, innerR, innerY)};
+			int first = Themes.half(a), second = Themes.half(b);
+			int[] c = {innerAlpha << 24 | first, outerAlpha << 24 | first, outerAlpha << 24 | second, innerAlpha << 24 | second};
+			for (int k = 0; k < 4; k++) buffer.addVertex(m, v[k][0], v[k][1], v[k][2]).setColor(c[k]);
+			for (int k = 3; k >= 0; k--) buffer.addVertex(m, v[k][0], v[k][1], v[k][2]).setColor(c[k]);
+		}
+	}
+
 	private static float[] point(Vec3 c, double angle, float r, float y) {
 		return new float[]{(float) (c.x + Math.cos(angle) * r), (float) (c.y + y), (float) (c.z + Math.sin(angle) * r)};
 	}
@@ -179,18 +196,35 @@ public final class WorldVisuals {
 		matrices.translate(-camera.x, -camera.y, -camera.z);
 		Matrix4f m = matrices.last().pose();
 
-		int color = Config.INSTANCE.argb(255);
 		double w = Config.INSTANCE.outlineWidth;
 		double[] xs = {box.minX, box.maxX};
 		double[] ys = {box.minY, box.maxY};
 		double[] zs = {box.minZ, box.maxZ};
 		Overlay.draw(buffer -> {
 			// 12 рёбер куба в виде тонких брусков
-			for (double y : ys) for (double z : zs) cuboid(buffer, m, box.minX - w, y - w, z - w, box.maxX + w, y + w, z + w, color);
-			for (double x : xs) for (double z : zs) cuboid(buffer, m, x - w, box.minY - w, z - w, x + w, box.maxY + w, z + w, color);
-			for (double x : xs) for (double y : ys) cuboid(buffer, m, x - w, y - w, box.minZ - w, x + w, y + w, box.maxZ + w, color);
+			for (double y : ys) for (double z : zs) edge(buffer, m, box, w, box.minX, y, z, box.maxX, y, z);
+			for (double x : xs) for (double z : zs) edge(buffer, m, box, w, x, box.minY, z, x, box.maxY, z);
+			for (double x : xs) for (double y : ys) edge(buffer, m, box, w, x, y, box.minZ, x, y, box.maxZ);
 		});
 		matrices.popPose();
+	}
+
+	/** Ребро из кусочков: цвет каждого зависит от его места, поэтому по рамке идёт волна. */
+	private static void edge(VertexConsumer b, Matrix4f m, AABB box, double w,
+			double x1, double y1, double z1, double x2, double y2, double z2) {
+		int parts = 10;
+		double size = box.getXsize() + box.getYsize() + box.getZsize();
+		for (int i = 0; i < parts; i++) {
+			double f = i / (double) parts, t = (i + 1) / (double) parts;
+			double ax = x1 + (x2 - x1) * f, ay = y1 + (y2 - y1) * f, az = z1 + (z2 - z1) * f;
+			double bx = x1 + (x2 - x1) * t, by = y1 + (y2 - y1) * t, bz = z1 + (z2 - z1) * t;
+			float place = (float) (((ax + bx) / 2 - box.minX + (ay + by) / 2 - box.minY + (az + bz) / 2 - box.minZ) / size);
+			// толщина добавляется только поперёк ребра и на его концах
+			double wx0 = x1 == x2 || i == 0 ? w : 0, wx1 = x1 == x2 || i == parts - 1 ? w : 0;
+			double wy0 = y1 == y2 || i == 0 ? w : 0, wy1 = y1 == y2 || i == parts - 1 ? w : 0;
+			double wz0 = z1 == z2 || i == 0 ? w : 0, wz1 = z1 == z2 || i == parts - 1 ? w : 0;
+			cuboid(b, m, ax - wx0, ay - wy0, az - wz0, bx + wx1, by + wy1, bz + wz1, 0xFF000000 | Themes.shimmer(place));
+		}
 	}
 
 	private static void cuboid(VertexConsumer b, Matrix4f m, double x1, double y1, double z1,
