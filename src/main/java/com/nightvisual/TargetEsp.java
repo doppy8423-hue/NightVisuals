@@ -131,7 +131,7 @@ public final class TargetEsp {
 			double p = Math.PI * 2 * i / parts, q = Math.PI * 2 * (i + 1) / parts;
 			float x1 = x + (float) Math.cos(p) * r, z1 = z + (float) Math.sin(p) * r;
 			float x2 = x + (float) Math.cos(q) * r, z2 = z + (float) Math.sin(q) * r;
-			tone = Themes.side(p);
+			tone = (float) (0.5 - 0.5 * Math.cos(p));
 			top = color(0.55f * a);
 			face(x1, y + level, z1, top, x2, y + level, z2, top, x2, y + edge, z2, clear, x1, y + edge, z1, clear);
 			point(i, x1, y + level, z1, width() * 1.2f, 1);
@@ -216,12 +216,7 @@ public final class TargetEsp {
 			double p = Math.PI * 2 * i / parts;
 			point(i, x + (float) Math.cos(p) * r, y, z + (float) Math.sin(p) * r, half, 1);
 		}
-		float before = tone;
-		tone = 0;
-		int first = color(a);
-		tone = 1;
-		strip(parts, true, first, color(a), glow);
-		tone = before;
+		strip(parts, true, color(a), glow);
 	}
 
 	// ---------- Lightning ----------
@@ -433,7 +428,7 @@ public final class TargetEsp {
 
 	private static int along(int color, int other, int i, int n, boolean closed) {
 		if (color == other) return color;
-		float t = closed ? Themes.side(Math.PI * 2 * i / n) : i / (float) Math.max(1, n - 1);
+		float t = closed ? 1 - Math.abs(2f * i / n - 1) : i / (float) Math.max(1, n - 1);
 		return Ui.mix(color, other, t);
 	}
 

@@ -80,24 +80,6 @@ public final class Themes {
 		return Ui.mix(Config.INSTANCE.rgb(), Config.INSTANCE.rgb2(), Math.max(0, Math.min(1, t)));
 	}
 
-	/** Где точка круга в переходе: 0 — первый цвет, 1 — второй. Две половины с мягким стыком, медленно крутятся. */
-	public static float side(double angle) {
-		double turn = (System.currentTimeMillis() % 6000L) / 6000.0 * Math.PI * 2;
-		return (float) Math.max(0, Math.min(1, 0.5 - Math.cos(angle - turn) * 2));
-	}
-
-	/** Цвет круга под этим углом (0xRRGGBB): половина одним цветом темы, половина другим. */
-	public static int half(double angle) {
-		return blend(side(angle));
-	}
-
-	/** Перелив двух цветов темы с бегущим светлым бликом; offset — место вдоль фигуры. */
-	public static int shimmer(float offset) {
-		float glint = (System.currentTimeMillis() % 2200L) / 2200f - offset;
-		float shine = (float) Math.pow(0.5 + 0.5 * Math.cos(glint * Math.PI * 2), 10);
-		return Ui.mix(flow(-offset), 0xFFFFFF, 0.65f * shine) & 0xFFFFFF;
-	}
-
 	/** Цвет, который со временем переливается между двумя цветами темы. */
 	public static int flow(float offset) {
 		float phase = (System.currentTimeMillis() % 3000L) / 3000f + offset;

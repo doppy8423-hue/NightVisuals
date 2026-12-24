@@ -69,23 +69,20 @@ public class ClickGui extends Screen {
 	private static final int VISUALS = 0, COSMETICS = 1, WORLD = 2, UTILITY = 3, THEME = 4, INTERFACE = 5, EFFECTS = 6;
 	/** Конфиги открываются кнопкой с папкой рядом с поиском. */
 	private static final int CONFIGS = 7;
-	private record Hit(int x, int y, int w, int h, java.util.function.DoubleConsumer run) {}
-
 	private static final int[] COLORS = {0x8A5CFF, 0x5B7CFF, 0x33B5FF, 0x3DDC97, 0xFFC233, 0xFF4D6D, 0xFF7AD9, 0xFFFFFF};
 	private static final Identifier ICONS = NightVisual.id("textures/icons.png");
 	private static final int W = 460, H = 268, SIDE = 112, HEAD = 32;
-	private static final int CARD_X = SIDE + 7, CARD_Y = HEAD + 5, CARDS_H = H - HEAD - 11;
-	private static final int BOX_W = 162, BOX_H = 34;
-	/** Окошко настроек. */
-	private static final int PW = 150, PH = 250, PTOP = 22, PGAP = 8;
+	private static final int ROW = 31, TOGGLE = 17, SLIDER = 23;
+	private static final int LIST_X = SIDE + 7, LIST_W = 160, LIST_Y = HEAD + 5, LIST_H = H - HEAD - 11;
+	private static final int SET_X = LIST_X + LIST_W + 8, SET_W = W - SET_X - 7;
+	/** Высота шапки правой панели (название и описание). */
+	private static final int SET_HEAD = 34;
 
 	// запоминаются до перезапуска игры
 	private static int category = 0;
-	private static int scroll;
-	// окошко настроек: какая функция открыта, где стоит (от угла меню) и прокрутка
-	private static String popupKey;
-	private static int popX = -PW - PGAP, popY = 30, popScroll;
+	private static int scroll, setScroll;
 	/** Какая функция была открыта в каждой вкладке и какие списки раскрыты. */
+	private static final Map<Integer, String> REMEMBERED = new HashMap<>();
 	private static final Set<String> OPENED = new HashSet<>();
 	private static int offsetX = 0, offsetY = 0;
 
@@ -94,22 +91,9 @@ public class ClickGui extends Screen {
 	private long lastFrame = System.currentTimeMillis();
 	private float frame;
 	private float scale = 1;
-	/** Нажимаемые места окошка: запоминаются при рисовании. */
-	private final List<Hit> hits = new ArrayList<>();
-	private int popContent, popHeight;
-	private float popShow;
-	private boolean popDrag;
-	// куда тянут окошко (сама позиция плавно догоняет) и насколько меню отъехало, освобождая место
-	private float wantX = Float.NaN, wantY, curX, curY, shift;
-	// выпадающий список режимов: рисуется поверх окошка
-	private Module dropModule;
-	private int dropX, dropY, dropW, dropH;
-	private float dropShow;
-	private final List<Hit> dropHits = new ArrayList<>();
-	private double grabX, grabY;
-	private Module pickModule;
+	private Module selected;
 	// прогресс анимаций от 0 до 1
-	private float opening, listSlide = 1;
+	private float opening, listSlide = 1, setSlide = 1;
 	private Slider dragging;
 	private int dragX, dragW;
 	/** Настройки, которые видны только в своём режиме. */
@@ -417,7 +401,7 @@ public class ClickGui extends Screen {
 	}
 
 	private void pick(double px, double py) {
-		Module m = pickModule;
+		Module m = category == THEME ? editor : current();
 		if (m == null || m.hex == null) return;
 		float x = (float) Math.max(0, Math.min(1, (px - pickX) / pickW));
 		if (pickDrag == 1) {
@@ -502,8 +486,7 @@ public class ClickGui extends Screen {
 
 	/** Размер меню из настроек, но не больше, чем влезает в экран. */
 	private void fitScale() {
-		float wide = popupModule() != null ? W + PW + PGAP : W;
-		float fit = Math.min((width - 8f) / wide, (height - 8f) / H);
+		float fit = Math.min((width - 8f) / W, (height - 8f) / H);
 		scale = Math.min(Config.INSTANCE.menuScale, fit);
 	}
 
@@ -518,7 +501,7 @@ public class ClickGui extends Screen {
 	}
 
 	private float originX() {
-		return (width - W * zoom()) / 2 + offsetX + shift * zoom();
+		return (width - W * zoom()) / 2 + offsetX;
 	}
 
 	private float originY() {
@@ -550,30 +533,43 @@ public class ClickGui extends Screen {
 		return list;
 	}
 
-	private static String key(Module m) {
-		return m.category + ":" + m.en;
+	/** Выбранная функция; если её нет в списке — первая. */
+	private Module current() {
+		List<Module> list = visible();
+		if (selected != null && list.contains(selected)) return selected;
+		// после повторного открытия меню возвращаемся туда, где были
+		String name = REMEMBERED.get(category);
+		for (Module m : list) if (m.en.equals(name)) return m;
+		return list.isEmpty() ? null : list.get(0);
 	}
 
-	private Module popupModule() {
-		if (popupKey == null) return null;
-		for (Module m : modules) if (key(m).equals(popupKey)) return m;
-		return null;
+	private void select(Module m) {
+		boolean same = current() == m;
+		selected = m;
+		if (query.isBlank()) REMEMBERED.put(category, m.en);
+		if (same) return;
+		setScroll = 0;
+		setSlide = 0;
 	}
 
-	private void openPopup(Module m) {
-		if (key(m).equals(popupKey)) return;
-		popupKey = key(m);
-		OPENED.clear();
-		popScroll = 0;
-		popShow = 0;
+	/** Прокручивает список так, чтобы запомненная функция была видна. */
+	private void reveal() {
+		int index = visible().indexOf(current());
+		scroll = Math.max(0, (index + 1) * ROW - LIST_H);
 	}
 
-	private int cardsHeight() {
-		return (visible().size() + 1) / 2 * (BOX_H + 5);
+	private int settingsHeight(Module m) {
+		int choices = m.choices.isEmpty() ? 0 : TOGGLE + (OPENED.contains(m.en) ? m.choices.size() * TOGGLE : 0);
+		return choices + (m.on != null ? TOGGLE : 0) + active(m.toggles).size() * TOGGLE + active(m.sliders).size() * SLIDER
+				+ (m.picker && visibleNow(m) ? PICK_H + 16 : 0)
+				+ (m.swatches ? 44 : 0) + (m.hex != null && visibleNow(m) ? 20 : 0);
 	}
 
 	private void clampScroll() {
-		scroll = Math.max(0, Math.min(scroll, cardsHeight() - CARDS_H));
+		scroll = Math.max(0, Math.min(scroll, visible().size() * ROW - LIST_H));
+		Module m = current();
+		int content = m == null ? 0 : settingsHeight(m);
+		setScroll = Math.max(0, Math.min(setScroll, content - (LIST_H - SET_HEAD - 4)));
 	}
 
 	/** Цвет фона с учётом прозрачности меню (текст остаётся непрозрачным). */
@@ -626,13 +622,9 @@ public class ClickGui extends Screen {
 		lastFrame = now;
 		opening = Math.min(1, opening + frame / 0.22f);
 		listSlide = Math.min(1, listSlide + frame / 0.2f);
-		popShow = Math.min(1, popShow + frame / 0.16f);
+		setSlide = Math.min(1, setSlide + frame / 0.2f);
 		// пока тянут ползунок, размер меню не меняем, иначе он убегает из-под мыши
-		if (dragging == null && !popDrag) {
-			fitScale();
-			float target = popupModule() != null ? (PW + PGAP) / 2f : 0;
-			shift += (target - shift) * Math.min(1, frame * 12);
-		}
+		if (dragging == null) fitScale();
 
 		int mx = (int) localX(mouseX), my = (int) localY(mouseY);
 		int accent = Config.INSTANCE.argb(255);
@@ -647,6 +639,7 @@ public class ClickGui extends Screen {
 		Ui.round(g, 0, 0, W, H, 10, bg(Ui.mix(0xFF101015, 0xFF000000 | Config.INSTANCE.rgb(), 0.05f)));
 		g.fill(SIDE, 6, SIDE + 1, H - 6, 0x18FFFFFF);
 		g.fill(SIDE + 7, HEAD - 1, W - 7, HEAD, 0x18FFFFFF);
+		if (category != THEME) Ui.round(g, SET_X, LIST_Y, SET_W, LIST_H, 8, bg(0xFF17171F));
 		sidebar(g, mx, my, accent);
 		header(g, mouseX, mouseY, delta, accent);
 		g.pose().popMatrix();
@@ -654,9 +647,9 @@ public class ClickGui extends Screen {
 		if (category == THEME) {
 			themes(g, ox, oy, zoom, mx, my, mouseX, mouseY, delta);
 		} else {
-			cards(g, ox, oy, zoom, mx, my, accent);
+			list(g, ox, oy, zoom, mx, my, accent);
+			settings(g, ox, oy, zoom, mouseX, mouseY, delta, accent);
 		}
-		popup(g, ox, oy, zoom, mouseX, mouseY, delta, accent);
 	}
 
 	/** Включает обрезку (в координатах экрана) и переходит в координаты окна. */
@@ -679,41 +672,40 @@ public class ClickGui extends Screen {
 		Ui.round(g, x, y + (view - bar) * at / (content - view), 2, bar, 1, accent);
 	}
 
-	/** Функции карточками в две колонки. ЛКМ включает, ПКМ открывает настройки. */
-	private void cards(GuiGraphics g, float ox, float oy, float zoom, int mx, int my, int accent) {
+	/** Средняя колонка: список функций. */
+	private void list(GuiGraphics g, float ox, float oy, float zoom, int mx, int my, int accent) {
 		List<Module> list = visible();
-		int second = 0xFF000000 | Config.INSTANCE.rgb2();
-		clampScroll();
-		clip(g, ox, oy, zoom, CARD_X - 2, CARD_Y - 2, W - CARD_X, CARDS_H + 4);
-		if (list.isEmpty()) Ui.text(g, Lang.t("Ничего не найдено", "Nothing found"), CARD_X + 4, CARD_Y + 8, 0xFF77778A);
+		Module current = current();
+		clip(g, ox, oy, zoom, LIST_X, LIST_Y, LIST_W, LIST_H);
+		if (list.isEmpty()) {
+			Ui.text(g, Lang.t("Ничего не найдено", "Nothing found"), LIST_X + 4, LIST_Y + 8, 0xFF77778A);
+		} else {
+			// подсветка плавно переезжает к выбранной строке
+			float mark = animate("mark", list.indexOf(current) * ROW);
+			Ui.round(g, LIST_X, LIST_Y + Math.round(mark) - scroll, LIST_W - 4, ROW - 3, 7,
+					Ui.mix(bg(0xFF23232D), accent, 0.22f));
+		}
 		for (int i = 0; i < list.size(); i++) {
 			Module m = list.get(i);
-			int x = CARD_X + i % 2 * (BOX_W + 5);
-			// карточки всплывают по очереди; дальним задержка не растёт
-			int order = Math.max(0, Math.min(7, i - scroll / (BOX_H + 5) * 2));
-			float in = ease(Math.max(0, Math.min(1, listSlide * 1.6f - order * 0.08f)));
-			int y = CARD_Y + i / 2 * (BOX_H + 5) - scroll + Math.round((1 - in) * 18);
-			if (y + BOX_H < CARD_Y || y > CARD_Y + CARDS_H) continue;
-			float on = animate(key(m), m.on != null && m.on.getAsBoolean() ? 1 : 0);
-			float hover = animate("row" + key(m), inside(mx, my, x, y, BOX_W, BOX_H) ? 1 : 0);
-			boolean opened = key(m).equals(popupKey);
-
-			// рамка: у открытой или включённой — цветами темы
-			if (opened) Ui.gradient(g, x - 1, y - 1, BOX_W + 2, BOX_H + 2, 8, accent, second);
-			else Ui.round(g, x - 1, y - 1, BOX_W + 2, BOX_H + 2, 8, Ui.mix(0x22FFFFFF, 0x70000000 | (accent & 0xFFFFFF), Math.max(on, hover)));
-			Ui.round(g, x, y, BOX_W, BOX_H, 7, bg(Ui.mix(0xFF121218, 0xFF1E1E29, hover)));
-			if (on > 0.02f) {
-				int alpha = (int) (0x55 * on) << 24;
-				Ui.gradient(g, x, y, BOX_W, BOX_H, 7, alpha | (accent & 0xFFFFFF), alpha | (second & 0xFFFFFF));
-				Ui.gradient(g, x + 8, y + BOX_H - 2, BOX_W - 16, 2, 1, accent, second);
+			// строки выезжают по очереди
+			float in = ease(Math.max(0, Math.min(1, listSlide * 1.6f - i * 0.08f)));
+			int x = LIST_X - Math.round((1 - in) * LIST_W);
+			int y = LIST_Y + i * ROW - scroll;
+			if (y + ROW < LIST_Y || y > LIST_Y + LIST_H) continue;
+			float on = animate(m.en, m.on == null || m.on.getAsBoolean() ? 1 : 0);
+			float hover = animate("row" + m.en, inside(mx, my, x, y, LIST_W - 4, ROW - 3) ? 1 : 0);
+			if (m != current) {
+				Ui.round(g, x, y, LIST_W - 4, ROW - 3, 7, bg(Ui.mix(0xFF191921, 0xFF26262F, hover)));
+			} else {
+				Ui.round(g, x, y + 8, 2, 12, 1, accent);
 			}
-
-			String name = fit(Lang.t(m.ru, m.en), BOX_W - 30);
-			Ui.text(g, name, x + 8, y + 6, Ui.mix(m.on == null ? 0xFFF2F2F7 : 0xFF9A9AAE, 0xFFFFFFFF, on));
-			if (expandable(m)) icon(g, 5, x + 12 + Ui.width(name), y + 7, 8, Ui.mix(0xFF77778A, 0xFFFFFFFF, Math.max(on, hover)));
-			small(g, Lang.t(m.aboutRu, m.aboutEn), x + 8, y + 20, BOX_W - 16, Ui.mix(0xFF6F6F82, 0xFFC9C9DA, on));
+			int room = LIST_W - (m.on != null ? 44 : 26);
+			Ui.text(g, fit(Lang.t(m.ru, m.en), room), x + 8, y + 5, Ui.mix(0xFF9A9AAE, 0xFFFFFFFF, on));
+			small(g, Lang.t(m.aboutRu, m.aboutEn), x + 8, y + 17, room, 0xFF6F6F82);
+			if (m.on != null) pill(g, x + LIST_W - 32, y + 9, on, accent);
+			else Ui.text(g, "›", x + LIST_W - 18, y + 10, accent);
 		}
-		scrollbar(g, W - 5, CARD_Y, CARDS_H, cardsHeight(), scroll, accent);
+		scrollbar(g, LIST_X + LIST_W - 2, LIST_Y, LIST_H, list.size() * ROW, scroll, accent);
 		unclip(g);
 	}
 
@@ -739,17 +731,13 @@ public class ClickGui extends Screen {
 		if (mc.player != null) Hud.face(g, mc.player, 11, H - 28, 18);
 		else Ui.logo(g, 11, H - 28, 18);
 		Ui.text(g, fit(mc.getUser().getName(), SIDE - 42), 34, H - 29, 0xFFF2F2F7);
-		small(g, "Night Visual 3.1", 34, H - 17, SIDE - 42, 0xFF6F6F82);
+		small(g, "Night Visual 2.10", 34, H - 17, SIDE - 42, 0xFF6F6F82);
 	}
 
 	private void header(GuiGraphics g, int mouseX, int mouseY, float delta, int accent) {
 		String title = !query.isBlank() && category != THEME ? Lang.t("Поиск", "Search")
 				: category == CONFIGS ? Lang.t("Конфиги", "Configs") : TABS[category];
 		Ui.text(g, title, SIDE + 12, 12, 0xFFF2F2F7);
-		if (category != THEME) {
-			int after = SIDE + 20 + Ui.width(title);
-			small(g, Lang.t("ПКМ — настройки", "Right click: settings"), after, 14, W - 176 - after, 0xFF6F6F82);
-		}
 		int sx = W - 150;
 		boolean configs = category == CONFIGS && query.isBlank();
 		Ui.round(g, sx - 23, 7, 18, 18, 6, configs ? accent : bg(0xFF1E1E25));
@@ -764,177 +752,82 @@ public class ClickGui extends Screen {
 		}
 	}
 
-	// ---------- окошко настроек ----------
-
-	private void popup(GuiGraphics g, float ox, float oy, float zoom, int mouseX, int mouseY, float delta, int accent) {
-		hits.clear();
-		dropHits.clear();
-		dropModule = null;
-		Module m = popupModule();
+	/** Правая колонка: настройки выбранной функции. */
+	private void settings(GuiGraphics g, float ox, float oy, float zoom, int mouseX, int mouseY, float delta, int accent) {
+		Module m = current();
 		if (m == null) return;
-		int second = 0xFF000000 | Config.INSTANCE.rgb2();
-		popHeight = Math.max(PTOP + 20, Math.min(PH, PTOP + popContent + 5));
+		int x = SET_X + Math.round((1 - ease(setSlide)) * 40);
+		int w = SET_W;
 
-		// позиция плавно догоняет мышь
-		if (Float.isNaN(wantX)) {
-			wantX = curX = popX;
-			wantY = curY = popY;
-		}
-		// не даём окошку уехать за край экрана
-		wantX = Math.max(-ox / zoom + 2, Math.min(wantX, (width - ox) / zoom - PW - 2));
-		wantY = Math.max(-oy / zoom + 2, Math.min(wantY, (height - oy) / zoom - popHeight - 2));
-		float follow = Math.min(1, frame * 16);
-		curX += (wantX - curX) * follow;
-		curY += (wantY - curY) * follow;
-		popX = (int) Math.floor(curX);
-		popY = (int) Math.floor(curY);
-		popScroll = Math.max(0, Math.min(popScroll, popContent + 5 - (popHeight - PTOP)));
-
-		// дробная часть позиции и выезд при открытии
-		float px = ox + (curX - popX - (1 - ease(popShow)) * 14) * zoom;
-		float py = oy + (curY - popY) * zoom;
-		int x = popX, y = popY;
-
-		g.nextStratum();
-		g.pose().pushMatrix();
-		g.pose().translate(px, py);
-		g.pose().scale(zoom);
-		// свечение вокруг шапки и тень
-		for (int i = 3; i >= 1; i--) {
-			Ui.gradient(g, x - i, y - i, PW + i * 2, PTOP + i * 2, 7 + i, 0x22000000 | (accent & 0xFFFFFF), 0x22000000 | (second & 0xFFFFFF));
-		}
-		Ui.round(g, x, y, PW, popHeight, 7, 0xFF0B0B0F);
-		// шапка: скруглена только сверху
-		Ui.gradient(g, x, y, PW, PTOP, 7, accent, second);
-		Ui.gradient(g, x, y + PTOP / 2, PW, PTOP - PTOP / 2, 0, accent, second);
-		icon(g, 5, x + 7, y + 5, 12, 0xFFFFFFFF);
-		String title = fit(Lang.t(m.ru, m.en), PW - 48);
-		Ui.text(g, title, x + (PW - Ui.width(title)) / 2, y + 7, 0xFFFFFFFF);
-		g.pose().pushMatrix();
-		g.pose().translate(x + PW - 16, y + 4);
-		g.pose().scale(1.6f);
-		Ui.text(g, "×", 0, 0, 0xFFFFFFFF);
-		g.pose().popMatrix();
-		g.pose().popMatrix();
-
-		int top = y + PTOP, view = popHeight - PTOP - 2;
-		clip(g, px, py, zoom, x, top, PW, view);
-		popContent = body(g, m, x, top + 3 - popScroll, top, view, mouseX, mouseY, delta, accent, second) - (top + 3 - popScroll) + 2;
-		scrollbar(g, x + PW - 3, top + 2, view - 4, popContent + 5, popScroll, accent);
+		clip(g, ox, oy, zoom, SET_X, LIST_Y, SET_W, LIST_H);
+		Ui.text(g, fit(Lang.t(m.ru, m.en), w - 16), x + 8, LIST_Y + 8, 0xFFFFFFFF);
+		small(g, Lang.t(m.aboutRu, m.aboutEn), x + 8, LIST_Y + 21, w - 16, 0xFF7C7C90);
+		g.fill(x + 8, LIST_Y + SET_HEAD - 2, x + w - 8, LIST_Y + SET_HEAD - 1, accent);
 		unclip(g);
-		dropdown(g, px, py, zoom, mouseX, mouseY, accent, second);
-	}
 
-	/** Выпадающий список режимов одним цветным блоком: сверху выбранный, ниже остальные. */
-	private void dropdown(GuiGraphics g, float px, float py, float zoom, int mouseX, int mouseY, int accent, int second) {
-		Module m = dropModule;
-		if (m == null) return;
-		boolean opened = OPENED.contains(m.en);
-		dropShow += ((opened ? 1 : 0) - dropShow) * Math.min(1, frame * 18);
-		List<Toggle> others = new ArrayList<>();
-		String picked = "";
-		for (Toggle t : m.choices) {
-			if (t.get.getAsBoolean()) picked = Lang.t(t.ru, t.en);
-			else others.add(t);
+		int top = LIST_Y + SET_HEAD, view = LIST_H - SET_HEAD - 4;
+		clip(g, ox, oy, zoom, SET_X, top, SET_W, view);
+		int y = top + 1 - setScroll;
+		if (m.on != null) {
+			float v = animate("t" + m.en, m.on.getAsBoolean() ? 1 : 0);
+			small(g, Lang.t("Включено", "Enabled"), x + 8, y + 5, w - 40, Ui.mix(0xFF9A9AAE, 0xFFFFFFFF, v));
+			pill(g, x + w - 30, y + 3, v, accent);
+			y += TOGGLE;
 		}
-		dropH = 14 + Math.round((others.size() * 13 + 2) * dropShow);
-
-		g.nextStratum();
-		g.pose().pushMatrix();
-		g.pose().translate(px, py);
-		g.pose().scale(zoom);
-		Ui.gradient(g, dropX - 1, dropY - 1, dropW + 2, dropH + 2, 5, 0x40000000 | (accent & 0xFFFFFF), 0x40000000 | (second & 0xFFFFFF));
-		Ui.gradient(g, dropX, dropY, dropW, dropH, 4, accent, second);
-		small(g, picked, dropX + 5, dropY + 4, dropW - 18, 0xFFFFFFFF);
-		// стрелочка
-		int ax = dropX + dropW - 8, ay = dropY + 6;
-		for (int i = 0; i < 3; i++) {
-			int line = opened ? i : 2 - i;
-			g.fill(ax - line, ay + i, ax + line + 1, ay + i + 1, 0xFFFFFFFF);
-		}
-		double mx = (mouseX - px) / zoom, my = (mouseY - py) / zoom;
-		int y = dropY + 14;
-		for (Toggle t : others) {
-			if (y + 13 > dropY + dropH) break;
-			if (inside(mx, my, dropX, y, dropW, 13)) Ui.round(g, dropX + 2, y, dropW - 4, 13, 3, 0x30000000);
-			small(g, Lang.t(t.ru, t.en), dropX + 5, y + 3, dropW - 10, 0xFFFFFFFF);
-			dropHits.add(new Hit(dropX, y, dropW, 13, at -> {
-				t.flip.run();
-				OPENED.remove(m.en);
-			}));
-			y += 13;
-		}
-		dropHits.add(new Hit(dropX, dropY, dropW, 14, at -> {
-			if (!OPENED.remove(m.en)) OPENED.add(m.en);
-		}));
-		g.pose().popMatrix();
-	}
-
-	/** Рисует настройки и запоминает, куда можно нажать. Возвращает нижний край. */
-	private int body(GuiGraphics g, Module m, int x, int y, int top, int view,
-			int mouseX, int mouseY, float delta, int accent, int second) {
-		int w = PW;
 		if (!m.choices.isEmpty()) {
-			small(g, Lang.t(m.choiceRu, m.choiceEn), x + 9, y + 6, 46, 0xFFA8A8B8);
-			if (y >= top && y + 16 <= top + view) {
-				dropModule = m;
-				dropX = x + w - 92;
-				dropY = y + 2;
-				dropW = 84;
-			}
-			y += 20;
-		}
-		List<Toggle> toggles = active(m.toggles);
-		if (!toggles.isEmpty()) {
-			if (!m.choices.isEmpty()) y = section(g, Lang.t("Параметры", "Options"), x, y, accent, second);
-			for (Toggle t : toggles) {
-				if (t.get == null) {
-					Ui.gradient(g, x + 8, y + 1, w - 16, 14, 4, accent, second);
-					small(g, Lang.t(t.ru, t.en), x + 14, y + 5, w - 28, 0xFFFFFFFF);
-				} else {
-					float v = animate("t" + t.en, t.get.getAsBoolean() ? 1 : 0);
-					small(g, Lang.t(t.ru, t.en), x + 8, y + 5, w - 40, Ui.mix(0xFF9A9AAE, 0xFFFFFFFF, v));
-					pill(g, x + w - 30, y + 3, v, accent);
+			boolean opened = OPENED.contains(m.en);
+			String picked = "";
+			for (Toggle t : m.choices) if (t.get.getAsBoolean()) picked = Lang.t(t.ru, t.en);
+			Ui.round(g, x + 5, y + 1, w - 10, 15, 5, bg(0xFF262632));
+			small(g, Lang.t(m.choiceRu, m.choiceEn) + ": " + picked, x + 10, y + 5, w - 34, 0xFFFFFFFF);
+			Ui.text(g, opened ? "-" : "+", x + w - 16, y + 4, accent);
+			y += TOGGLE;
+			if (opened) {
+				for (Toggle t : m.choices) {
+					boolean on = t.get.getAsBoolean();
+					if (on) Ui.round(g, x + 12, y + 1, w - 20, 14, 5, Ui.mix(bg(0xFF23232D), accent, 0.35f));
+					Ui.round(g, x + 17, y + 6, 4, 4, 2, on ? accent : 0xFF55556A);
+					small(g, Lang.t(t.ru, t.en), x + 26, y + 5, w - 36, on ? 0xFFFFFFFF : 0xFF9A9AAE);
+					y += TOGGLE;
 				}
-				hit(x, y, w, 17, top, view, px -> t.flip.run());
-				y += 17;
 			}
 		}
-		List<Slider> sliders = active(m.sliders);
-		if (!sliders.isEmpty()) {
-			if (!m.choices.isEmpty() || !toggles.isEmpty()) y = section(g, Lang.t("Настройки", "Settings"), x, y, accent, second);
-			for (Slider s : sliders) {
-				float t = Math.max(0, Math.min(1, (s.get.get() - s.min) / (s.max - s.min)));
-				int bw = w - 18;
-				small(g, Lang.t(s.ru, s.en), x + 9, y + 2, w - 52, 0xFFC9C9DA);
-				String value = number(s, s.get.get());
-				small(g, value, x + w - 9 - Ui.width(value) * 3 / 4, y + 2, 40, 0xFFFFFFFF);
-				Ui.round(g, x + 9, y + 13, bw, 3, 1, 0xFF55556A);
-				Ui.gradient(g, x + 9, y + 13, (int) (bw * t), 3, 1, accent, second);
-				Ui.round(g, x + 9 + (int) (bw * t) - 3, y + 11, 7, 7, 4, 0xFFFFFFFF);
-				// края диапазона под полоской
-				String max = number(s, s.max);
-				small(g, number(s, s.min), x + 9, y + 20, 30, 0xFF77778A);
-				small(g, max, x + w - 9 - Ui.width(max) * 3 / 4, y + 20, 30, 0xFF77778A);
-				hit(x, y + 6, w, 16, top, view, px -> {
-					dragging = s;
-					dragX = popX + 9;
-					OPENED.remove(m.en);
-					dragW = bw;
-					slide(px);
-				});
-				y += 29;
+		for (Toggle t : active(m.toggles)) {
+			if (t.get == null) {
+				Ui.round(g, x + 6, y + 1, w - 12, 14, 5, Ui.mix(0xFF17171F, accent, 0.5f));
+				small(g, Lang.t(t.ru, t.en), x + 12, y + 5, w - 24, 0xFFFFFFFF);
+			} else {
+				float v = animate("t" + t.en, t.get.getAsBoolean() ? 1 : 0);
+				small(g, Lang.t(t.ru, t.en), x + 8, y + 5, w - 40, Ui.mix(0xFF9A9AAE, 0xFFFFFFFF, v));
+				pill(g, x + w - 30, y + 3, v, accent);
 			}
+			y += TOGGLE;
 		}
-		boolean colors = visibleNow(m) && (m.picker || m.hex != null);
-		if (colors && !(m.hex != null && m.hex.text())) y = section(g, Lang.t("Цвет", "Color"), x, y, accent, second);
+		for (Slider s : active(m.sliders)) {
+			float value = s.get.get();
+			float t = Math.max(0, Math.min(1, (value - s.min) / (s.max - s.min)));
+			int bw = w - 16;
+			String text = s.max > 5 ? String.valueOf(Math.round(value)) : String.format("%.2f", value);
+			small(g, Lang.t(s.ru, s.en), x + 8, y + 4, w - 48, 0xFF9A9AAE);
+			small(g, text, x + w - 8 - Ui.width(text) * 3 / 4, y + 4, 40, accent);
+			Ui.round(g, x + 8, y + 15, bw, 3, 1, 0xFF30303D);
+			Ui.gradient(g, x + 8, y + 15, (int) (bw * t), 3, 1, accent, 0xFF000000 | Config.INSTANCE.rgb2());
+			Ui.round(g, x + 8 + (int) (bw * t) - 3, y + 13, 7, 7, 4, 0xFFFFFFFF);
+			y += SLIDER;
+		}
+		if (m.swatches) {
+			for (int i = 0; i < COLORS.length; i++) {
+				int sx = x + 8 + i % 4 * 24, sy = y + 3 + i / 4 * 20;
+				if (COLORS[i] == Config.INSTANCE.color) Ui.round(g, sx - 2, sy - 2, 20, 20, 10, 0xFFFFFFFF);
+				Ui.round(g, sx, sy, 16, 16, 8, 0xFF000000 | COLORS[i]);
+			}
+			y += 44;
+		}
 		if (m.picker && visibleNow(m)) {
-			int px0 = x + 8, py0 = y + 2, pw = w - 16;
-			picker(g, m, px0, py0, pw);
-			hit(px0, py0, pw, PICK_H, top, view, at -> startPick(m, 1, px0, py0, pw, at));
-			hit(px0, py0 + PICK_H + 3, pw, 10, top, view, at -> startPick(m, 2, px0, py0, pw, at));
+			picker(g, m, x + 8, y + 4, w - 16);
 			y += PICK_H + 16;
 		}
+		if (m.box != null && !visibleNow(m)) m.box.visible = false;
 		if (m.hex != null && m.box != null && visibleNow(m)) {
 			if (m.hex.text()) {
 				small(g, Lang.t("Имя", "Name"), x + 8, y + 6, 56, 0xFF9A9AAE);
@@ -949,41 +842,9 @@ public class ClickGui extends Screen {
 				m.box.setValue(m.hex.get.get());
 			}
 			m.box.render(g, mouseX, mouseY, delta);
-			y += 20;
 		}
-		return y;
-	}
-
-	/** Заголовок раздела с линиями по бокам. */
-	private static int section(GuiGraphics g, String name, int x, int y, int accent, int second) {
-		int half = Ui.width(name) * 3 / 8;
-		int middle = x + PW / 2;
-		Ui.gradientText(g, name, middle - Ui.width(name) / 2, y + 4, accent, second);
-		g.fill(x + 8, y + 8, middle - Math.max(half * 2, 30), y + 9, 0x30FFFFFF);
-		g.fill(middle + Math.max(half * 2, 30), y + 8, x + PW - 8, y + 9, 0x30FFFFFF);
-		return y + 17;
-	}
-
-	private static String number(Slider s, float value) {
-		return s.max > 5 ? String.valueOf(Math.round(value)) : String.format("%.2f", value);
-	}
-
-	/** Запоминает нажимаемое место, только если оно сейчас видно. */
-	private void hit(int x, int y, int w, int h, int top, int view, java.util.function.DoubleConsumer run) {
-		int from = Math.max(y, top), to = Math.min(y + h, top + view);
-		if (to > from) hits.add(new Hit(x, from, w, to - from, run));
-	}
-
-	private double pickPressY;
-
-	private void startPick(Module m, int part, int x, int y, int w, double px) {
-		pickModule = m;
-		pickDrag = part;
-		pickX = x;
-		pickY = y;
-		pickW = w;
-		syncPicker(m);
-		pick(px, pickPressY);
+		scrollbar(g, SET_X + SET_W - 4, top, view, settingsHeight(m), setScroll, accent);
+		unclip(g);
 	}
 
 	// ---------- галерея тем ----------
@@ -1130,7 +991,6 @@ public class ClickGui extends Screen {
 			}
 			pickX = AREA_X;
 			pickY = AREA_Y + 36;
-			pickModule = editor;
 			pickW = 182;
 			syncPicker(editor);
 			if (inside(px, py, pickX, pickY, pickW, PICK_H)) pickDrag = 1;
@@ -1165,8 +1025,11 @@ public class ClickGui extends Screen {
 		if (category == tab && query.isBlank()) return;
 		category = tab;
 		search.setValue("");
-		scroll = 0;
-		listSlide = 0;
+		selected = null;
+		setScroll = 0;
+		reveal();
+		listSlide = setSlide = 0;
+		animations.remove("mark");
 	}
 
 	@Override
@@ -1174,43 +1037,6 @@ public class ClickGui extends Screen {
 		double px = localX(event.x()), py = localY(event.y());
 		int button = event.button();
 
-		// открытый список режимов лежит поверх всего
-		if (popupModule() != null) {
-			for (Hit hit : dropHits) {
-				if (inside(px, py, hit.x, hit.y, hit.w, hit.h)) {
-					if (button == 0) hit.run.accept(px);
-					return true;
-				}
-			}
-			if (dropModule != null && OPENED.remove(dropModule.en)) return true;
-		}
-		// окошко настроек лежит поверх меню
-		if (popupModule() != null && inside(px, py, popX, popY, PW, popHeight)) {
-			for (Module m : modules) {
-				EditBox b = m.box;
-				if (b != null && b.visible && inside(px, py, b.getX(), b.getY(), b.getWidth(), b.getHeight())) {
-					setFocused(b);
-					return true;
-				}
-			}
-			setFocused(null);
-			if (inside(px, py, popX + PW - 20, popY, 20, PTOP)) {
-				popupKey = null;
-			} else if (py < popY + PTOP) {
-				popDrag = true;
-				grabX = px - popX;
-				grabY = py - popY;
-			} else if (button == 0) {
-				pickPressY = py;
-				for (Hit hit : hits) {
-					if (inside(px, py, hit.x, hit.y, hit.w, hit.h)) {
-						hit.run.accept(px);
-						break;
-					}
-				}
-			}
-			return true;
-		}
 		// поле поиска
 		if (button == 0 && inside(px, py, W - 150, 7, 142, 18)) {
 			setFocused(search);
@@ -1245,21 +1071,77 @@ public class ClickGui extends Screen {
 			return true;
 		}
 
-		if (inside(px, py, CARD_X, CARD_Y, W - CARD_X - 7, CARDS_H)) {
+		if (inside(px, py, LIST_X, LIST_Y, LIST_W - 4, LIST_H)) {
 			List<Module> list = visible();
-			for (int i = 0; i < list.size(); i++) {
-				Module m = list.get(i);
-				int x = CARD_X + i % 2 * (BOX_W + 5), y = CARD_Y + i / 2 * (BOX_H + 5) - scroll;
-				if (!inside(px, py, x, y, BOX_W, BOX_H)) continue;
-				boolean gear = expandable(m) && inside(px, py, x + 10 + Ui.width(fit(Lang.t(m.ru, m.en), BOX_W - 30)), y + 4, 13, 14);
-				// ПКМ или шестерёнка — настройки, ЛКМ — включить или выполнить
-				if (button == 1 || gear || (m.on == null && expandable(m))) {
-					if (expandable(m)) openPopup(m);
-				} else if (button == 0) {
-					m.click.run();
-				}
-				break;
+			int i = (int) ((py - LIST_Y + scroll) / ROW);
+			if (i < 0 || i >= list.size()) return true;
+			Module m = list.get(i);
+			select(m);
+			// переключатель включает, остальная строка только выбирает
+			boolean onSwitch = m.on != null && px >= LIST_X + LIST_W - 36;
+			if (button == 0 && (onSwitch || (m.on == null && !expandable(m)))) m.click.run();
+			return true;
+		}
+
+		Module m = current();
+		int top = LIST_Y + SET_HEAD;
+		if (m == null || button != 0 || !inside(px, py, SET_X, top, SET_W, LIST_H - SET_HEAD - 4)) return false;
+		int y = top + 1 - setScroll;
+		if (m.on != null) {
+			if (py >= y && py < y + TOGGLE) {
+				m.click.run();
+				return true;
 			}
+			y += TOGGLE;
+		}
+		if (!m.choices.isEmpty()) {
+			if (py >= y && py < y + TOGGLE) {
+				if (!OPENED.remove(m.en)) OPENED.add(m.en);
+				clampScroll();
+				return true;
+			}
+			y += TOGGLE;
+			if (OPENED.contains(m.en)) {
+				for (Toggle t : m.choices) {
+					if (py >= y && py < y + TOGGLE) {
+						t.flip.run();
+						return true;
+					}
+					y += TOGGLE;
+				}
+			}
+		}
+		for (Toggle t : active(m.toggles)) {
+			if (py >= y && py < y + TOGGLE) {
+				t.flip.run();
+				return true;
+			}
+			y += TOGGLE;
+		}
+		for (Slider s : active(m.sliders)) {
+			if (py >= y && py < y + SLIDER) {
+				dragging = s;
+				dragX = SET_X + 8;
+				dragW = SET_W - 16;
+				slide(px);
+				return true;
+			}
+			y += SLIDER;
+		}
+		if (m.swatches) {
+			for (int i = 0; i < COLORS.length; i++) {
+				if (inside(px, py, SET_X + 8 + i % 4 * 24, y + 3 + i / 4 * 20, 16, 16)) Config.INSTANCE.color = COLORS[i];
+			}
+			y += 44;
+		}
+		if (m.picker && visibleNow(m)) {
+			pickX = SET_X + 8;
+			pickY = y + 4;
+			pickW = SET_W - 16;
+			syncPicker(m);
+			if (inside(px, py, pickX, pickY, pickW, PICK_H)) pickDrag = 1;
+			else if (inside(px, py, pickX, pickY + PICK_H + 2, pickW, 12)) pickDrag = 2;
+			if (pickDrag != 0) pick(px, py);
 		}
 		return true;
 	}
@@ -1271,11 +1153,6 @@ public class ClickGui extends Screen {
 
 	@Override
 	public boolean mouseDragged(MouseButtonEvent event, double dx, double dy) {
-		if (popDrag) {
-			wantX = (float) (localX(event.x()) - grabX);
-			wantY = (float) (localY(event.y()) - grabY);
-			return true;
-		}
 		if (pickDrag != 0) {
 			pick(localX(event.x()), localY(event.y()));
 			return true;
@@ -1295,7 +1172,6 @@ public class ClickGui extends Screen {
 	@Override
 	public boolean mouseReleased(MouseButtonEvent event) {
 		dragging = null;
-		popDrag = false;
 		pickDrag = 0;
 		moving = false;
 		return true;
@@ -1303,15 +1179,13 @@ public class ClickGui extends Screen {
 
 	@Override
 	public boolean mouseScrolled(double mouseX, double mouseY, double horizontal, double vertical) {
-		if (popupModule() != null && inside(localX(mouseX), localY(mouseY), popX, popY, PW, popHeight)) {
-			popScroll = Math.max(0, popScroll - (int) (vertical * 18));
-			return true;
-		}
 		if (category == THEME) {
 			themeScroll = Math.max(0, Math.min(themeScroll - (int) (vertical * 24), themeHeight() - AREA_H));
 			return true;
 		}
-		scroll -= (int) (vertical * 24);
+		// колесо листает ту колонку, над которой мышь
+		if (localX(mouseX) >= SET_X) setScroll -= (int) (vertical * 18);
+		else scroll -= (int) (vertical * 18);
 		clampScroll();
 		return true;
 	}
