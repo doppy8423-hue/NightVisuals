@@ -187,7 +187,7 @@ public final class Hud {
 
 	private static void panel(GuiGraphics g, int x, int y, int w, int h) {
 		int r = (int) Config.INSTANCE.hudRound;
-		Ui.gradient(g, x - 1, y - 1, w + 2, h + 2, r + 1, Config.INSTANCE.argb(0x50), 0x50000000 | Config.INSTANCE.rgb2());
+		Ui.gradient(g, x - 1, y - 1, w + 2, h + 2, r + 1, 0x80000000 | Themes.flow(0), 0x80000000 | Themes.flow(0.5f));
 		Ui.round(g, x, y, w, h, r, panelColor());
 	}
 
@@ -196,7 +196,7 @@ public final class Hud {
 		Minecraft mc = Minecraft.getInstance();
 		if (mc.player == null) return;
 		Config cfg = Config.INSTANCE;
-		int accent = cfg.argb(255);
+		int accent = 0xFF000000 | Themes.flow(0);
 
 		column = columnWidth(mc, cfg);
 		if (cfg.watermark) watermark(g, mc, cfg, accent);
@@ -240,13 +240,13 @@ public final class Hud {
 
 		begin(g, "bar", w, 22, (g.guiWidth() - scaled(w, "bar")) / 2, 5);
 		int x = 0, y = 0;
-		Ui.gradient(g, x - 1, y - 1, w + 2, 24, 12, cfg.argb(0x60), 0x60000000 | cfg.rgb2());
+		Ui.gradient(g, x - 1, y - 1, w + 2, 24, 12, 0x90000000 | Themes.flow(0), 0x90000000 | Themes.flow(0.5f));
 		Ui.round(g, x, y, w, 22, 11, panelColor());
 
 		Ui.logo(g, x + 8, y + 4, 14);
 		int cx = x + 30;
 		Ui.text(g, "Night", cx, y + 7, TEXT);
-		Ui.gradientText(g, "Visual", cx + Ui.width("Night"), y + 7, accent, 0xFF000000 | cfg.rgb2());
+		Ui.flowText(g, "Visual", cx + Ui.width("Night"), y + 7);
 		cx = separator(g, cx + brand, y);
 
 		// часы
@@ -326,7 +326,7 @@ public final class Hud {
 		int w = column;
 		begin(g, "coords", w, 18, 6, 6);
 		panel(g, 0, 0, w, 18);
-		Ui.text(g, "XYZ", 7, 5, accent);
+		Ui.flowText(g, "XYZ", 7, 5);
 		Ui.text(g, text, 29, 5, TEXT);
 		end(g);
 	}

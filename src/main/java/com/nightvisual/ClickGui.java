@@ -721,7 +721,6 @@ public class ClickGui extends Screen {
 			if (on > 0.02f) {
 				int alpha = (int) (0x55 * on) << 24;
 				Ui.gradient(g, x, y, BOX_W, BOX_H, 7, alpha | (accent & 0xFFFFFF), alpha | (second & 0xFFFFFF));
-				Ui.gradient(g, x + 8, y + BOX_H - 2, BOX_W - 16, 2, 1, accent, second);
 			}
 
 			String name = fit(Lang.t(m.ru, m.en), BOX_W - 30);
@@ -755,7 +754,7 @@ public class ClickGui extends Screen {
 		if (mc.player != null) Hud.face(g, mc.player, 11, H - 28, 18);
 		else Ui.logo(g, 11, H - 28, 18);
 		Ui.text(g, fit(mc.getUser().getName(), SIDE - 42), 34, H - 29, 0xFFF2F2F7);
-		small(g, "Night Visual 3.4", 34, H - 17, SIDE - 42, 0xFF6F6F82);
+		small(g, "Night Visual 3.5", 34, H - 17, SIDE - 42, 0xFF6F6F82);
 	}
 
 	private void header(GuiGraphics g, int mouseX, int mouseY, float delta, int accent) {
@@ -799,7 +798,8 @@ public class ClickGui extends Screen {
 		// не даём окошку уехать за край экрана
 		wantX = Math.max(-ox / zoom + 2, Math.min(wantX, (width - ox) / zoom - PW - 2));
 		wantY = Math.max(-oy / zoom + 2, Math.min(wantY, (height - oy) / zoom - popHeight - 2));
-		float follow = Math.min(1, frame * 16);
+		// мягкое догоняние, одинаковое при любом FPS
+		float follow = 1 - (float) Math.exp(-frame * 10);
 		curX += (wantX - curX) * follow;
 		curY += (wantY - curY) * follow;
 		popX = (int) Math.floor(curX);

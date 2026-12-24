@@ -84,6 +84,16 @@ public final class Ui {
 		}
 	}
 
+	/** Текст, по которому всё время бежит перелив цветов темы с бликом. */
+	public static void flowText(GuiGraphics g, String text, int x, int y) {
+		int at = x;
+		for (int i = 0; i < text.length(); i++) {
+			String letter = text.substring(i, i + 1);
+			text(g, letter, at, y, 0xFF000000 | Themes.shimmer(i * 0.09f));
+			at += width(letter);
+		}
+	}
+
 	private static void corner(GuiGraphics g, int x, int y, int r, int u, int v, int color) {
 		g.blit(RenderPipelines.GUI_TEXTURED, CIRCLE, x, y, u, v, r, r, 32, 32, 64, 64, color);
 	}
