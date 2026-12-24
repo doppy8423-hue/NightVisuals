@@ -3,7 +3,7 @@ package com.nightvisual;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.math.Axis;
 
-/** Свои позы и удары мечом от первого лица. Меняется только картинка. */
+/** Свои позы и удары мечом и инструментами от первого лица. Меняется только картинка. */
 public final class SwingAnimations {
 	private static long start;
 	private static float previous;
@@ -20,13 +20,35 @@ public final class SwingAnimations {
 	}
 
 	/**
-	 * Ставит меч в позу выбранного стиля. side: 1 правая рука, -1 левая.
+	 * Smooth: предмет лежит в руке как обычно и при ударе только мягко наклоняется
+	 * вперёд и возвращается, без проседания и без ухода в центр экрана.
+	 */
+	private static void smooth(PoseStack pose, float p, float k, int side) {
+		float t = (float) Math.sin(Math.PI * Math.pow(p, 0.75));
+		float f = t * t * (3 - 2 * t) * k;
+		float size = Config.INSTANCE.swingSize;
+		// вращаем вокруг точки, где ванильная игра держит предмет
+		pose.translate(side * 0.56f, -0.52f, -0.72f - 0.06f * f);
+		pose.mulPose(Axis.YP.rotationDegrees(side * (45 - 20 * f)));
+		pose.mulPose(Axis.ZP.rotationDegrees(side * -20 * f));
+		pose.mulPose(Axis.XP.rotationDegrees(-70 * f));
+		pose.mulPose(Axis.YP.rotationDegrees(side * -45));
+		pose.scale(size, size, size);
+		pose.translate(-side * 0.56f, 0.52f, 0.72f);
+	}
+
+	/**
+	 * Ставит предмет в позу выбранного стиля. side: 1 правая рука, -1 левая.
 	 * Вызывается до ванильных преобразований и отменяет их, чтобы задать позу целиком.
 	 */
 	public static void apply(PoseStack pose, float vanilla, int side) {
 		Config c = Config.INSTANCE;
 		float p = progress(vanilla);
 		float k = c.swingPower;
+		if (c.swingStyle == 6) {
+			smooth(pose, p, k, side);
+			return;
+		}
 		float s = (float) Math.sin(Math.sqrt(p) * Math.PI) * k;
 		float w = (float) Math.sin(p * Math.PI) * k;
 		// место рукояти, поворот, наклон от себя и угол клинка на экране
@@ -51,12 +73,6 @@ public final class SwingAnimations {
 			case 5 -> { // вращение
 				x = 0.42f - 0.06f * w; y = -0.28f; z = -0.78f;
 				yaw = -25; pitch = -12; angle = 85 + 360 * p * p * (3 - 2 * p);
-			}
-			case 6 -> { // smooth: мягкий удар вперёд, к прицелу
-				float t = (float) Math.sin(Math.PI * Math.pow(p, 0.75));
-				float f = t * t * (3 - 2 * t) * k;
-				x = 0.46f - 0.24f * f; y = -0.36f + 0.05f * f; z = -0.74f - 0.10f * f;
-				yaw = -30 + 22 * f; pitch = -12 - 58 * f; angle = 102 - 2 * f;
 			}
 			default -> { // как в 1.7
 				x = 0.42f - 0.12f * s; y = -0.36f - 0.02f * s; z = -0.72f - 0.05f * s;

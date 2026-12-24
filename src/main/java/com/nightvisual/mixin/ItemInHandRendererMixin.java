@@ -28,11 +28,11 @@ public class ItemInHandRendererMixin {
 			poseStack.translate(c.handX, c.handY, c.handZ);
 			poseStack.scale(c.handScale, c.handScale, c.handScale);
 		}
-		// своя поза и удар только для меча в основной руке, остальное как в ванили
-		if (c.swing && hand == InteractionHand.MAIN_HAND && stack.getItem().getDescriptionId().endsWith("_sword")) {
+		// своя поза и удар только для меча и инструментов в основной руке, остальное как в ванили
+		if (c.swing && hand == InteractionHand.MAIN_HAND && stack.getItem().getDescriptionId().matches(".*_(sword|pickaxe|axe|shovel|hoe)")) {
 			SwingAnimations.apply(poseStack, swing.get(), player.getMainArm() == HumanoidArm.RIGHT ? 1 : -1);
 			swing.set(0);
-			// меч не проседает после каждого удара
+			// предмет не проседает после каждого удара
 			equip.set(0);
 		}
 	}

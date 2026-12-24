@@ -40,6 +40,9 @@ public class Config {
 	public float circleTime = 1.4f;
 	/** 0 неон, 1 двойная волна, 2 надпись, 3 снег. */
 	public int circleStyle = 2;
+	// вращение круга: 0 выключено, 1 вправо, -1 влево; скорость 1..100 (60 = один оборот в секунду)
+	public int circleSpin = 1;
+	public int circleSpeed = 30;
 	public float trailSize = 1.0f;
 	public float hatRadius = 0.6f;
 	public float hatHeight = 0.3f;
