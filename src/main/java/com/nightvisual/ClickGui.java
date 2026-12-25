@@ -353,7 +353,20 @@ public class ClickGui extends Screen {
 		toggle(fresh, "Цвет темы (Theme Sync)", "Theme Sync", () -> c.jcnThemeSync, () -> c.jcnThemeSync = !c.jcnThemeSync);
 		toggle(fresh, "Ровный круг (не лезть на блоки)", "Flat ring", () -> c.jcnFlatRing, () -> c.jcnFlatRing = !c.jcnFlatRing);
 		fresh.hex = only(() -> !c.jcnThemeSync, new Hex(() -> c.jcnColor, v -> c.jcnColor = v));
+		Module kill = add(VISUALS, "Kill Effect", "Kill Effect", () -> c.killEffect, () -> c.killEffect = !c.killEffect,
+				new Slider("Размер", "Size", 0.5f, 2, () -> c.keSize, v -> c.keSize = v),
+				new Slider("Скорость", "Speed", 0.3f, 2.5f, () -> c.keSpeed, v -> c.keSpeed = v),
+				new Slider("Количество частиц", "Particles", 8, 80, () -> c.keCount, v -> c.keCount = Math.round(v)),
+				new Slider("Свечение", "Glow", 0, 1, () -> c.keGlow, v -> c.keGlow = v),
+				new Slider("Длительность (сек)", "Duration (s)", 0.5f, 5, () -> c.keDuration, v -> c.keDuration = v),
+				new Slider("Прозрачность", "Opacity", 0.2f, 1, () -> c.keAlpha, v -> c.keAlpha = v));
+		choice(kill, "Эффект", "Effect", KillShapes.NAMES, KillShapes.NAMES, () -> c.keStyle, v -> c.keStyle = v);
+		toggle(kill, "Цвет темы (Theme Sync)", "Theme Sync", () -> c.keThemeSync, () -> c.keThemeSync = !c.keThemeSync);
+		toggle(kill, "Показать пример", "Preview", null, KillEffect::preview);
+		kill.hex = only(() -> !c.keThemeSync, new Hex(() -> c.keColorA, v -> c.keColorA = v));
+		kill.hex2 = only(() -> !c.keThemeSync, new Hex(() -> c.keColorB, v -> c.keColorB = v));
 		// короткие подписи на карточках
+		describe("Kill Effect", "Эффект при убийстве", "Effect on a kill");
 		describe("Target ESP", "Подсветка твоей цели", "Highlights your target");
 		describe("Sky", "Темы неба и солнце", "Sky themes and sun");
 		describe("Fog", "Своя дальность дымки", "Custom haze distance");
@@ -820,7 +833,7 @@ public class ClickGui extends Screen {
 		if (mc.player != null) Hud.face(g, mc.player, 11, H - 28, 18);
 		else Ui.logo(g, 11, H - 28, 18);
 		Ui.title(g, fit(mc.getUser().getName(), SIDE - 42), 34, H - 29, 0xFFF2F2F7);
-		small(g, "Night Visual 3.9.5", 34, H - 17, SIDE - 42, 0xFF6F6F82);
+		small(g, "Night Visual 3.10", 34, H - 17, SIDE - 42, 0xFF6F6F82);
 	}
 
 	private void header(GuiGraphics g, int mouseX, int mouseY, float delta, int accent) {

@@ -91,6 +91,18 @@ public class Config {
 	public boolean jcnThemeSync = true;
 	public String jcnColor = "#8A5CFF";
 	public boolean jcnFlatRing = false;
+	// Kill Effect
+	public boolean killEffect = false;
+	public int keStyle = 0;
+	public float keSize = 1;
+	public float keSpeed = 1;
+	public float keCount = 36;
+	public float keGlow = 0.7f;
+	public float keDuration = 2;
+	public float keAlpha = 1;
+	public boolean keThemeSync = true;
+	public String keColorA = "#8A3DFF";
+	public String keColorB = "#FFFFFF";
 	/** Свой шрифт на HUD; выключен — обычный шрифт игры, он легче для слабых ПК. */
 	public boolean hudFont = false;
 	// Shader Sky
