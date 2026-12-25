@@ -480,7 +480,8 @@ public final class Hud {
 		if (c.trail) on.add("Trail");
 		if (c.chinaHat) on.add("China Hat");
 		if (c.halo) on.add("Halo");
-		if (c.jumpCircle) on.add("Jump Circle");
+		if (c.jumpCircle) on.add("Jump Circle Old");
+		if (c.jcNew) on.add("Jump Circle New");
 		if (c.hitParticles) on.add("Hit Particles");
 		if (c.fireflies) on.add("Fireflies");
 		if (on.isEmpty()) return;

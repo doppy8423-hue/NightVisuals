@@ -30,6 +30,8 @@ public final class WorldVisuals {
 		LocalPlayer player = mc.player;
 		if (player == null) return;
 
+		ShaderSky.draw(mc);
+
 		boolean third = !mc.options.getCameraType().isFirstPerson();
 		boolean hat = Config.INSTANCE.chinaHat && third && !player.isInvisible();
 
@@ -38,6 +40,7 @@ public final class WorldVisuals {
 		VertexConsumer buffer = context.consumers().getBuffer(RenderTypes.debugFilledBox());
 		// до сдвига: Target ESP считает точки относительно камеры
 		TargetEsp.draw(buffer, matrices.last().pose(), camera, mc.getDeltaTracker().getGameTimeDeltaPartialTick(false));
+		JumpCircleNew.draw(buffer, matrices.last().pose(), camera);
 		matrices.pushPose();
 		matrices.translate(-camera.x, -camera.y, -camera.z);
 		Matrix4f m = matrices.last().pose();
@@ -94,22 +97,37 @@ public final class WorldVisuals {
 	private static void hitboxes(VertexConsumer buffer, Matrix4f m, Minecraft mc, boolean third) {
 		Config cfg = Config.INSTANCE;
 		float pt = mc.getDeltaTracker().getGameTimeDeltaPartialTick(false);
-		int rgb = Config.hex(cfg.hitboxColor);
-		int line = 0xFF000000 | rgb;
+		boolean sync = cfg.hitboxThemeSync;
+		// с темой: низ и верх разных цветов, и они перетекают друг в друга
+		int low = sync ? Themes.flow(0) : Config.hex(cfg.hitboxColor);
+		int high = sync ? Themes.flow(0.5f) : low;
+		int line = 0xFF000000 | low;
+		int top = 0xFF000000 | high;
 		for (Entity e : mc.level.entitiesForRendering()) {
 			// невидимых не показываем; от 1-го лица свой хитбокс не нужен
 			if (!(e instanceof LivingEntity) || e.isInvisible() || (e == mc.player && !third)) continue;
 			if (e.distanceToSqr(mc.player) > cfg.hitboxDistance * cfg.hitboxDistance) continue;
 
 			AABB box = e.getBoundingBox().move(e.getPosition(pt).subtract(e.position()));
-			if (cfg.hitboxFill) solid(buffer, m, box.minX, box.minY, box.minZ, box.maxX, box.maxY, box.maxZ, 0x40000000 | rgb);
+			if (cfg.hitboxFill) solid(buffer, m, box.minX, box.minY, box.minZ, box.maxX, box.maxY, box.maxZ,
+					0x40000000 | (sync ? Themes.flow(0.25f) : low));
 			double w = 0.008;
 			double[] xs = {box.minX, box.maxX};
 			double[] ys = {box.minY, box.maxY};
 			double[] zs = {box.minZ, box.maxZ};
-			for (double y : ys) for (double z : zs) solid(buffer, m, box.minX - w, y - w, z - w, box.maxX + w, y + w, z + w, line);
-			for (double x : xs) for (double z : zs) solid(buffer, m, x - w, box.minY - w, z - w, x + w, box.maxY + w, z + w, line);
-			for (double x : xs) for (double y : ys) solid(buffer, m, x - w, y - w, box.minZ - w, x + w, y + w, box.maxZ + w, line);
+			for (double y : ys) {
+				int color = y == box.minY ? line : top;
+				for (double z : zs) solid(buffer, m, box.minX - w, y - w, z - w, box.maxX + w, y + w, z + w, color);
+				for (double x : xs) solid(buffer, m, x - w, y - w, box.minZ - w, x + w, y + w, box.maxZ + w, color);
+			}
+			// стойки из кусочков, чтобы цвет переходил снизу вверх
+			int parts = sync ? 8 : 1;
+			double step = (box.maxY - box.minY) / parts;
+			for (int i = 0; i < parts; i++) {
+				int color = Ui.mix(line, top, (i + 0.5f) / parts);
+				double from = box.minY + i * step, to = from + step;
+				for (double x : xs) for (double z : zs) solid(buffer, m, x - w, from, z - w, x + w, to, z + w, color);
+			}
 
 			if (cfg.hitboxEye) {
 				Vec3 eye = e.getEyePosition(pt);

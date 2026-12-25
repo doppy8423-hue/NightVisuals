@@ -1,6 +1,7 @@
 package com.nightvisual.mixin;
 
 import com.nightvisual.Config;
+import com.nightvisual.ShaderSky;
 import com.nightvisual.Sky;
 import net.minecraft.world.attribute.EnvironmentAttribute;
 import net.minecraft.world.attribute.EnvironmentAttributeProbe;
@@ -25,6 +26,8 @@ public class SkyMixin {
 			else if (key == EnvironmentAttributes.CLOUD_COLOR && c.skyFog) value = Sky.cloudColor();
 			else if (key == EnvironmentAttributes.STAR_BRIGHTNESS && Sky.stars() > 0) value = Sky.stars();
 		}
+		// туман в цвет горизонта Shader Sky, чтобы на краю прорисовки не было полосы
+		if (c.shaderSky && c.ssFog && key == EnvironmentAttributes.FOG_COLOR) value = ShaderSky.fogColor();
 		if (c.fog) {
 			if (key == EnvironmentAttributes.FOG_START_DISTANCE) value = c.fogDistance * 0.25f;
 			else if (key == EnvironmentAttributes.FOG_END_DISTANCE) value = c.fogDistance;

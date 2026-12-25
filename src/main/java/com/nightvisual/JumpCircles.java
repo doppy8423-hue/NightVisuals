@@ -118,7 +118,7 @@ public final class JumpCircles {
 	}
 
 	/** Буква из отрезков {x1, y1, x2, y2} в сетке 4 на 6. */
-	private static float[][] glyph(char ch) {
+	static float[][] glyph(char ch) {
 		return switch (ch) {
 			case 'N' -> new float[][]{{0, 0, 0, 6}, {0, 6, 4, 0}, {4, 0, 4, 6}};
 			case 'I' -> new float[][]{{2, 0, 2, 6}, {1, 0, 3, 0}, {1, 6, 3, 6}};

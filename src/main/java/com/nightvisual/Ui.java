@@ -13,6 +13,36 @@ public final class Ui {
 	private static final Identifier CIRCLE = NightVisual.id("textures/circle.png");
 	private static final Style FONT = Style.EMPTY.withFont(new FontDescription.Resource(NightVisual.id("ui")));
 
+	// три начертания одного шрифта: обычный, заголовки и мелкий (своим размером, а не сжатием)
+	private static final Style TITLE = Style.EMPTY.withFont(new FontDescription.Resource(NightVisual.id("ui_title")));
+	private static final Style SMALL = Style.EMPTY.withFont(new FontDescription.Resource(NightVisual.id("ui_small")));
+
+	public static int titleWidth(String text) {
+		return Minecraft.getInstance().font.width(Component.literal(text).setStyle(TITLE));
+	}
+
+	public static void title(GuiGraphics g, String text, int x, int y, int color) {
+		g.drawString(Minecraft.getInstance().font, Component.literal(text).setStyle(TITLE), x, y, color, false);
+	}
+
+	public static void titleGradient(GuiGraphics g, String text, int x, int y, int left, int right) {
+		int at = x;
+		for (int i = 0; i < text.length(); i++) {
+			String letter = text.substring(i, i + 1);
+			title(g, letter, at, y, mix(left, right, i / (float) Math.max(1, text.length() - 1)));
+			at += titleWidth(letter);
+		}
+	}
+
+	public static int smallWidth(String text) {
+		return Minecraft.getInstance().font.width(Component.literal(text).setStyle(SMALL));
+	}
+
+	/** Мелкий текст; y задаётся как верх строки, поэтому поднимаем его относительно базовой линии игры. */
+	public static void small(GuiGraphics g, String text, int x, int y, int color) {
+		g.drawString(Minecraft.getInstance().font, Component.literal(text).setStyle(SMALL), x, y - 2, color, false);
+	}
+
 	public static Component styled(String text) {
 		return Component.literal(text).setStyle(FONT);
 	}

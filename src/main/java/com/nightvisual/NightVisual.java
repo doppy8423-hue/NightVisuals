@@ -36,6 +36,7 @@ public class NightVisual implements ClientModInitializer {
 		Zoom.register(category);
 		Hud.register();
 		Effects.register();
+		JumpCircleNew.register();
 		WorldVisuals.register();
 		Intro.register();
 		ChatDrag.register();

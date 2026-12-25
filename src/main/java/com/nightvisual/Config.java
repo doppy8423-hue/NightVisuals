@@ -69,6 +69,7 @@ public class Config {
 	public boolean hitboxFill = true;
 	public boolean hitboxEye = false;
 	public String hitboxColor = "#FFFFFF";
+	public boolean hitboxThemeSync = true;
 	public float hitboxDistance = 32;
 	// общие выключатели блоков Misc
 	public boolean optimization = true;
@@ -76,6 +77,36 @@ public class Config {
 	// размер HUD: общий и отдельный для каждого элемента
 	public float hudScale = 1.0f;
 	public float menuScale = 1.0f;
+	// где стоят меню и окошко настроек: независимо друг от друга
+	public float menuX, menuY;
+	public float popupX, popupY;
+	public boolean popupPlaced;
+	// Jump Circle New
+	public boolean jcNew = false;
+	public int jcnStyle = 4;
+	public float jcnSpeed = 1;
+	public float jcnGlow = 0.6f;
+	public float jcnSize = 1.8f;
+	public float jcnAlpha = 0.9f;
+	public boolean jcnThemeSync = true;
+	public String jcnColor = "#8A5CFF";
+	// Shader Sky
+	public boolean shaderSky = false;
+	public int ssPreset = 0;
+	public boolean ssThemeSync = true;
+	public boolean ssFog = true;
+	public String ssColorA = "#8A3DFF";
+	public String ssColorB = "#2F8CFF";
+	public float ssGradient = 0.5f;
+	public float ssBright = 1;
+	public float ssSat = 1;
+	public float ssGlow = 0.7f;
+	public float ssSpeed = 1;
+	public float ssStars = 0.6f;
+	public float ssStarAlpha = 1;
+	public float ssCloud = 0.8f;
+	public float ssAurora = 1;
+	public float ssOpacity = 1;
 	// зум
 	public boolean zoom = true;
 	public float zoomLevel = 4;
