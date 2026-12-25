@@ -22,7 +22,7 @@ public final class KillEffect {
 	/** Кого ударили и когда в последний раз. */
 	private record Hit(Player player, long time) {}
 
-	private record Fx(Vec3 pos, long start, float facing, int seed) {}
+	private record Fx(Vec3 pos, long start, float facing, float body, int seed) {}
 
 	private static final Map<UUID, Hit> HITS = new HashMap<>();
 	private static final Map<UUID, Long> DONE = new HashMap<>();
@@ -68,7 +68,7 @@ public final class KillEffect {
 			if (dead) {
 				if (!DONE.containsKey(entry.getKey())) {
 					DONE.put(entry.getKey(), now);
-					spawn(mc, victim.position(), now);
+					spawn(mc, victim.position(), victim.getYRot(), now);
 				}
 				iterator.remove();
 			} else if (since > 5000 || victim.isRemoved()) {
@@ -85,11 +85,12 @@ public final class KillEffect {
 		ACTIVE.removeIf(fx -> now - fx.start() > life());
 	}
 
-	private static void spawn(Minecraft mc, Vec3 at, long now) {
+	/** body — куда смотрел убитый (градусы): так же повёрнут призрак. */
+	private static void spawn(Minecraft mc, Vec3 at, float body, long now) {
 		if (ACTIVE.size() >= 4) ACTIVE.remove(0);
 		// портал встаёт поперёк взгляда
 		float facing = (float) Math.toRadians(mc.player.getYRot());
-		ACTIVE.add(new Fx(at, now, facing, (int) System.nanoTime()));
+		ACTIVE.add(new Fx(at, now, facing, (float) Math.toRadians(body), (int) System.nanoTime()));
 	}
 
 	/** Кнопка в настройках: пример в трёх блоках перед тобой. */
@@ -97,7 +98,9 @@ public final class KillEffect {
 		Minecraft mc = Minecraft.getInstance();
 		if (mc.player == null || !Config.INSTANCE.killEffect) return;
 		double yaw = Math.toRadians(mc.player.getYRot());
-		spawn(mc, mc.player.position().add(-Math.sin(yaw) * 3.5, 0, Math.cos(yaw) * 3.5), System.currentTimeMillis());
+		// в примере фигура стоит лицом к тебе
+		spawn(mc, mc.player.position().add(-Math.sin(yaw) * 3.5, 0, Math.cos(yaw) * 3.5), mc.player.getYRot() + 180,
+				System.currentTimeMillis());
 	}
 
 	/** base — матрица до сдвига на камеру. */
@@ -121,7 +124,7 @@ public final class KillEffect {
 			float x = (float) (fx.pos().x - camera.x), y = (float) (fx.pos().y - camera.y), z = (float) (fx.pos().z - camera.z);
 			long age = now - fx.start();
 			KillShapes.draw(buffer, new Matrix4f(base).translate(x, y, z), look, x, y, z,
-					age / (float) life(), age / 1000f, fx.facing(), fx.seed());
+					age / (float) life(), age / 1000f, c.keStyle == KillShapes.GHOST ? fx.body() : fx.facing(), fx.seed());
 		}
 	}
 }

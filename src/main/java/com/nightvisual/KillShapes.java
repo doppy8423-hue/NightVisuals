@@ -9,7 +9,8 @@ import org.joml.Matrix4f;
  */
 final class KillShapes {
 	static final String[] NAMES = {"Soul Explosion", "Butterflies", "Portal", "Lightning",
-			"Crystal Burst", "Energy Ring", "Purple Smoke", "Hearts"};
+			"Crystal Burst", "Energy Ring", "Purple Smoke", "Hearts", "Ghost"};
+	static final int GHOST = 8;
 	private static final double TAU = Math.PI * 2;
 
 	/** Настройки и цвета одного кадра. */
@@ -49,6 +50,7 @@ final class KillShapes {
 			case 5 -> ring(s);
 			case 6 -> smoke(s);
 			case 7 -> hearts(s);
+			case GHOST -> ghost(s, life, facing);
 			default -> souls(s);
 		}
 		out = null;
@@ -306,6 +308,108 @@ final class KillShapes {
 			face(px, py, pz);
 			fan(px, py, pz, u, v, big, big, alpha(Ui.mix(color, 0xFFFFFF, 0.45f) & 0xFFFFFF, 1), alpha(color, 0.95f));
 		}
+	}
+
+	// ---------- призрак ----------
+
+	// оси фигуры: вбок и вперёд, и насколько она поднялась
+	private static float gx, gz, lift, unit;
+
+	/** Полупрозрачный силуэт игрока, который медленно улетает вверх. yaw — куда он смотрел, в радианах. */
+	private static void ghost(float s, float life, float yaw) {
+		float size = look.size();
+		// пиксель скина: игрок ростом 1.8 блока — это 32 пикселя
+		unit = 1.8f / 32 * size;
+		gx = (float) Math.cos(yaw);
+		gz = (float) Math.sin(yaw);
+		float rise = life * life * (3 - 2 * life);
+		lift = rise * 2.6f * look.speed() + life * 0.4f;
+		float sway = (float) Math.sin(s * 2.6f) * 0.06f;
+		// руки плавно расходятся в стороны
+		float spread = 0.12f + 0.75f * Math.min(1, life * 1.8f);
+		int body = palette(0), legs = palette(0.33f), arms = palette(0.66f);
+
+		face(0, lift + 0.9f * size, 0);
+		soft(0, lift + 0.95f * size, 0, 1.25f * size, alpha(body, 0.22f * look.glow()));
+		// голова, тело
+		box(-4, 4, 24, 32, 4, 0, 0, 0, sway, palette(0.15f));
+		box(-4, 4, 12, 24, 2, 0, 0, 0, sway, body);
+		// руки вращаются вокруг плеч
+		box(-8, -4, 12, 24, 2, -4, 22, -spread, sway, arms);
+		box(4, 8, 12, 24, 2, 4, 22, spread, sway, arms);
+		// ноги чуть болтаются
+		float dangle = 0.08f + 0.05f * (float) Math.sin(s * 4);
+		box(-4, -0.2f, 0, 12, 2, -2, 12, -dangle, sway, legs);
+		box(0.2f, 4, 0, 12, 2, 2, 12, dangle, sway, legs);
+		// глаза
+		eye(-2.6f, -1, sway);
+		eye(1, 2.6f, sway);
+		// нимб над головой
+		float top = lift + 35.5f * unit;
+		for (int i = 0; i < 24; i++) {
+			double p = TAU * i / 24, q = TAU * (i + 1) / 24;
+			segment((float) Math.cos(p) * 5 * unit + gx * sway, top, (float) Math.sin(p) * 5 * unit + gz * sway,
+					(float) Math.cos(q) * 5 * unit + gx * sway, top, (float) Math.sin(q) * 5 * unit + gz * sway,
+					0.45f * unit, white(i), 0.9f, 0.9f);
+		}
+		// немного искр, тянущихся следом
+		for (int i = 0; i < look.count() / 3; i++) {
+			float t = (rand(i, 1) + s * 0.5f) % 1;
+			double a = rand(i, 2) * TAU + s;
+			float r = size * (0.2f + 0.35f * rand(i, 3));
+			dot((float) Math.cos(a) * r, lift + (1.2f - 1.7f * t) * size, (float) Math.sin(a) * r,
+					0.014f * size, white(i), (1 - t) * 0.8f);
+		}
+	}
+
+	/** Точка фигуры в пикселях скина (x — вбок, y — вверх, z — вперёд) после поворота вокруг сустава. */
+	private static float[] joint(float x, float y, float z, float px, float py, float angle, float sway) {
+		float cos = (float) Math.cos(angle), sin = (float) Math.sin(angle);
+		float dx = x - px, dy = y - py;
+		float side = (px + dx * cos - dy * sin) * unit + sway;
+		float up = (py + dx * sin + dy * cos) * unit + lift;
+		float front = z * unit;
+		return new float[]{gx * side - gz * front, up, gz * side + gx * front};
+	}
+
+	private static void box(float x1, float x2, float y1, float y2, float deep, float px, float py, float angle,
+			float sway, int color) {
+		float[][] v = new float[8][];
+		for (int i = 0; i < 8; i++) {
+			v[i] = joint((i & 1) == 0 ? x1 : x2, (i & 2) == 0 ? y1 : y2, (i & 4) == 0 ? -deep : deep, px, py, angle, sway);
+		}
+		int[][] sides = {{0, 1, 3, 2}, {4, 5, 7, 6}, {0, 4, 6, 2}, {1, 5, 7, 3}, {2, 3, 7, 6}, {0, 1, 5, 4}};
+		// стороны разной яркости, чтобы был объём; ноги внизу растворяются
+		float[] shade = {0.3f, 0.34f, 0.22f, 0.22f, 0.4f, 0.16f};
+		for (int k = 0; k < 6; k++) {
+			float[][] p = new float[4][];
+			int[] c = new int[4];
+			for (int j = 0; j < 4; j++) {
+				int at = sides[k][j];
+				p[j] = v[at];
+				float thin = y1 == 0 && (at & 2) == 0 ? 0.15f : 1;
+				c[j] = alpha(Ui.mix(color, 0xFFFFFF, shade[k]) & 0xFFFFFF, shade[k] * 1.25f * thin);
+			}
+			quad(p[0][0], p[0][1], p[0][2], c[0], p[1][0], p[1][1], p[1][2], c[1],
+					p[2][0], p[2][1], p[2][2], c[2], p[3][0], p[3][1], p[3][2], c[3]);
+		}
+		// мягкий светящийся контур
+		if (look.glow() <= 0.01f) return;
+		int[][] edges = {{0, 1}, {2, 3}, {4, 5}, {6, 7}, {0, 2}, {1, 3}, {4, 6}, {5, 7}, {0, 4}, {1, 5}, {2, 6}, {3, 7}};
+		int light = Ui.mix(color, 0xFFFFFF, 0.5f) & 0xFFFFFF;
+		for (int[] e : edges) {
+			float[] a = v[e[0]], b = v[e[1]];
+			float a1 = y1 == 0 && (e[0] & 2) == 0 ? 0 : 0.45f * look.glow();
+			float a2 = y1 == 0 && (e[1] & 2) == 0 ? 0 : 0.45f * look.glow();
+			segment(a[0], a[1], a[2], b[0], b[1], b[2], 0.22f * unit, light, a1, a2);
+		}
+	}
+
+	private static void eye(float x1, float x2, float sway) {
+		float[] a = joint(x1, 27.5f, 4.15f, 0, 0, 0, sway), b = joint(x2, 27.5f, 4.15f, 0, 0, 0, sway);
+		float[] c = joint(x2, 28.8f, 4.15f, 0, 0, 0, sway), d = joint(x1, 28.8f, 4.15f, 0, 0, 0, sway);
+		int white = alpha(0xFFFFFF, 0.95f);
+		quad(a[0], a[1], a[2], white, b[0], b[1], b[2], white, c[0], c[1], c[2], white, d[0], d[1], d[2], white);
 	}
 
 	// ---------- цвета ----------

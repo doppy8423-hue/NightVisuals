@@ -93,7 +93,7 @@ public class Config {
 	public boolean jcnFlatRing = false;
 	// Kill Effect
 	public boolean killEffect = false;
-	public int keStyle = 0;
+	public int keStyle = 8;
 	public float keSize = 1;
 	public float keSpeed = 1;
 	public float keCount = 36;
