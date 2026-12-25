@@ -9,8 +9,8 @@ import org.joml.Matrix4f;
  */
 final class KillShapes {
 	static final String[] NAMES = {"Soul Explosion", "Butterflies", "Portal", "Lightning",
-			"Crystal Burst", "Energy Ring", "Purple Smoke", "Hearts", "Ghost", "Black Hole"};
-	static final int GHOST = 8, BLACK_HOLE = 9;
+			"Crystal Burst", "Energy Ring", "Purple Smoke", "Hearts", "Ghost", "Black Hole", "Knees Fall"};
+	static final int GHOST = 8, BLACK_HOLE = 9, FALL = 10;
 	/** Виды призрака. */
 	static final int TINTED = 0, WHITE = 1, COSMIC = 2;
 	private static final double TAU = Math.PI * 2;

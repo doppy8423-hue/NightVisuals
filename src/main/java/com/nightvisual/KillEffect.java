@@ -5,6 +5,14 @@ import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.event.player.AttackEntityCallback;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.PlayerInfo;
+import net.minecraft.client.renderer.MultiBufferSource;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.particles.BlockParticleOption;
+import net.minecraft.core.particles.ParticleTypes;
+import net.minecraft.world.level.LightLayer;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.phys.AABB;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.GameType;
@@ -20,9 +28,9 @@ import java.util.UUID;
 /** Kill Effect: следит за игроками, которых ты ударил, и показывает эффект, если они умерли. */
 public final class KillEffect {
 	/** Кого ударили и когда в последний раз. */
-	private record Hit(Player player, long time) {}
+	private record Hit(Player player, long time, KillBody.Gear gear) {}
 
-	private record Fx(Vec3 pos, long start, float facing, float body, int seed) {}
+	private record Fx(Vec3 pos, long start, float facing, float body, int seed, Player victim, KillBody.Gear gear) {}
 
 	private static final Map<UUID, Hit> HITS = new HashMap<>();
 	private static final Map<UUID, Long> DONE = new HashMap<>();
@@ -34,7 +42,7 @@ public final class KillEffect {
 			Minecraft mc = Minecraft.getInstance();
 			if (Config.INSTANCE.killEffect && level.isClientSide() && attacker == mc.player && entity != attacker
 					&& entity instanceof Player victim && !victim.isInvisible() && !victim.isDeadOrDying()) {
-				HITS.put(victim.getUUID(), new Hit(victim, System.currentTimeMillis()));
+				HITS.put(victim.getUUID(), new Hit(victim, System.currentTimeMillis(), KillBody.gear(victim)));
 			}
 			return InteractionResult.PASS; // сам удар не меняем
 		});
@@ -53,6 +61,7 @@ public final class KillEffect {
 		}
 		long now = System.currentTimeMillis();
 		removeOld(now);
+		dirt(mc, now);
 		DONE.values().removeIf(at -> now - at > 3000);
 		var iterator = HITS.entrySet().iterator();
 		while (iterator.hasNext()) {
@@ -68,7 +77,7 @@ public final class KillEffect {
 			if (dead) {
 				if (!DONE.containsKey(entry.getKey())) {
 					DONE.put(entry.getKey(), now);
-					spawn(mc, victim.position(), victim.getYRot(), now);
+					spawn(mc, victim.position(), victim.getYRot(), now, victim, entry.getValue().gear());
 				}
 				iterator.remove();
 			} else if (since > 5000 || victim.isRemoved()) {
@@ -80,6 +89,7 @@ public final class KillEffect {
 	private static long life() {
 		// чёрной дыре нужно ровно три секунды, чтобы успеть всё показать
 		if (Config.INSTANCE.keStyle == KillShapes.BLACK_HOLE) return 3000;
+		if (Config.INSTANCE.keStyle == KillShapes.FALL) return (long) (BodyRig.LENGTH * 1000);
 		return (long) (Math.max(0.5f, Config.INSTANCE.keDuration) * 1000);
 	}
 
@@ -88,11 +98,13 @@ public final class KillEffect {
 	}
 
 	/** body — куда смотрел убитый (градусы): так же повёрнут призрак. */
-	private static void spawn(Minecraft mc, Vec3 at, float body, long now) {
+	private static void spawn(Minecraft mc, Vec3 at, float body, long now, Player victim, KillBody.Gear gear) {
+		// падающее тело не должно висеть в воздухе
+		if (Config.INSTANCE.keStyle == KillShapes.FALL) at = ground(mc, at);
 		if (ACTIVE.size() >= 4) ACTIVE.remove(0);
 		// портал встаёт поперёк взгляда
 		float facing = (float) Math.toRadians(mc.player.getYRot());
-		ACTIVE.add(new Fx(at, now, facing, (float) Math.toRadians(body), (int) System.nanoTime()));
+		ACTIVE.add(new Fx(at, now, facing, (float) Math.toRadians(body), (int) System.nanoTime(), victim, gear));
 	}
 
 	/** Кнопка в настройках: пример в трёх блоках перед тобой. */
@@ -102,12 +114,83 @@ public final class KillEffect {
 		double yaw = Math.toRadians(mc.player.getYRot());
 		// в примере фигура стоит лицом к тебе
 		spawn(mc, mc.player.position().add(-Math.sin(yaw) * 3.5, 0, Math.cos(yaw) * 3.5), mc.player.getYRot() + 180,
-				System.currentTimeMillis());
+				System.currentTimeMillis(), null, KillBody.gear(mc.player));
+	}
+
+	/** Ищет пол под точкой (не дальше шести блоков). */
+	private static Vec3 ground(Minecraft mc, Vec3 at) {
+		for (int step = 0; step < 96; step++) {
+			double y = at.y - step / 16.0 - 0.01;
+			BlockPos pos = BlockPos.containing(at.x, y, at.z);
+			for (AABB box : mc.level.getBlockState(pos).getCollisionShape(mc.level, pos).toAabbs()) {
+				if (box.contains(at.x - pos.getX(), y - pos.getY(), at.z - pos.getZ())) {
+					return new Vec3(at.x, pos.getY() + box.maxY, at.z);
+				}
+			}
+		}
+		return at;
+	}
+
+	/** Освещение в этом месте: ночью и в тени тело темнеет, как настоящий игрок. */
+	private static int light(Vec3 at) {
+		Minecraft mc = Minecraft.getInstance();
+		if (mc.level == null) return 0xF000F0;
+		BlockPos pos = BlockPos.containing(at.x, at.y + 0.5, at.z);
+		return mc.level.getBrightness(LightLayer.BLOCK, pos) << 4 | mc.level.getBrightness(LightLayer.SKY, pos) << 20;
+	}
+
+	/** Комочки земли: удар коленями, удар лицом и уход под землю. */
+	private static void dirt(Minecraft mc, long now) {
+		if (Config.INSTANCE.keStyle != KillShapes.FALL) return;
+		for (Fx fx : ACTIVE) {
+			long age = now - fx.start();
+			long knees = (long) (BodyRig.KNEES_HIT * 1000), face = (long) (BodyRig.FACE_HIT * 1000);
+			boolean hitKnees = age >= knees && age < knees + 50, hitFace = age >= face && age < face + 50;
+			boolean sinking = age >= BodyRig.FALL_TIME * 1000 && age < BodyRig.LENGTH * 1000 - 200;
+			if (!hitKnees && !hitFace && !sinking) continue;
+			BlockPos under = BlockPos.containing(fx.pos().x, fx.pos().y - 0.05, fx.pos().z);
+			BlockState ground = mc.level.getBlockState(under);
+			if (ground.isAir()) continue;
+			// вперёд — туда, куда он смотрел
+			double fx1 = -Math.sin(fx.body()), fz1 = Math.cos(fx.body());
+			int amount = sinking ? 2 : 12;
+			Effects.own = true;
+			for (int i = 0; i < amount; i++) {
+				double along = hitKnees ? 0 : hitFace ? 0.9 : Math.random() * 1.2 - 0.2;
+				mc.level.addParticle(new BlockParticleOption(ParticleTypes.BLOCK, ground),
+						fx.pos().x + fx1 * along + (Math.random() - 0.5) * 0.7, fx.pos().y + 0.08,
+						fx.pos().z + fz1 * along + (Math.random() - 0.5) * 0.7, 0, 0.1, 0);
+			}
+			Effects.own = false;
+		}
+	}
+
+	/** Настоящее тело прячем, пока вместо него падает наше. */
+	public static boolean hides(Entity entity) {
+		if (ACTIVE.isEmpty() || Config.INSTANCE.keStyle != KillShapes.FALL) return false;
+		for (Fx fx : ACTIVE) {
+			if (fx.victim() == entity && fx.gear() != null
+					&& (fx.victim().isDeadOrDying() || fx.victim().isSpectator())) return true;
+		}
+		return false;
+	}
+
+	/** Падающие тела рисуются картинками, поэтому отдельно и в самом конце кадра. */
+	public static void drawBodies(MultiBufferSource consumers, Matrix4f base, Vec3 camera) {
+		if (ACTIVE.isEmpty() || Config.INSTANCE.keStyle != KillShapes.FALL) return;
+		long now = System.currentTimeMillis();
+		for (Fx fx : ACTIVE) {
+			if (fx.gear() == null) continue;
+			long age = now - fx.start();
+			if (age >= life()) continue;
+			KillBody.draw(consumers, base, fx.gear(), (float) (fx.pos().x - camera.x), (float) (fx.pos().y - camera.y),
+					(float) (fx.pos().z - camera.z), age / 1000f, fx.body(), fx.seed(), light(fx.pos()));
+		}
 	}
 
 	/** base — матрица до сдвига на камеру. */
 	public static void draw(VertexConsumer buffer, Matrix4f base, Vec3 camera) {
-		if (ACTIVE.isEmpty()) return;
+		if (ACTIVE.isEmpty() || Config.INSTANCE.keStyle == KillShapes.FALL) return;
 		Config c = Config.INSTANCE;
 		long now = System.currentTimeMillis();
 		int c1, c2, c3;

@@ -2,6 +2,7 @@ package com.nightvisual.mixin;
 
 import com.llamalad7.mixinextras.sugar.Local;
 import com.nightvisual.Config;
+import com.nightvisual.KillEffect;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
@@ -17,6 +18,10 @@ import net.minecraft.world.entity.Mob;
 public class EntityRenderMixin {
 	@Inject(method = "shouldRender", at = @At("HEAD"), cancellable = true, require = 0)
 	private void nightvisual$cull(CallbackInfoReturnable<Boolean> cir, @Local(argsOnly = true) Entity entity) {
+		if (KillEffect.hides(entity)) {
+			cir.setReturnValue(false);
+			return;
+		}
 		Config c = Config.INSTANCE;
 		if (c.optimization && c.noStands && (entity.getType() == EntityType.ARMOR_STAND || entity.getType() == EntityType.ITEM_FRAME
 				|| entity.getType() == EntityType.GLOW_ITEM_FRAME)) {

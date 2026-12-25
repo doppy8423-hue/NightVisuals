@@ -16,7 +16,7 @@ public final class Ui {
 	private static final Identifier CIRCLE = NightVisual.id("textures/circle.png");
 	// шрифт чёткий, только когда создан ровно под размер на экране,
 	// поэтому для каждого размера (с шагом 0.25 пикселя) есть свой вариант
-	private static final int FIRST = 4, LAST = 16;
+	private static final int FIRST = 4, LAST = 14;
 	// три начертания одного шрифта: обычный, заголовки и мелкий (своим размером, а не сжатием)
 	private static final Style[] FONT = styles("ui"), TITLE = styles("ui_title"), SMALL = styles("ui_small");
 

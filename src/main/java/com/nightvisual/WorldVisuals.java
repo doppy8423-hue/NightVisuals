@@ -70,6 +70,7 @@ public final class WorldVisuals {
 		}
 		matrices.popPose();
 		drawOutline(context);
+		KillEffect.drawBodies(context.consumers(), matrices.last().pose(), camera);
 	}
 
 	private static void trail(VertexConsumer buffer, Matrix4f m, long now) {
