@@ -17,9 +17,9 @@ final class BodyRig {
 	record Kit(boolean slim, boolean helmet, boolean chest, boolean leggings, boolean boots, boolean hand, boolean headOff) {}
 
 	/** Сколько секунд падает и лежит, и сколько длится всё вместе с уходом под землю. */
-	static final float FALL_TIME = 3, LENGTH = 4.2f;
+	static final float FALL_TIME = 3.7f, LENGTH = 4.9f;
 	/** Когда колени и лицо касаются земли (секунды). */
-	static final float KNEES_HIT = 0.45f, FACE_HIT = 2.0f;
+	static final float DROP = 0.5f, KNEES_HIT = 1.2f, FACE_HIT = 2.7f;
 
 	// пиксель модели игрока в блоках
 	private static final float PX = 0.9375f / 16;
@@ -47,15 +47,16 @@ final class BodyRig {
 		rig.seconds = seconds;
 		rig.side = side;
 		rig.headOff = kit.headOff();
-		// колени подгибаются всё быстрее и ударяются о землю
-		float k = Math.max(0, Math.min(1, seconds / KNEES_HIT));
-		rig.kneel = k * k * (2 - k * k);
+		// сначала стоит и пошатывается, потом падает на колени всё быстрее
+		float k = Math.max(0, Math.min(1, (seconds - DROP) / (KNEES_HIT - DROP)));
+		rig.kneel = k * k;
+		float stagger = seconds < KNEES_HIT ? (float) Math.sin(seconds / KNEES_HIT * Math.PI * 3) * 0.09f * (1 - k) : 0;
 		rig.bob = bounce(seconds - KNEES_HIT, 0.24f) * 0.9f;
 		// на коленях чуть отклоняется назад, потом валится лицом вниз
-		float f = Math.max(0, Math.min(1, (seconds - 1.35f) / (FACE_HIT - 1.35f)));
-		float sway = seconds > KNEES_HIT && seconds < 1.5f
-				? (float) Math.sin((seconds - KNEES_HIT) / (1.5f - KNEES_HIT) * Math.PI * 2) * 0.07f : 0;
-		rig.fall = f * f * 1.53f + sway * (1 - f) - bounce(seconds - FACE_HIT, 0.24f) * 0.13f;
+		float f = Math.max(0, Math.min(1, (seconds - 2.05f) / (FACE_HIT - 2.05f)));
+		float sway = seconds > KNEES_HIT && seconds < 2.2f
+				? (float) Math.sin((seconds - KNEES_HIT) / (2.2f - KNEES_HIT) * Math.PI * 2) * 0.07f : 0;
+		rig.fall = f * f * 1.53f + stagger + sway * (1 - f) - bounce(seconds - FACE_HIT, 0.24f) * 0.13f;
 		// полежал — и проваливается под землю: всё, что ниже пола, игра сама не показывает
 		rig.sink = smooth((seconds - FALL_TIME) / (LENGTH - FALL_TIME)) * 0.8f * size;
 		rig.body(kit);
@@ -117,7 +118,7 @@ final class BodyRig {
 
 	/** Голова: пока не слетела — на шее, потом летит по дуге и остаётся лежать. */
 	private float[] head(float x, float y, float z) {
-		float leave = 0.55f;
+		float leave = KNEES_HIT + 0.1f;
 		if (!headOff || seconds < leave) return upper(x, y, z);
 		float t = seconds - leave;
 		float start = (NECK + 4 - 3.7f) * PX;

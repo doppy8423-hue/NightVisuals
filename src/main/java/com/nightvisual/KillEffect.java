@@ -60,6 +60,11 @@ public final class KillEffect {
 			return;
 		}
 		long now = System.currentTimeMillis();
+		// пример не начинается, пока открыто меню: иначе начало не увидеть
+		if (mc.screen != null) {
+			ACTIVE.replaceAll(fx -> fx.victim() != null ? fx
+					: new Fx(fx.pos(), now, fx.facing(), fx.body(), fx.seed(), null, fx.gear()));
+		}
 		removeOld(now);
 		dirt(mc, now);
 		DONE.values().removeIf(at -> now - at > 3000);
