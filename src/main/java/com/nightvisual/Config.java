@@ -94,6 +94,7 @@ public class Config {
 	// Kill Effect
 	public boolean killEffect = false;
 	public int keStyle = 8;
+	public int keGhost = 0;
 	public float keSize = 1;
 	public float keSpeed = 1;
 	public float keCount = 36;

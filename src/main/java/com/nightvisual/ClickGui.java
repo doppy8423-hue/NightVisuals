@@ -361,6 +361,12 @@ public class ClickGui extends Screen {
 				new Slider("Длительность (сек)", "Duration (s)", 0.5f, 5, () -> c.keDuration, v -> c.keDuration = v),
 				new Slider("Прозрачность", "Opacity", 0.2f, 1, () -> c.keAlpha, v -> c.keAlpha = v));
 		choice(kill, "Эффект", "Effect", KillShapes.NAMES, KillShapes.NAMES, () -> c.keStyle, v -> c.keStyle = v);
+		String[] ghostRu = {"Призрак: Цветной", "Призрак: Белый", "Призрак: Космо"};
+		String[] ghostEn = {"Ghost: Colored", "Ghost: White", "Ghost: Cosmic"};
+		for (int i = 0; i < ghostRu.length; i++) {
+			int kind = i;
+			when(kill, () -> c.keStyle >= KillShapes.GHOST, ghostRu[i], ghostEn[i], () -> c.keGhost == kind, () -> c.keGhost = kind);
+		}
 		toggle(kill, "Цвет темы (Theme Sync)", "Theme Sync", () -> c.keThemeSync, () -> c.keThemeSync = !c.keThemeSync);
 		toggle(kill, "Показать пример", "Preview", null, KillEffect::preview);
 		kill.hex = only(() -> !c.keThemeSync, new Hex(() -> c.keColorA, v -> c.keColorA = v));
@@ -833,7 +839,7 @@ public class ClickGui extends Screen {
 		if (mc.player != null) Hud.face(g, mc.player, 11, H - 28, 18);
 		else Ui.logo(g, 11, H - 28, 18);
 		Ui.title(g, fit(mc.getUser().getName(), SIDE - 42), 34, H - 29, 0xFFF2F2F7);
-		small(g, "Night Visual 3.10.1", 34, H - 17, SIDE - 42, 0xFF6F6F82);
+		small(g, "Night Visual 3.10.3", 34, H - 17, SIDE - 42, 0xFF6F6F82);
 	}
 
 	private void header(GuiGraphics g, int mouseX, int mouseY, float delta, int accent) {

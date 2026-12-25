@@ -9,12 +9,14 @@ import org.joml.Matrix4f;
  */
 final class KillShapes {
 	static final String[] NAMES = {"Soul Explosion", "Butterflies", "Portal", "Lightning",
-			"Crystal Burst", "Energy Ring", "Purple Smoke", "Hearts", "Ghost"};
-	static final int GHOST = 8;
+			"Crystal Burst", "Energy Ring", "Purple Smoke", "Hearts", "Ghost", "Black Hole"};
+	static final int GHOST = 8, BLACK_HOLE = 9;
+	/** Виды призрака. */
+	static final int TINTED = 0, WHITE = 1, COSMIC = 2;
 	private static final double TAU = Math.PI * 2;
 
 	/** Настройки и цвета одного кадра. */
-	record Look(int style, float size, float speed, int count, float glow, float alpha, int c1, int c2, int c3) {}
+	record Look(int style, int ghost, float size, float speed, int count, float glow, float alpha, int c1, int c2, int c3) {}
 
 	private static VertexConsumer out;
 	private static Matrix4f m;
@@ -51,6 +53,7 @@ final class KillShapes {
 			case 6 -> smoke(s);
 			case 7 -> hearts(s);
 			case GHOST -> ghost(s, life, facing);
+			case BLACK_HOLE -> blackHole(s, life, facing);
 			default -> souls(s);
 		}
 		out = null;
@@ -327,12 +330,64 @@ final class KillShapes {
 		float sway = (float) Math.sin(s * 2.6f) * 0.06f;
 		// руки плавно расходятся в стороны
 		float spread = 0.12f + 0.75f * Math.min(1, life * 1.8f);
-		int body = palette(0), legs = palette(0.33f), arms = palette(0.66f);
+		boolean white = look.ghost() == WHITE, cosmic = look.ghost() == COSMIC;
+		// белый призрак от темы не зависит, у остальных части тела разных цветов
+		int body = white ? 0xF2F5FF : palette(0), legs = white ? 0xF2F5FF : palette(0.33f),
+				arms = white ? 0xF2F5FF : palette(0.66f);
 
 		face(0, lift + 0.9f * size, 0);
 		soft(0, lift + 0.95f * size, 0, 1.25f * size, alpha(body, 0.22f * look.glow()));
+		figure(s, sway, spread);
+		if (cosmic) {
+			// туманности внутри силуэта
+			for (int i = 0; i < 7; i++) {
+				double a = rand(i, 20) * TAU + s * (i % 2 == 0 ? 0.8 : -0.6);
+				float r = size * (0.08f + 0.3f * rand(i, 21));
+				face(0, lift + 1.0f * size, 0);
+				soft((float) Math.cos(a) * r, lift + (0.45f + 1.2f * rand(i, 22)) * size, (float) Math.sin(a) * r,
+						size * (0.25f + 0.2f * rand(i, 23)), alpha(palette(rand(i, 24)), 0.2f));
+			}
+			// две орбиты с планетками
+			for (int k = 0; k < 2; k++) {
+				float radius = size * (0.62f + 0.16f * k), tilt = k == 0 ? 0.35f : -0.45f, high = lift + 1.0f * size;
+				for (int i = 0; i < 32; i++) {
+					double p = TAU * i / 32, q = TAU * (i + 1) / 32;
+					segment((float) Math.cos(p) * radius, high + (float) Math.sin(p) * radius * tilt, (float) Math.sin(p) * radius,
+							(float) Math.cos(q) * radius, high + (float) Math.sin(q) * radius * tilt, (float) Math.sin(q) * radius,
+							0.006f * size, palette(k * 0.5f), 0.45f, 0.45f);
+				}
+				double at = s * (k == 0 ? 2.4 : -1.9) + k * 2;
+				dot((float) Math.cos(at) * radius, high + (float) Math.sin(at) * radius * tilt, (float) Math.sin(at) * radius,
+						0.045f * size, white(k), 1);
+			}
+		}
+		// нимб над головой
+		float top = lift + 35.5f * unit;
+		for (int i = 0; i < 24; i++) {
+			double p = TAU * i / 24, q = TAU * (i + 1) / 24;
+			segment((float) Math.cos(p) * 5 * unit + gx * sway, top, (float) Math.sin(p) * 5 * unit + gz * sway,
+					(float) Math.cos(q) * 5 * unit + gx * sway, top, (float) Math.sin(q) * 5 * unit + gz * sway,
+					0.45f * unit, white ? 0xFFFFFF : white(i), 0.9f, 0.9f);
+		}
+		// немного искр, тянущихся следом
+		for (int i = 0; i < look.count() / 3; i++) {
+			float t = (rand(i, 1) + s * 0.5f) % 1;
+			double a = rand(i, 2) * TAU + s;
+			float r = size * (0.2f + 0.35f * rand(i, 3));
+			dot((float) Math.cos(a) * r, lift + (1.2f - 1.7f * t) * size, (float) Math.sin(a) * r,
+					0.014f * size, white ? 0xFFFFFF : white(i), (1 - t) * 0.8f);
+		}
+	}
+
+	/** Сам силуэт игрока: голова, тело, руки, ноги и глаза. */
+	private static void figure(float s, float sway, float spread) {
+		boolean white = look.ghost() == WHITE, cosmic = look.ghost() == COSMIC;
+		// белый призрак от темы не зависит, у остальных части тела разных цветов
+		int body = white ? 0xF2F5FF : palette(0), legs = white ? 0xF2F5FF : palette(0.33f),
+				arms = white ? 0xF2F5FF : palette(0.66f);
+
 		// голова, тело
-		box(-4, 4, 24, 32, 4, 0, 0, 0, sway, palette(0.15f));
+		box(-4, 4, 24, 32, 4, 0, 0, 0, sway, white ? 0xFFFFFF : palette(0.15f));
 		box(-4, 4, 12, 24, 2, 0, 0, 0, sway, body);
 		// руки вращаются вокруг плеч
 		box(-8, -4, 12, 24, 2, -4, 22, -spread, sway, arms);
@@ -342,24 +397,9 @@ final class KillShapes {
 		box(-4, -0.2f, 0, 12, 2, -2, 12, -dangle, sway, legs);
 		box(0.2f, 4, 0, 12, 2, 2, 12, dangle, sway, legs);
 		// глаза
-		eye(-2.6f, -1, sway);
-		eye(1, 2.6f, sway);
-		// нимб над головой
-		float top = lift + 35.5f * unit;
-		for (int i = 0; i < 24; i++) {
-			double p = TAU * i / 24, q = TAU * (i + 1) / 24;
-			segment((float) Math.cos(p) * 5 * unit + gx * sway, top, (float) Math.sin(p) * 5 * unit + gz * sway,
-					(float) Math.cos(q) * 5 * unit + gx * sway, top, (float) Math.sin(q) * 5 * unit + gz * sway,
-					0.45f * unit, white(i), 0.9f, 0.9f);
-		}
-		// немного искр, тянущихся следом
-		for (int i = 0; i < look.count() / 3; i++) {
-			float t = (rand(i, 1) + s * 0.5f) % 1;
-			double a = rand(i, 2) * TAU + s;
-			float r = size * (0.2f + 0.35f * rand(i, 3));
-			dot((float) Math.cos(a) * r, lift + (1.2f - 1.7f * t) * size, (float) Math.sin(a) * r,
-					0.014f * size, white(i), (1 - t) * 0.8f);
-		}
+		int eyes = white ? 0x6FB7FF : 0xFFFFFF;
+		eye(-2.6f, -1, sway, eyes);
+		eye(1, 2.6f, sway, eyes);
 	}
 
 	/** Точка фигуры в пикселях скина (x — вбок, y — вверх, z — вперёд) после поворота вокруг сустава. */
@@ -369,7 +409,131 @@ final class KillShapes {
 		float side = (px + dx * cos - dy * sin) * unit + sway;
 		float up = (py + dx * sin + dy * cos) * unit + lift;
 		float front = z * unit;
-		return new float[]{gx * side - gz * front, up, gz * side + gx * front};
+		float[] p = {gx * side - gz * front, up, gz * side + gx * front};
+		if (pull > 0) warp(p);
+		return p;
+	}
+
+	// ---------- чёрная дыра ----------
+
+	// насколько фигуру уже затянуло (0..1) и где дыра
+	private static float pull, hx, hy, hz;
+
+	/** Ближние к дыре точки уносит раньше: фигура вытягивается и закручивается. */
+	private static void warp(float[] p) {
+		float dx = p[0] - hx, dy = p[1] - hy, dz = p[2] - hz;
+		float far = (float) Math.sqrt(dx * dx + dy * dy + dz * dz) / (2.6f * look.size());
+		float t = Math.max(0, Math.min(1, pull * 1.4f - Math.min(1, far) * 0.6f));
+		t = t * t;
+		// закрутка вокруг оси, направленной из дыры на фигуру и камеру
+		float angle = t * 4.5f, cos = (float) Math.cos(angle), sin = (float) Math.sin(angle);
+		float side = dx * gx + dz * gz, front = -dx * gz + dz * gx;
+		float nside = side * cos - dy * sin, ny = side * sin + dy * cos;
+		float left = 1 - t;
+		p[0] = hx + (gx * nside - gz * front) * left;
+		p[1] = hy + ny * left;
+		p[2] = hz + (gz * nside + gx * front) * left;
+	}
+
+	private static void blackHole(float s, float life, float yaw) {
+		float size = look.size();
+		unit = 1.8f / 32 * size;
+		gx = (float) Math.cos(yaw);
+		gz = (float) Math.sin(yaw);
+		lift = 0;
+		// дыра появляется, растёт и в конце схлопывается
+		fade = look.alpha() * Math.min(1, life / 0.06f) * Math.min(1, (1 - life) / 0.08f);
+		float open = smooth(life / 0.18f) * (1 - smooth((life - 0.76f) / 0.1f));
+		// за спиной, чуть выше и в стороне: так видно, как фигуру тянет
+		hx = (gz * 1.1f + gx * 0.8f) * size;
+		hz = (-gx * 1.1f + gz * 0.8f) * size;
+		hy = 1.75f * size;
+		float r = 0.55f * size * open * (1 + 0.04f * (float) Math.sin(s * 14));
+
+		pull = Math.max(0, Math.min(1, (life - 0.14f) / 0.66f));
+		if (pull < 1) {
+			float whole = fade;
+			fade *= 1 - smooth((pull - 0.85f) / 0.15f);
+			figure(s, (float) Math.sin(s * 9) * 0.07f * pull, 0.12f + 1.6f * pull);
+			fade = whole;
+		}
+		pull = 0;
+
+		if (r > 0.01f) {
+			face(hx, hy, hz);
+			soft(hx, hy, hz, r * 2.6f, alpha(palette(0), 0.35f * look.glow()));
+			disc(r, 0x030108);
+			// кольца у самого края
+			orbit(r * 1.04f, 1, 0.035f * size, 0, 1);
+			orbit(r * 1.2f, 1, 0.012f * size, 0.33f, 0.7f);
+			// сплюснутый диск вокруг
+			orbit(r * 1.75f, 0.28f, 0.03f * size, 0.6f, 0.9f);
+			orbit(r * 2.1f, 0.3f, 0.012f * size, 0.8f, 0.55f);
+			// рукава, уходящие внутрь
+			for (int arm = 0; arm < 5; arm++) {
+				float[] last = null;
+				for (int k = 0; k <= 12; k++) {
+					float f = k / 12f;
+					double a = TAU * arm / 5 + f * 3 + s * 5;
+					float[] p = around(r * (2.3f - 1.3f * f), (float) a, 0.75f);
+					if (last != null) segment(last[0], last[1], last[2], p[0], p[1], p[2], 0.014f * size * f,
+							palette(arm * 0.2f + f * 0.3f), 0.1f, 0.8f * f);
+					last = p;
+				}
+			}
+		}
+		// пыль, падающая по спирали
+		for (int i = 0; i < look.count(); i++) {
+			float f = (rand(i, 1) + s * 0.8f) % 1;
+			float far = size * (0.5f + 1.9f * rand(i, 2)) * (1 - f);
+			float[] p = around(far + r, (float) (rand(i, 3) * TAU + f * 5), 0.5f + 0.5f * rand(i, 4));
+			dot(p[0], p[1], p[2], 0.022f * size, i % 3 == 0 ? white(i) : palette(rand(i, 5)), f * open);
+		}
+		// вспышка и волна, когда дыра схлопнулась
+		float bang = (life - 0.82f) / 0.18f;
+		if (bang > 0) {
+			float grow = 1 - (1 - bang) * (1 - bang);
+			face(hx, hy, hz);
+			soft(hx, hy, hz, size * (0.3f + 1.4f * grow), alpha(white(0), (1 - bang) * 0.8f));
+			orbit(size * 2.2f * grow, 1, 0.04f * size * (1 - bang), 0.2f, 1 - bang);
+		}
+	}
+
+	private static float smooth(float t) {
+		t = Math.max(0, Math.min(1, t));
+		return t * t * (3 - 2 * t);
+	}
+
+	/** Точка вокруг дыры в плоскости, повёрнутой к камере; squash сплющивает по высоте. */
+	private static float[] around(float radius, float angle, float squash) {
+		face(hx, hy, hz);
+		float a = (float) Math.cos(angle) * radius, b = (float) Math.sin(angle) * radius * squash;
+		return new float[]{hx + rx * a + ux * b, hy + uy * b, hz + rz * a + uz * b};
+	}
+
+	private static void orbit(float radius, float squash, float half, float shift, float a) {
+		float[] last = around(radius, 0, squash);
+		for (int i = 1; i <= 40; i++) {
+			float[] p = around(radius, (float) (TAU * i / 40), squash);
+			segment(last[0], last[1], last[2], p[0], p[1], p[2], half, palette(shift + i / 40f), a, a);
+			if (look.glow() > 0.01f) {
+				segment(last[0], last[1], last[2], p[0], p[1], p[2], half * 3.5f, palette(shift + i / 40f),
+						a * 0.22f * look.glow(), a * 0.22f * look.glow());
+			}
+			last = p;
+		}
+	}
+
+	/** Чёрная середина: плотный круг; перед ним нужен face() для центра дыры. */
+	private static void disc(float r, int rgb) {
+		int color = alpha(rgb, 0.97f);
+		for (int i = 0; i < 32; i++) {
+			double p = TAU * i / 32, q = TAU * (i + 1) / 32;
+			float pu = (float) Math.cos(p) * r, pv = (float) Math.sin(p) * r;
+			float qu = (float) Math.cos(q) * r, qv = (float) Math.sin(q) * r;
+			quad(hx, hy, hz, color, hx + rx * pu + ux * pv, hy + uy * pv, hz + rz * pu + uz * pv, color,
+					hx + rx * qu + ux * qv, hy + uy * qv, hz + rz * qu + uz * qv, color, hx, hy, hz, color);
+		}
 	}
 
 	private static void box(float x1, float x2, float y1, float y2, float deep, float px, float py, float angle,
@@ -388,15 +552,19 @@ final class KillShapes {
 				int at = sides[k][j];
 				p[j] = v[at];
 				float thin = y1 == 0 && (at & 2) == 0 ? 0.15f : 1;
-				c[j] = alpha(Ui.mix(color, 0xFFFFFF, shade[k]) & 0xFFFFFF, shade[k] * 1.25f * thin);
+				// космический почти тёмный и плотный, чтобы на нём горели звёзды
+				c[j] = look.ghost() == COSMIC
+						? alpha(Ui.mix(color, 0x05021A, 0.85f - shade[k]) & 0xFFFFFF, (0.45f + shade[k]) * thin)
+						: alpha(Ui.mix(color, 0xFFFFFF, shade[k]) & 0xFFFFFF, shade[k] * 1.25f * thin);
 			}
 			quad(p[0][0], p[0][1], p[0][2], c[0], p[1][0], p[1][1], p[1][2], c[1],
 					p[2][0], p[2][1], p[2][2], c[2], p[3][0], p[3][1], p[3][2], c[3]);
 		}
+		if (look.ghost() == COSMIC) stars(x1, x2, y1, y2, deep, px, py, angle, sway);
 		// мягкий светящийся контур
 		if (look.glow() <= 0.01f) return;
 		int[][] edges = {{0, 1}, {2, 3}, {4, 5}, {6, 7}, {0, 2}, {1, 3}, {4, 6}, {5, 7}, {0, 4}, {1, 5}, {2, 6}, {3, 7}};
-		int light = Ui.mix(color, 0xFFFFFF, 0.5f) & 0xFFFFFF;
+		int light = Ui.mix(color, 0xFFFFFF, look.ghost() == COSMIC ? 0.15f : 0.5f) & 0xFFFFFF;
 		for (int[] e : edges) {
 			float[] a = v[e[0]], b = v[e[1]];
 			float a1 = y1 == 0 && (e[0] & 2) == 0 ? 0 : 0.45f * look.glow();
@@ -405,10 +573,24 @@ final class KillShapes {
 		}
 	}
 
-	private static void eye(float x1, float x2, float sway) {
+	/** Мерцающие звёзды внутри части тела. */
+	private static void stars(float x1, float x2, float y1, float y2, float deep, float px, float py, float angle,
+			float sway) {
+		int part = (int) (x1 * 7 + y1 * 31) + 500;
+		for (int i = 0; i < 9; i++) {
+			int n = part * 16 + i;
+			float x = x1 + (x2 - x1) * rand(n, 13), y = y1 + (y2 - y1) * rand(n, 14);
+			float[] p = joint(x, y, deep * (rand(n, 18) * 2 - 1), px, py, angle, sway);
+			float twinkle = 0.35f + 0.65f * (float) Math.abs(Math.sin(flow * 9 + rand(n, 15) * TAU));
+			face(p[0], p[1], p[2]);
+			soft(p[0], p[1], p[2], unit * (0.3f + 0.45f * rand(n, 16)), alpha(i % 3 == 0 ? palette(rand(n, 17)) : 0xFFFFFF, twinkle));
+		}
+	}
+
+	private static void eye(float x1, float x2, float sway, int color) {
 		float[] a = joint(x1, 27.5f, 4.15f, 0, 0, 0, sway), b = joint(x2, 27.5f, 4.15f, 0, 0, 0, sway);
 		float[] c = joint(x2, 28.8f, 4.15f, 0, 0, 0, sway), d = joint(x1, 28.8f, 4.15f, 0, 0, 0, sway);
-		int white = alpha(0xFFFFFF, 0.95f);
+		int white = alpha(color, 0.95f);
 		quad(a[0], a[1], a[2], white, b[0], b[1], b[2], white, c[0], c[1], c[2], white, d[0], d[1], d[2], white);
 	}
 

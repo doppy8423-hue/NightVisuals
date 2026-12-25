@@ -78,6 +78,8 @@ public final class KillEffect {
 	}
 
 	private static long life() {
+		// чёрной дыре нужно ровно три секунды, чтобы успеть всё показать
+		if (Config.INSTANCE.keStyle == KillShapes.BLACK_HOLE) return 3000;
 		return (long) (Math.max(0.5f, Config.INSTANCE.keDuration) * 1000);
 	}
 
@@ -118,13 +120,19 @@ public final class KillEffect {
 			c2 = Config.hex(c.keColorB);
 			c3 = Ui.mix(c1, c2, 0.5f) & 0xFFFFFF;
 		}
-		KillShapes.Look look = new KillShapes.Look(c.keStyle, c.keSize, c.keSpeed,
+		// космический призрак всегда фиолетово-синий, от темы не зависит
+		if (c.keStyle >= KillShapes.GHOST && c.keGhost == KillShapes.COSMIC) {
+			c1 = 0x8A3DFF;
+			c2 = 0x2F6BFF;
+			c3 = 0xB56BFF;
+		}
+		KillShapes.Look look = new KillShapes.Look(c.keStyle, c.keGhost, c.keSize, c.keSpeed,
 				Math.round(c.keCount), c.keGlow, c.keAlpha, c1, c2, c3);
 		for (Fx fx : ACTIVE) {
 			float x = (float) (fx.pos().x - camera.x), y = (float) (fx.pos().y - camera.y), z = (float) (fx.pos().z - camera.z);
 			long age = now - fx.start();
 			KillShapes.draw(buffer, new Matrix4f(base).translate(x, y, z), look, x, y, z,
-					age / (float) life(), age / 1000f, c.keStyle == KillShapes.GHOST ? fx.body() : fx.facing(), fx.seed());
+					age / (float) life(), age / 1000f, c.keStyle >= KillShapes.GHOST ? fx.body() : fx.facing(), fx.seed());
 		}
 	}
 }
