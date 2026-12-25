@@ -191,7 +191,18 @@ public final class Hud {
 		Ui.round(g, x, y, w, h, r, panelColor());
 	}
 
+	private static final java.time.format.DateTimeFormatter CLOCK = java.time.format.DateTimeFormatter.ofPattern("HH:mm");
+
 	private static void render(GuiGraphics g, DeltaTracker delta) {
+		Ui.plain = !Config.INSTANCE.hudFont;
+		try {
+			elements(g);
+		} finally {
+			Ui.plain = false;
+		}
+	}
+
+	private static void elements(GuiGraphics g) {
 		BOUNDS.clear();
 		Minecraft mc = Minecraft.getInstance();
 		if (mc.player == null) return;
@@ -225,7 +236,7 @@ public final class Hud {
 			PlayerInfo info = mc.getConnection().getPlayerInfo(mc.player.getUUID());
 			if (info != null) ping = info.getLatency();
 		}
-		String time = java.time.LocalTime.now().format(java.time.format.DateTimeFormatter.ofPattern("HH:mm"));
+		String time = java.time.LocalTime.now().format(CLOCK);
 		String fps = String.valueOf(mc.getFps());
 		String ms = String.valueOf(ping);
 		String nick = mc.player.getName().getString();

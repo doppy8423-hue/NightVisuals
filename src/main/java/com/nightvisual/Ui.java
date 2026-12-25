@@ -28,8 +28,12 @@ public final class Ui {
 		return styles;
 	}
 
+	/** true, пока рисуется HUD обычным шрифтом игры. */
+	static boolean plain;
+
 	/** Вариант шрифта под текущий масштаб; g == null — обычный масштаб интерфейса. */
 	private static Style pick(Style[] styles, GuiGraphics g) {
+		if (plain) return Style.EMPTY;
 		float pixels = (float) Minecraft.getInstance().getWindow().getGuiScale() * (g == null ? 1 : g.pose().m00());
 		return styles[Math.max(FIRST, Math.min(LAST, Math.round(pixels * 4))) - FIRST];
 	}
@@ -54,11 +58,21 @@ public final class Ui {
 	}
 
 	public static int smallWidth(String text) {
-		return Minecraft.getInstance().font.width(Component.literal(text).setStyle(pick(SMALL, null)));
+		int width = Minecraft.getInstance().font.width(Component.literal(text).setStyle(pick(SMALL, null)));
+		return plain ? (width * 3 + 3) / 4 : width;
 	}
 
 	/** Мелкий текст; y задаётся как верх строки, поэтому поднимаем его относительно базовой линии игры. */
 	public static void small(GuiGraphics g, String text, int x, int y, int color) {
+		if (plain) {
+			// у шрифта игры нет мелкого начертания, поэтому уменьшаем его
+			g.pose().pushMatrix();
+			g.pose().translate(x, y);
+			g.pose().scale(0.75f);
+			g.drawString(Minecraft.getInstance().font, text, 0, 0, color, false);
+			g.pose().popMatrix();
+			return;
+		}
 		g.drawString(Minecraft.getInstance().font, Component.literal(text).setStyle(pick(SMALL, g)), x, y - 2, color, false);
 	}
 
@@ -118,7 +132,8 @@ public final class Ui {
 		g.pose().pushMatrix();
 		g.pose().scale(1f / scale);
 		int from = px + r, to = px + pw - r;
-		int step = Math.max(2, Math.round(scale * 2));
+		// крупнее шаг перехода — меньше прямоугольников каждый кадр
+		int step = Math.max(4, Math.round(scale * 4));
 		for (int i = from; i < to; i += step) {
 			int end = Math.min(to, i + step);
 			g.fill(i, py, end, py + ph, mix(left, right, ((i + end) / 2f - from) / Math.max(1, to - from)));

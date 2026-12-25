@@ -229,6 +229,7 @@ public class ClickGui extends Screen {
 			NightTitle.useVanilla = false;
 		});
 		add(INTERFACE, "Интро при входе", "Join intro", () -> c.intro, () -> c.intro = !c.intro);
+		add(INTERFACE, "Свой шрифт на HUD", "Custom HUD font", () -> c.hudFont, () -> c.hudFont = !c.hudFont);
 		add(INTERFACE, "Редактировать HUD", "Edit HUD", null, () -> Minecraft.getInstance().setScreen(new HudEditor()));
 		add(INTERFACE, "Сбросить HUD", "Reset HUD", null, () -> {
 			c.positions.clear();
@@ -350,7 +351,7 @@ public class ClickGui extends Screen {
 				new String[]{"Neon", "Double wave", "Text", "Snow", "Crystal", "Energy", "Vortex", "Runes"},
 				() -> c.jcnStyle, v -> c.jcnStyle = v);
 		toggle(fresh, "Цвет темы (Theme Sync)", "Theme Sync", () -> c.jcnThemeSync, () -> c.jcnThemeSync = !c.jcnThemeSync);
-		toggle(fresh, "Ровный круг (не лезть на блоки)", "Flat ring", () -> c.jcnFlat, () -> c.jcnFlat = !c.jcnFlat);
+		toggle(fresh, "Ровный круг (не лезть на блоки)", "Flat ring", () -> c.jcnFlatRing, () -> c.jcnFlatRing = !c.jcnFlatRing);
 		fresh.hex = only(() -> !c.jcnThemeSync, new Hex(() -> c.jcnColor, v -> c.jcnColor = v));
 		// короткие подписи на карточках
 		describe("Target ESP", "Подсветка твоей цели", "Highlights your target");
@@ -819,7 +820,7 @@ public class ClickGui extends Screen {
 		if (mc.player != null) Hud.face(g, mc.player, 11, H - 28, 18);
 		else Ui.logo(g, 11, H - 28, 18);
 		Ui.title(g, fit(mc.getUser().getName(), SIDE - 42), 34, H - 29, 0xFFF2F2F7);
-		small(g, "Night Visual 3.9.2", 34, H - 17, SIDE - 42, 0xFF6F6F82);
+		small(g, "Night Visual 3.9.4", 34, H - 17, SIDE - 42, 0xFF6F6F82);
 	}
 
 	private void header(GuiGraphics g, int mouseX, int mouseY, float delta, int accent) {

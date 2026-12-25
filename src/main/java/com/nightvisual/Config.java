@@ -90,7 +90,9 @@ public class Config {
 	public float jcnAlpha = 0.9f;
 	public boolean jcnThemeSync = true;
 	public String jcnColor = "#8A5CFF";
-	public boolean jcnFlat = true;
+	public boolean jcnFlatRing = false;
+	/** Свой шрифт на HUD; выключен — обычный шрифт игры, он легче для слабых ПК. */
+	public boolean hudFont = false;
 	// Shader Sky
 	public boolean shaderSky = false;
 	public int ssPreset = 0;

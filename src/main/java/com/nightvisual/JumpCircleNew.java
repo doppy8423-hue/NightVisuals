@@ -94,7 +94,7 @@ public final class JumpCircleNew {
 			float[][] paths = new float[DIRS][];
 			for (int i = 0; i < DIRS; i++) {
 				paths[i] = SurfaceWalker.walk(world, x, y, z, TAU * i / DIRS, radius * 1.3 + 0.3);
-				if (Config.INSTANCE.jcnFlat) paths[i] = floorOnly(paths[i]);
+				if (Config.INSTANCE.jcnFlatRing) paths[i] = floorOnly(paths[i]);
 			}
 			if (RINGS.size() >= 4) RINGS.remove(0);
 			RINGS.add(new Ring(new Vec3(x, y, z), paths, radius, now, now * 31));
