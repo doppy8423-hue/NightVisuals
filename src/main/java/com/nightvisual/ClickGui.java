@@ -350,6 +350,7 @@ public class ClickGui extends Screen {
 				new String[]{"Neon", "Double wave", "Text", "Snow", "Crystal", "Energy", "Vortex", "Runes"},
 				() -> c.jcnStyle, v -> c.jcnStyle = v);
 		toggle(fresh, "Цвет темы (Theme Sync)", "Theme Sync", () -> c.jcnThemeSync, () -> c.jcnThemeSync = !c.jcnThemeSync);
+		toggle(fresh, "Ровный круг (не лезть на блоки)", "Flat ring", () -> c.jcnFlat, () -> c.jcnFlat = !c.jcnFlat);
 		fresh.hex = only(() -> !c.jcnThemeSync, new Hex(() -> c.jcnColor, v -> c.jcnColor = v));
 		// короткие подписи на карточках
 		describe("Target ESP", "Подсветка твоей цели", "Highlights your target");
@@ -554,7 +555,10 @@ public class ClickGui extends Screen {
 	/** Размер меню из настроек, но не больше, чем влезает в экран. */
 	private void fitScale() {
 		float fit = Math.min((width - 8f) / W, (height - 8f) / H);
-		scale = Math.min(Config.INSTANCE.menuScale, fit);
+		float wanted = Math.min(Config.INSTANCE.menuScale, fit);
+		float snapped = Ui.snap(wanted);
+		// округляем только вниз, чтобы меню не вылезло за экран
+		scale = snapped <= fit ? snapped : snapped - 0.25f / (float) minecraft.getWindow().getGuiScale();
 	}
 
 	/** Плавность: быстро в начале, мягко в конце. */
@@ -815,7 +819,7 @@ public class ClickGui extends Screen {
 		if (mc.player != null) Hud.face(g, mc.player, 11, H - 28, 18);
 		else Ui.logo(g, 11, H - 28, 18);
 		Ui.title(g, fit(mc.getUser().getName(), SIDE - 42), 34, H - 29, 0xFFF2F2F7);
-		small(g, "Night Visual 3.9", 34, H - 17, SIDE - 42, 0xFF6F6F82);
+		small(g, "Night Visual 3.9.2", 34, H - 17, SIDE - 42, 0xFF6F6F82);
 	}
 
 	private void header(GuiGraphics g, int mouseX, int mouseY, float delta, int accent) {

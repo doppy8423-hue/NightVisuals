@@ -5,46 +5,65 @@ import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.FontDescription;
+import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.network.chat.Style;
 import net.minecraft.resources.Identifier;
+
+import java.util.function.IntUnaryOperator;
 
 /** Свой шрифт и гладкие закруглённые прямоугольники. */
 public final class Ui {
 	private static final Identifier CIRCLE = NightVisual.id("textures/circle.png");
-	private static final Style FONT = Style.EMPTY.withFont(new FontDescription.Resource(NightVisual.id("ui")));
-
+	// шрифт чёткий, только когда создан ровно под размер на экране,
+	// поэтому для каждого размера (с шагом 0.25 пикселя) есть свой вариант
+	private static final int FIRST = 4, LAST = 16;
 	// три начертания одного шрифта: обычный, заголовки и мелкий (своим размером, а не сжатием)
-	private static final Style TITLE = Style.EMPTY.withFont(new FontDescription.Resource(NightVisual.id("ui_title")));
-	private static final Style SMALL = Style.EMPTY.withFont(new FontDescription.Resource(NightVisual.id("ui_small")));
+	private static final Style[] FONT = styles("ui"), TITLE = styles("ui_title"), SMALL = styles("ui_small");
+
+	private static Style[] styles(String name) {
+		Style[] styles = new Style[LAST - FIRST + 1];
+		for (int q = FIRST; q <= LAST; q++) {
+			styles[q - FIRST] = Style.EMPTY.withFont(new FontDescription.Resource(NightVisual.id(name + "_" + q)));
+		}
+		return styles;
+	}
+
+	/** Вариант шрифта под текущий масштаб; g == null — обычный масштаб интерфейса. */
+	private static Style pick(Style[] styles, GuiGraphics g) {
+		float pixels = (float) Minecraft.getInstance().getWindow().getGuiScale() * (g == null ? 1 : g.pose().m00());
+		return styles[Math.max(FIRST, Math.min(LAST, Math.round(pixels * 4))) - FIRST];
+	}
+
+	/** Ближайший масштаб, при котором буквы ложатся пиксель в пиксель. */
+	public static float snap(float scale) {
+		float gui = (float) Minecraft.getInstance().getWindow().getGuiScale();
+		return Math.round(scale * gui * 4) / (gui * 4);
+	}
 
 	public static int titleWidth(String text) {
-		return Minecraft.getInstance().font.width(Component.literal(text).setStyle(TITLE));
+		return Minecraft.getInstance().font.width(Component.literal(text).setStyle(pick(TITLE, null)));
 	}
 
 	public static void title(GuiGraphics g, String text, int x, int y, int color) {
-		g.drawString(Minecraft.getInstance().font, Component.literal(text).setStyle(TITLE), x, y, color, false);
+		g.drawString(Minecraft.getInstance().font, Component.literal(text).setStyle(pick(TITLE, g)), x, y, color, false);
 	}
 
 	public static void titleGradient(GuiGraphics g, String text, int x, int y, int left, int right) {
-		int at = x;
-		for (int i = 0; i < text.length(); i++) {
-			String letter = text.substring(i, i + 1);
-			title(g, letter, at, y, mix(left, right, i / (float) Math.max(1, text.length() - 1)));
-			at += titleWidth(letter);
-		}
+		letters(g, pick(TITLE, g), "", text, x, y, left,
+				i -> mix(left, right, i / (float) Math.max(1, text.length() - 1)));
 	}
 
 	public static int smallWidth(String text) {
-		return Minecraft.getInstance().font.width(Component.literal(text).setStyle(SMALL));
+		return Minecraft.getInstance().font.width(Component.literal(text).setStyle(pick(SMALL, null)));
 	}
 
 	/** Мелкий текст; y задаётся как верх строки, поэтому поднимаем его относительно базовой линии игры. */
 	public static void small(GuiGraphics g, String text, int x, int y, int color) {
-		g.drawString(Minecraft.getInstance().font, Component.literal(text).setStyle(SMALL), x, y - 2, color, false);
+		g.drawString(Minecraft.getInstance().font, Component.literal(text).setStyle(pick(SMALL, g)), x, y - 2, color, false);
 	}
 
 	public static Component styled(String text) {
-		return Component.literal(text).setStyle(FONT);
+		return Component.literal(text).setStyle(pick(FONT, null));
 	}
 
 	public static int width(String text) {
@@ -52,7 +71,18 @@ public final class Ui {
 	}
 
 	public static void text(GuiGraphics g, String text, int x, int y, int color) {
-		g.drawString(Minecraft.getInstance().font, styled(text), x, y, color, false);
+		g.drawString(Minecraft.getInstance().font, Component.literal(text).setStyle(pick(FONT, g)), x, y, color, false);
+	}
+
+	/** Разноцветное слово одной строкой: расстояния между буквами считает сам шрифт, без щелей. */
+	private static void letters(GuiGraphics g, Style style, String plain, String colored, int x, int y,
+			int base, IntUnaryOperator color) {
+		MutableComponent line = Component.empty();
+		if (!plain.isEmpty()) line.append(Component.literal(plain).setStyle(style));
+		for (int i = 0; i < colored.length(); i++) {
+			line.append(Component.literal(colored.substring(i, i + 1)).setStyle(style.withColor(color.applyAsInt(i) & 0xFFFFFF)));
+		}
+		g.drawString(Minecraft.getInstance().font, line, x, y, base, false);
 	}
 
 	/** Рисуется в настоящих пикселях экрана, поэтому края ровные при любом масштабе GUI. */
@@ -106,22 +136,18 @@ public final class Ui {
 
 	/** Текст, буквы которого переходят из одного цвета в другой. */
 	public static void gradientText(GuiGraphics g, String text, int x, int y, int left, int right) {
-		int at = x;
-		for (int i = 0; i < text.length(); i++) {
-			String letter = text.substring(i, i + 1);
-			text(g, letter, at, y, mix(left, right, i / (float) Math.max(1, text.length() - 1)));
-			at += width(letter);
-		}
+		letters(g, pick(FONT, g), "", text, x, y, left,
+				i -> mix(left, right, i / (float) Math.max(1, text.length() - 1)));
 	}
 
 	/** Текст, по которому всё время бежит перелив цветов темы с бликом. */
 	public static void flowText(GuiGraphics g, String text, int x, int y) {
-		int at = x;
-		for (int i = 0; i < text.length(); i++) {
-			String letter = text.substring(i, i + 1);
-			text(g, letter, at, y, 0xFF000000 | Themes.shimmer(i * 0.09f));
-			at += width(letter);
-		}
+		flowText(g, "", text, x, y, 0xFFFFFFFF);
+	}
+
+	/** Обычное начало и переливающееся продолжение одного слова. */
+	public static void flowText(GuiGraphics g, String plain, String flowing, int x, int y, int plainColor) {
+		letters(g, pick(FONT, g), plain, flowing, x, y, plainColor, i -> Themes.shimmer(i * 0.09f));
 	}
 
 	private static void corner(GuiGraphics g, int x, int y, int r, int u, int v, int color) {

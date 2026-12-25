@@ -94,11 +94,19 @@ public final class JumpCircleNew {
 			float[][] paths = new float[DIRS][];
 			for (int i = 0; i < DIRS; i++) {
 				paths[i] = SurfaceWalker.walk(world, x, y, z, TAU * i / DIRS, radius * 1.3 + 0.3);
+				if (Config.INSTANCE.jcnFlat) paths[i] = floorOnly(paths[i]);
 			}
 			if (RINGS.size() >= 4) RINGS.remove(0);
 			RINGS.add(new Ring(new Vec3(x, y, z), paths, radius, now, now * 31));
 			return;
 		}
+	}
+
+	/** Обрезает путь там, где он уходит с ровного пола: кольцо остаётся плоским. */
+	private static float[] floorOnly(float[] path) {
+		int n = 1;
+		while (n < path.length / 6 && path[n * 6 + 4] > 0.5f && Math.abs(path[n * 6 + 1]) < 0.001f) n++;
+		return java.util.Arrays.copyOf(path, n * 6);
 	}
 
 	/** base — матрица до сдвига на камеру: так точки не теряют точность далеко от нуля мира. */

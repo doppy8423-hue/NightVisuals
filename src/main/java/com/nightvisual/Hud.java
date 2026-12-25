@@ -133,7 +133,7 @@ public final class Hud {
 	/** Размер элемента: общий ползунок, умноженный на свой размер (колесо мыши). */
 	private static float scale(String id) {
 		float s = Config.INSTANCE.hudScale * Config.INSTANCE.sizes.getOrDefault(id, 1f);
-		return Math.max(0.4f, Math.min(2f, s));
+		return Ui.snap(Math.max(0.4f, Math.min(2f, s)));
 	}
 
 	/** Колесо мыши над элементом меняет его размер. */
@@ -230,12 +230,12 @@ public final class Hud {
 		String ms = String.valueOf(ping);
 		String nick = mc.player.getName().getString();
 
-		// ширина чисел округляется, чтобы панель не дёргалась
+		// под числа сразу берётся место на три цифры, чтобы панель не меняла ширину
 		int brand = Ui.width("NightVisual");
 		int timeW = 12 + Ui.width(time);
-		int fpsW = 12 + (Ui.width(fps + "fps") + 7) / 8 * 8;
-		int msW = 12 + (Ui.width(ms + "ms") + 7) / 8 * 8;
-		int nickW = 20 + Math.max(Ui.width(nick), Ui.width("Night Team"));
+		int fpsW = 12 + Math.max(Ui.width(fps + "fps"), Ui.width("000fps"));
+		int msW = 12 + Math.max(Ui.width(ms + "ms"), Ui.width("000ms"));
+		int nickW = 20 + Math.max(Ui.width(nick), Ui.smallWidth("Night Team"));
 		int w = 30 + brand + timeW + fpsW + msW + nickW + 4 * 13 + 10;
 
 		begin(g, "bar", w, 22, (g.guiWidth() - scaled(w, "bar")) / 2, 5);
@@ -245,8 +245,7 @@ public final class Hud {
 
 		Ui.logo(g, x + 8, y + 4, 14);
 		int cx = x + 30;
-		Ui.text(g, "Night", cx, y + 7, TEXT);
-		Ui.flowText(g, "Visual", cx + Ui.width("Night"), y + 7);
+		Ui.flowText(g, "Night", "Visual", cx, y + 7, TEXT);
 		cx = separator(g, cx + brand, y);
 
 		// часы
@@ -273,16 +272,8 @@ public final class Hud {
 		cx = separator(g, cx + msW, y);
 
 		face(g, mc.player, cx, y + 3, 16);
-		g.pose().pushMatrix();
-		g.pose().translate(cx + 20, y + 4);
-		g.pose().scale(0.9f);
-		Ui.text(g, nick, 0, 0, TEXT);
-		g.pose().popMatrix();
-		g.pose().pushMatrix();
-		g.pose().translate(cx + 20, y + 13);
-		g.pose().scale(0.7f);
-		Ui.text(g, "Night Team", 0, 0, DIM);
-		g.pose().popMatrix();
+		Ui.text(g, nick, cx + 20, y + 3, TEXT);
+		Ui.small(g, "Night Team", cx + 20, y + 15, DIM);
 		end(g);
 	}
 
@@ -313,7 +304,8 @@ public final class Hud {
 			}
 			if (any || editing) w = Math.max(w, Ui.width(Lang.t("Эффекты", "Effects")) + 14);
 		}
-		return w;
+		// ширина растёт ступеньками, а не на каждую цифру
+		return (w + 7) / 8 * 8;
 	}
 
 	private static String position(Minecraft mc) {
@@ -386,11 +378,7 @@ public final class Hud {
 			float left = 1f - stack.getDamageValue() / (float) stack.getMaxDamage();
 			String label = Math.round(left * 100) + "%";
 			int color = left > 0.5f ? 0xFF7CFFB0 : left > 0.25f ? 0xFFFFC233 : 0xFFFF4D6D;
-			g.pose().pushMatrix();
-			g.pose().translate(ix + 8, 20);
-			g.pose().scale(0.65f);
-			Ui.text(g, label, -Ui.width(label) / 2, 0, color);
-			g.pose().popMatrix();
+			Ui.small(g, label, ix + 8 - Ui.smallWidth(label) / 2, 22, color);
 		}
 		end(g);
 	}

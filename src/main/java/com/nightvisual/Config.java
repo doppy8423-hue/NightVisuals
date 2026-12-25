@@ -90,6 +90,7 @@ public class Config {
 	public float jcnAlpha = 0.9f;
 	public boolean jcnThemeSync = true;
 	public String jcnColor = "#8A5CFF";
+	public boolean jcnFlat = true;
 	// Shader Sky
 	public boolean shaderSky = false;
 	public int ssPreset = 0;

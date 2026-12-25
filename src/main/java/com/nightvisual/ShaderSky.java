@@ -4,26 +4,22 @@ import com.mojang.blaze3d.buffers.GpuBuffer;
 import com.mojang.blaze3d.buffers.GpuBufferSlice;
 import com.mojang.blaze3d.pipeline.RenderPipeline;
 import com.mojang.blaze3d.platform.DepthTestFunction;
-import com.mojang.blaze3d.systems.CommandEncoder;
 import com.mojang.blaze3d.systems.RenderPass;
 import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.vertex.BufferBuilder;
 import com.mojang.blaze3d.vertex.ByteBufferBuilder;
 import com.mojang.blaze3d.vertex.MeshData;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.renderer.MappableRingBuffer;
 import net.minecraft.client.renderer.RenderPipelines;
-import net.minecraft.client.renderer.rendertype.RenderType;
 import org.joml.Matrix4f;
 import org.joml.Vector3f;
 import org.joml.Vector4f;
-import org.lwjgl.system.MemoryUtil;
 
 import java.util.OptionalDouble;
 import java.util.OptionalInt;
 
 /**
- * Shader Sky: куб вокруг камеры на самой дальней глубине, цвет считает свой шейдер.
+ * Shader Sky: купол вокруг камеры на самой дальней глубине, цвет считает свой шейдер.
  * Настройки передаются через стандартный блок DynamicTransforms.
  */
 public final class ShaderSky {
@@ -35,8 +31,10 @@ public final class ShaderSky {
 	private static final int AURORA = 3;
 
 	private static RenderPipeline pipeline;
-	private static ByteBufferBuilder allocator;
-	private static MappableRingBuffer vertexBuffer;
+	/** Купол строится один раз и лежит в видеопамяти. */
+	private static GpuBuffer vertexBuffer;
+	private static int indexCount;
+	private static final int AROUND = 128, UP = 48;
 
 	// цвета и пресет меняются плавно
 	private static final float[] shown = new float[9];
@@ -134,26 +132,24 @@ public final class ShaderSky {
 					.withDepthWrite(false)
 					.withCull(false)
 					.build());
-			allocator = new ByteBufferBuilder(RenderType.SMALL_BUFFER_SIZE);
 		}
 
-		BufferBuilder builder = new BufferBuilder(allocator, pipeline.getVertexFormatMode(), pipeline.getVertexFormat());
-		cube(builder);
-		try (MeshData mesh = builder.buildOrThrow()) {
-			int size = mesh.drawState().vertexCount() * mesh.drawState().format().getVertexSize();
-			if (vertexBuffer == null) {
-				vertexBuffer = new MappableRingBuffer(() -> "nightvisual sky", GpuBuffer.USAGE_VERTEX | GpuBuffer.USAGE_MAP_WRITE, size);
-			}
-			CommandEncoder encoder = RenderSystem.getDevice().createCommandEncoder();
-			try (GpuBuffer.MappedView view = encoder.mapBuffer(vertexBuffer.currentBuffer().slice(0, mesh.vertexBuffer().remaining()), false, true)) {
-				MemoryUtil.memCopy(mesh.vertexBuffer(), view.data());
-			}
-			submit(mc, mesh.drawState().indexCount());
-		}
-		vertexBuffer.rotate();
+		if (vertexBuffer == null) build();
+		submit(mc);
 	}
 
-	private static void submit(Minecraft mc, int indexCount) {
+	private static void build() {
+		try (ByteBufferBuilder allocator = new ByteBufferBuilder(AROUND * UP * 4 * 16)) {
+			BufferBuilder builder = new BufferBuilder(allocator, pipeline.getVertexFormatMode(), pipeline.getVertexFormat());
+			dome(builder);
+			try (MeshData mesh = builder.buildOrThrow()) {
+				indexCount = mesh.drawState().indexCount();
+				vertexBuffer = RenderSystem.getDevice().createBuffer(() -> "nightvisual sky", GpuBuffer.USAGE_VERTEX, mesh.vertexBuffer());
+			}
+		}
+	}
+
+	private static void submit(Minecraft mc) {
 		Config c = Config.INSTANCE;
 		RenderSystem.AutoStorageIndexBuffer indices = RenderSystem.getSequentialBuffer(pipeline.getVertexFormatMode());
 		GpuBuffer index = indices.getBuffer(indexCount);
@@ -171,21 +167,30 @@ public final class ShaderSky {
 			pass.setPipeline(pipeline);
 			RenderSystem.bindDefaultUniforms(pass);
 			pass.setUniform("DynamicTransforms", uniforms);
-			pass.setVertexBuffer(0, vertexBuffer.currentBuffer());
+			pass.setVertexBuffer(0, vertexBuffer);
 			pass.setIndexBuffer(index, indices.type());
 			pass.drawIndexed(0, 0, indexCount, 1);
 		}
 	}
 
-	/** Куб 20×20×20 вокруг камеры: направление на точку шейдер берёт из её координат. */
-	private static void cube(BufferBuilder b) {
-		float s = 10;
-		float[][][] faces = {
-				{{-s, -s, -s}, {s, -s, -s}, {s, s, -s}, {-s, s, -s}}, {{-s, -s, s}, {s, -s, s}, {s, s, s}, {-s, s, s}},
-				{{-s, -s, -s}, {-s, -s, s}, {-s, s, s}, {-s, s, -s}}, {{s, -s, -s}, {s, -s, s}, {s, s, s}, {s, s, -s}},
-				{{-s, s, -s}, {s, s, -s}, {s, s, s}, {-s, s, s}}, {{-s, -s, -s}, {s, -s, -s}, {s, -s, s}, {-s, -s, s}}};
-		for (float[][] face : faces) {
-			for (float[] v : face) b.addVertex(v[0], v[1], v[2]).setColor(0xFFFFFFFF);
+	/** Шар радиусом 10 вокруг камеры: цвет шейдер считает в его вершинах. */
+	private static void dome(BufferBuilder b) {
+		for (int y = 0; y < UP; y++) {
+			for (int x = 0; x < AROUND; x++) {
+				point(b, x, y);
+				point(b, x + 1, y);
+				point(b, x + 1, y + 1);
+				point(b, x, y + 1);
+			}
 		}
+	}
+
+	private static void point(BufferBuilder b, int x, int y) {
+		double turn = Math.PI * 2 * (x % AROUND) / AROUND;
+		// у горизонта кольца гуще: там облака и сияние
+		double t = y * 2.0 / UP - 1;
+		double lift = Math.PI / 2 * Math.signum(t) * Math.pow(Math.abs(t), 1.35);
+		float r = (float) (10 * Math.cos(lift));
+		b.addVertex(r * (float) Math.cos(turn), (float) (10 * Math.sin(lift)), r * (float) Math.sin(turn)).setColor(0xFFFFFFFF);
 	}
 }
