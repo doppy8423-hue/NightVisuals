@@ -63,7 +63,9 @@ public final class JumpCircleNew {
 	}
 
 	private static long life() {
-		return (long) (1600 / Math.max(0.3f, Config.INSTANCE.jcnSpeed));
+		// ледяные рисунки держатся дольше, чтобы их успеть рассмотреть
+		float base = Config.INSTANCE.jcnStyle >= 8 ? 2600 : 1600;
+		return (long) (base / Math.max(0.3f, Config.INSTANCE.jcnSpeed));
 	}
 
 	private static SurfaceWalker.Solid world(ClientLevel level) {
@@ -144,6 +146,9 @@ public final class JumpCircleNew {
 				case 5 -> energy(radius, time);
 				case 6 -> vortex(radius, time);
 				case 7 -> rune(radius, time);
+				case 8 -> IceShapes.frost(ICE, ice(), r.radius() * 0.65f, 1 - (float) Math.pow(1 - Math.min(1, t * 2.6f), 3),
+						time * 0.25);
+				case 9 -> IceShapes.rose(ICE, ice(), r.radius() * 0.45f, Math.min(1, t * 2.2f), time * 0.3);
 				default -> neon(radius);
 			}
 		}
@@ -281,6 +286,31 @@ public final class JumpCircleNew {
 			shard(a, r * 0.57f, 0.03f, 0.08f, Ui.mix(palette(a), 0xFFFFFF, 0.35f));
 		}
 		halo(r, 0.4f);
+	}
+
+	// ---------- лёд ----------
+
+	private static final IceShapes.Sink ICE = new IceShapes.Sink() {
+		@Override
+		public void line(float u1, float v1, float u2, float v2, float half, int color) {
+			JumpCircleNew.line(u1, v1, u2, v2, half, color);
+		}
+
+		@Override
+		public void quad(float[] a, float[] b, float[] c, float[] d, int ca, int cb, int cc, int cd) {
+			JumpCircleNew.quad(up(a), up(b), up(c), up(d), ca, cb, cc, cd);
+		}
+
+		private float[] up(float[] p) {
+			return new float[]{p[0], p[1], p[2], 0, 1, 0};
+		}
+	};
+
+	/** Голубой лёд, как на образце, или цвета темы / свой цвет. */
+	private static IceShapes.Look ice() {
+		if (Config.INSTANCE.jcnIce) return new IceShapes.Look(0x2474DB, 0x8CCBFA, 0xF2FBFF, fade, glow);
+		return new IceShapes.Look(c1 & 0xFFFFFF, Ui.mix(c2, 0xFFFFFF, 0.35f) & 0xFFFFFF,
+				Ui.mix(c1, 0xFFFFFF, 0.85f) & 0xFFFFFF, fade, glow);
 	}
 
 	// ---------- цвета темы ----------

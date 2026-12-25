@@ -168,6 +168,11 @@ public class ClickGui extends Screen {
 		add(EFFECTS, "Трейл", "Trail", () -> c.trail, () -> c.trail = !c.trail,
 				new Slider("Высота", "Height", 0.2f, 1.5f, () -> c.trailHeight, v -> c.trailHeight = v),
 				new Slider("Время", "Time", 0.2f, 2, () -> c.trailTime, v -> c.trailTime = v));
+		Module copies = add(EFFECTS, "Trails New", "Trails New", () -> c.trailNew, () -> c.trailNew = !c.trailNew,
+				new Slider("Расстояние", "Spacing", 0.6f, 3, () -> c.tnSpace, v -> c.tnSpace = v),
+				new Slider("Время", "Time", 0.5f, 3, () -> c.tnTime, v -> c.tnTime = v),
+				new Slider("Прозрачность", "Opacity", 0.2f, 1, () -> c.tnAlpha, v -> c.tnAlpha = v));
+		toggle(copies, "Голубой (как на фото)", "Blue", () -> c.tnIce, () -> c.tnIce = !c.tnIce);
 		add(EFFECTS, "Светлячки", "Fireflies", () -> c.fireflies, () -> c.fireflies = !c.fireflies);
 		add(WORLD, "Gamma", "Gamma", () -> c.gamma, () -> c.gamma = !c.gamma);
 
@@ -347,11 +352,12 @@ public class ClickGui extends Screen {
 				new Slider("Размер", "Size", 0.6f, 3, () -> c.jcnSize, v -> c.jcnSize = v),
 				new Slider("Прозрачность", "Opacity", 0.2f, 1, () -> c.jcnAlpha, v -> c.jcnAlpha = v));
 		choice(fresh, "Эффект", "Effect",
-				new String[]{"Неон", "Двойная волна", "Надпись", "Снег", "Кристаллы", "Энергия", "Воронка", "Руны"},
-				new String[]{"Neon", "Double wave", "Text", "Snow", "Crystal", "Energy", "Vortex", "Runes"},
+				new String[]{"Неон", "Двойная волна", "Надпись", "Снег", "Кристаллы", "Энергия", "Воронка", "Руны", "Frost", "Ice Rose"},
+				new String[]{"Neon", "Double wave", "Text", "Snow", "Crystal", "Energy", "Vortex", "Runes", "Frost", "Ice Rose"},
 				() -> c.jcnStyle, v -> c.jcnStyle = v);
 		toggle(fresh, "Цвет темы (Theme Sync)", "Theme Sync", () -> c.jcnThemeSync, () -> c.jcnThemeSync = !c.jcnThemeSync);
 		toggle(fresh, "Ровный круг (не лезть на блоки)", "Flat ring", () -> c.jcnFlatRing, () -> c.jcnFlatRing = !c.jcnFlatRing);
+		toggle(fresh, "Лёд голубой (Frost, Ice Rose)", "Blue ice", () -> c.jcnIce, () -> c.jcnIce = !c.jcnIce);
 		fresh.hex = only(() -> !c.jcnThemeSync, new Hex(() -> c.jcnColor, v -> c.jcnColor = v));
 		Module kill = add(VISUALS, "Kill Effect", "Kill Effect", () -> c.killEffect, () -> c.killEffect = !c.killEffect,
 				new Slider("Размер", "Size", 0.5f, 2, () -> c.keSize, v -> c.keSize = v),
@@ -360,7 +366,8 @@ public class ClickGui extends Screen {
 				new Slider("Свечение", "Glow", 0, 1, () -> c.keGlow, v -> c.keGlow = v),
 				new Slider("Длительность (сек)", "Duration (s)", 0.5f, 5, () -> c.keDuration, v -> c.keDuration = v),
 				new Slider("Прозрачность", "Opacity", 0.2f, 1, () -> c.keAlpha, v -> c.keAlpha = v));
-		choice(kill, "Эффект", "Effect", KillShapes.NAMES, KillShapes.NAMES, () -> c.keStyle, v -> c.keStyle = v);
+		choice(kill, "Эффект", "Effect", KillShapes.NAMES, KillShapes.NAMES,
+				() -> Math.max(0, KillShapes.menuIndex(c.keStyle)), v -> c.keStyle = KillShapes.STYLES[v]);
 		String[] ghostRu = {"Призрак: Цветной", "Призрак: Белый", "Призрак: Космо"};
 		String[] ghostEn = {"Ghost: Colored", "Ghost: White", "Ghost: Cosmic"};
 		for (int i = 0; i < ghostRu.length; i++) {
@@ -393,6 +400,7 @@ public class ClickGui extends Screen {
 		describe("Jump Circle New", "Круг по блокам", "Ring that follows blocks");
 		describe("Jump Circle Old", "Круг под прыжком", "Ring under a jump");
 		describe("Trail", "Виден от 3 лица", "Third person only");
+		describe("Trails New", "Копии позади, от 3 лица", "Afterimages, third person");
 		describe("Fireflies", "Огоньки вокруг тебя", "Glowing dots around");
 		describe("Gamma", "Светло в темноте", "Fullbright");
 		describe("Hitboxes", "Свой вид хитбоксов", "Custom hitbox look");
@@ -533,7 +541,7 @@ public class ClickGui extends Screen {
 		Config c = Config.INSTANCE;
 		c.optimization = true;
 		c.noParticles = c.noBreakParticles = c.noWeather = c.noClouds = c.noStands = true;
-		c.trail = c.fireflies = c.hitParticles = false;
+		c.trail = c.trailNew = c.fireflies = c.hitParticles = false;
 		Minecraft mc = Minecraft.getInstance();
 		mc.options.entityShadows().set(false);
 		mc.options.renderDistance().set(6);
@@ -840,7 +848,7 @@ public class ClickGui extends Screen {
 		if (mc.player != null) Hud.face(g, mc.player, 11, H - 28, 18);
 		else Ui.logo(g, 11, H - 28, 18);
 		Ui.title(g, fit(mc.getUser().getName(), SIDE - 42), 34, H - 29, 0xFFF2F2F7);
-		small(g, "Night Visual 3.11.2", 34, H - 17, SIDE - 42, 0xFF6F6F82);
+		small(g, "Night Visual 3.13.1", 34, H - 17, SIDE - 42, 0xFF6F6F82);
 	}
 
 	private void header(GuiGraphics g, int mouseX, int mouseY, float delta, int accent) {

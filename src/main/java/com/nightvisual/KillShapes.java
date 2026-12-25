@@ -8,12 +8,21 @@ import org.joml.Matrix4f;
  * из номера и времени, поэтому зависнуть им негде.
  */
 final class KillShapes {
-	static final String[] NAMES = {"Soul Explosion", "Butterflies", "Portal", "Lightning",
-			"Crystal Burst", "Energy Ring", "Purple Smoke", "Hearts", "Ghost", "Black Hole", "Knees Fall"};
+	/** Эффекты в меню. STYLES — их номера в сохранённых настройках, поэтому они не меняются. */
+	static final String[] NAMES = {"Portal", "Lightning", "Energy Ring", "Ghost", "Black Hole", "Knees Fall"};
+	static final int[] STYLES = {2, 3, 5, 8, 9, 10};
 	static final int GHOST = 8, BLACK_HOLE = 9, FALL = 10;
 	/** Виды призрака. */
 	static final int TINTED = 0, WHITE = 1, COSMIC = 2;
 	private static final double TAU = Math.PI * 2;
+
+	/** Место эффекта в меню; у убранного эффекта из старых настроек — -1. */
+	static int menuIndex(int style) {
+		for (int i = 0; i < STYLES.length; i++) {
+			if (STYLES[i] == style) return i;
+		}
+		return -1;
+	}
 
 	/** Настройки и цвета одного кадра. */
 	record Look(int style, int ghost, float size, float speed, int count, float glow, float alpha, int c1, int c2, int c3) {}
@@ -45,16 +54,11 @@ final class KillShapes {
 		flow = seconds * 0.35f;
 		float s = seconds * look.speed();
 		switch (look.style()) {
-			case 1 -> butterflies(s);
 			case 2 -> portal(s, life, facing);
 			case 3 -> lightning(s, seconds);
-			case 4 -> crystals(s);
 			case 5 -> ring(s);
-			case 6 -> smoke(s);
-			case 7 -> hearts(s);
-			case GHOST -> ghost(s, life, facing);
 			case BLACK_HOLE -> blackHole(s, life, facing);
-			default -> souls(s);
+			default -> ghost(s, life, facing);
 		}
 		out = null;
 		m = null;
@@ -62,50 +66,7 @@ final class KillShapes {
 
 	// ---------- варианты ----------
 
-	private static void souls(float s) {
-		float size = look.size();
-		float flash = (float) Math.exp(-s * 5);
-		dot(0, 1, 0, size * (0.3f + 0.9f * flash), white(0), flash * 0.8f);
-		for (int i = 0; i < look.count(); i++) {
-			double angle = rand(i, 1) * TAU;
-			float up = rand(i, 2) * 2 - 0.7f;
-			float flat = (float) Math.sqrt(Math.max(0, 1 - Math.min(1, up * up)));
-			float reach = size * (0.6f + 1.3f * rand(i, 3));
-			float dx = (float) Math.cos(angle) * flat, dz = (float) Math.sin(angle) * flat;
-			float now = reach * (1 - (float) Math.exp(-s * 3));
-			float before = reach * (1 - (float) Math.exp(-Math.max(0, s - 0.09f) * 3));
-			float rise = s * 0.35f * (0.5f + rand(i, 4));
-			// каждая третья душа белая
-			int color = i % 3 == 0 ? white(i) : palette(rand(i, 5));
-			float px = dx * now, py = 1 + up * now + rise, pz = dz * now;
-			segment(dx * before, 1 + up * before + rise - 0.03f, dz * before, px, py, pz, 0.014f * size, color, 0, 0.8f);
-			dot(px, py, pz, size * (0.035f + 0.03f * rand(i, 6)), color, 1);
-		}
-	}
 
-	private static void butterflies(float s) {
-		float size = look.size();
-		int amount = Math.max(4, look.count() / 3);
-		for (int i = 0; i < amount; i++) {
-			double angle = TAU * i / amount + rand(i, 1) + s * (i % 2 == 0 ? 0.9 : -0.7);
-			float r = size * (0.15f + (0.5f + rand(i, 2)) * (1 - (float) Math.exp(-s * 1.4f)));
-			float px = (float) Math.cos(angle) * r, pz = (float) Math.sin(angle) * r;
-			float py = 0.7f + rand(i, 3) * 0.8f + s * (0.3f + 0.4f * rand(i, 4)) + (float) Math.sin(s * 5 + i) * 0.08f;
-			float wing = size * (0.13f + 0.07f * rand(i, 5));
-			// взмах: крылья то раскрыты, то сложены
-			float flap = 0.2f + 0.8f * (float) Math.abs(Math.sin(s * 11 + i * 1.7));
-			int color = palette(rand(i, 6));
-			soft(px, py, pz, wing * 1.8f, alpha(color, 0.22f * look.glow()));
-			for (int side = -1; side <= 1; side += 2) {
-				float w = wing * side * flap;
-				fan(px, py, pz, new float[]{0, 0.3f, 0.9f, 1.15f, 0.95f, 0.35f}, new float[]{0.1f, 0.85f, 1.05f, 0.6f, 0.15f, 0},
-						w, wing, alpha(color, 0.95f), alpha(palette(rand(i, 6) + 0.33f), 0.75f));
-				fan(px, py, pz, new float[]{0, 0.6f, 0.75f, 0.5f, 0.15f}, new float[]{0, -0.15f, -0.55f, -0.8f, -0.45f},
-						w, wing, alpha(color, 0.85f), alpha(palette(rand(i, 6) + 0.6f), 0.65f));
-			}
-			segment(px, py - wing * 0.5f, pz, px, py + wing * 0.45f, pz, wing * 0.09f, white(i), 0.9f, 0.9f);
-		}
-	}
 
 	private static void portal(float s, float life, float facing) {
 		float size = look.size();
@@ -201,38 +162,6 @@ final class KillShapes {
 		}
 	}
 
-	private static void crystals(float s) {
-		float size = look.size();
-		int amount = Math.max(6, look.count() / 2);
-		dot(0, 1, 0, size * 0.9f, white(0), (float) Math.exp(-s * 6) * 0.8f);
-		for (int i = 0; i < amount; i++) {
-			double a = rand(i, 1) * TAU;
-			float speed = size * (1.2f + 1.8f * rand(i, 2));
-			float up = 1.5f + 3.2f * rand(i, 3);
-			float high = size * (0.09f + 0.1f * rand(i, 4));
-			// полёт по дуге; долетев до пола, кристалл останавливается
-			float land = (up + (float) Math.sqrt(up * up + 2 * 9 * 0.9f)) / 9;
-			float t = Math.min(s, land);
-			float travel = speed * (1 - (float) Math.exp(-t * 1.6f)) / 1.6f;
-			float px = (float) Math.cos(a) * travel, pz = (float) Math.sin(a) * travel;
-			float py = Math.max(high * 0.4f, 0.9f + up * t - 4.5f * t * t);
-			float spin = (float) a + t * (3 + 5 * rand(i, 5));
-			int color = palette(rand(i, 6));
-			soft(px, py, pz, high * 2.2f, alpha(color, 0.3f * look.glow()));
-			float wide = high * 0.42f;
-			float tilt = (float) Math.sin(spin) * high * 0.5f;
-			for (int k = 0; k < 4; k++) {
-				double p = spin + Math.PI / 2 * k, q = spin + Math.PI / 2 * (k + 1);
-				float x1 = px + (float) Math.cos(p) * wide, z1 = pz + (float) Math.sin(p) * wide;
-				float x2 = px + (float) Math.cos(q) * wide, z2 = pz + (float) Math.sin(q) * wide;
-				int lit = Ui.mix(color, 0xFFFFFF, 0.15f * k) & 0xFFFFFF;
-				int dim = Ui.mix(color, 0x000000, 0.12f * k) & 0xFFFFFF;
-				int side = alpha(lit, 0.85f), tip = alpha(white(i), 0.95f), low = alpha(dim, 0.8f);
-				quad(px + tilt, py + high, pz, tip, x1, py, z1, side, x2, py, z2, side, px + tilt, py + high, pz, tip);
-				quad(px - tilt, py - high, pz, low, x1, py, z1, side, x2, py, z2, side, px - tilt, py - high, pz, low);
-			}
-		}
-	}
 
 	private static void ring(float s) {
 		float size = look.size();
@@ -272,46 +201,7 @@ final class KillShapes {
 		}
 	}
 
-	private static void smoke(float s) {
-		float size = look.size();
-		for (int i = 0; i < look.count(); i++) {
-			double a = rand(i, 1) * TAU + s * (rand(i, 2) - 0.5f) * 1.2;
-			float r = size * (0.15f + 1.1f * rand(i, 3) * (1 - (float) Math.exp(-s * 1.8f)));
-			float py = 0.15f + rand(i, 4) * 1.5f * size + s * (0.15f + 0.45f * rand(i, 5));
-			float puff = size * (0.22f + 0.25f * rand(i, 6)) * (0.6f + Math.min(1.4f, s * 0.5f));
-			// клубы разной темноты: так виден объём
-			int color = Ui.mix(palette(rand(i, 7)), 0x000000, 0.35f * rand(i, 8)) & 0xFFFFFF;
-			soft((float) Math.cos(a) * r, py, (float) Math.sin(a) * r, puff, alpha(color, 0.3f));
-		}
-		for (int i = 0; i < look.count() / 3; i++) {
-			double a = rand(i, 9) * TAU + s;
-			float r = size * (0.3f + rand(i, 10));
-			dot((float) Math.cos(a) * r, 0.3f + (rand(i, 11) * 2 + s * 0.6f) % 2.4f, (float) Math.sin(a) * r,
-					0.022f * size, white(i), 0.8f);
-		}
-	}
 
-	private static void hearts(float s) {
-		float size = look.size();
-		int amount = Math.max(5, look.count() / 2);
-		float[] u = new float[20], v = new float[20];
-		for (int k = 0; k < 20; k++) {
-			double t = TAU * k / 19;
-			u[k] = (float) (16 * Math.pow(Math.sin(t), 3) / 16);
-			v[k] = (float) ((13 * Math.cos(t) - 5 * Math.cos(2 * t) - 2 * Math.cos(3 * t) - Math.cos(4 * t)) / 16);
-		}
-		for (int i = 0; i < amount; i++) {
-			double a = rand(i, 1) * TAU;
-			float r = size * (0.2f + 1.1f * rand(i, 2)) * (1 - (float) Math.exp(-s * 2));
-			float px = (float) Math.cos(a) * r + (float) Math.sin(s * 3 + i) * 0.07f, pz = (float) Math.sin(a) * r;
-			float py = 0.4f + rand(i, 3) * 1.2f + s * (0.35f + 0.55f * rand(i, 4));
-			float big = size * (0.07f + 0.08f * rand(i, 5)) * (1 + 0.12f * (float) Math.sin(s * 9 + i));
-			int color = palette(rand(i, 6));
-			soft(px, py, pz, big * 2.4f, alpha(color, 0.3f * look.glow()));
-			face(px, py, pz);
-			fan(px, py, pz, u, v, big, big, alpha(Ui.mix(color, 0xFFFFFF, 0.45f) & 0xFFFFFF, 1), alpha(color, 0.95f));
-		}
-	}
 
 	// ---------- призрак ----------
 
@@ -671,19 +561,6 @@ final class KillShapes {
 		soft(x, y, z, r * 1.3f, alpha(color, a));
 	}
 
-	/** Плоская фигура по точкам контура; перед вызовом нужен face(). */
-	private static void fan(float x, float y, float z, float[] u, float[] v, float w, float h, int centre, int edge) {
-		for (int i = 0; i + 1 < u.length; i++) {
-			float a = u[i] * w, b = v[i] * h, c = u[i + 1] * w, d = v[i + 1] * h;
-			quad(x, y, z, centre, x + rx * a + ux * b, y + uy * b, z + rz * a + uz * b, edge,
-					x + rx * c + ux * d, y + uy * d, z + rz * c + uz * d, edge, x, y, z, centre);
-		}
-		// замыкаем контур на первую точку
-		int last = u.length - 1;
-		float a = u[last] * w, b = v[last] * h, c = u[0] * w, d = v[0] * h;
-		quad(x, y, z, centre, x + rx * a + ux * b, y + uy * b, z + rz * a + uz * b, edge,
-				x + rx * c + ux * d, y + uy * d, z + rz * c + uz * d, edge, x, y, z, centre);
-	}
 
 	/** Отрезок толщиной, повёрнутый к камере. */
 	private static void segment(float x1, float y1, float z1, float x2, float y2, float z2, float half, int color,

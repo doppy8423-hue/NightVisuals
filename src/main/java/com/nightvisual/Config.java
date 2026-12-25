@@ -91,6 +91,7 @@ public class Config {
 	public boolean jcnThemeSync = true;
 	public String jcnColor = "#8A5CFF";
 	public boolean jcnFlatRing = false;
+	public boolean jcnIce = true;
 	// Kill Effect
 	public boolean killEffect = false;
 	public int keStyle = 8;
@@ -186,6 +187,11 @@ public class Config {
 	public float mobDistance = 40;
 	public float trailHeight = 0.5f;
 	public float trailTime = 0.8f;
+	public boolean trailNew = false;
+	public float tnSpace = 1.3f;
+	public float tnTime = 1.4f;
+	public float tnAlpha = 0.85f;
+	public boolean tnIce = true;
 	/** Позиции HUD-элементов (доли экрана), меняются перетаскиванием. */
 	public java.util.Map<String, float[]> positions = new java.util.HashMap<>();
 

@@ -50,6 +50,8 @@ public final class KillEffect {
 	}
 
 	private static void tick(Minecraft mc) {
+		// в настройках остался убранный эффект: берём призрака
+		if (KillShapes.menuIndex(Config.INSTANCE.keStyle) < 0) Config.INSTANCE.keStyle = KillShapes.GHOST;
 		// сменили мир или вышли: всё забываем
 		if (mc.level != world || mc.player == null || !Config.INSTANCE.killEffect) {
 			world = mc.level;

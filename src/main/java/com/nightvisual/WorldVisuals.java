@@ -42,6 +42,7 @@ public final class WorldVisuals {
 		TargetEsp.draw(buffer, matrices.last().pose(), camera, mc.getDeltaTracker().getGameTimeDeltaPartialTick(false));
 		JumpCircleNew.draw(buffer, matrices.last().pose(), camera);
 		KillEffect.draw(buffer, matrices.last().pose(), camera);
+		TrailNew.draw(buffer, matrices.last().pose(), camera);
 		matrices.pushPose();
 		matrices.translate(-camera.x, -camera.y, -camera.z);
 		Matrix4f m = matrices.last().pose();

@@ -477,6 +477,7 @@ public final class Hud {
 		if (c.gamma) on.add("Gamma");
 		if (c.hitbox) on.add("Hitboxes");
 		if (c.trail) on.add("Trail");
+		if (c.trailNew) on.add("Trails New");
 		if (c.chinaHat) on.add("China Hat");
 		if (c.halo) on.add("Halo");
 		if (c.jumpCircle) on.add("Jump Circle Old");
