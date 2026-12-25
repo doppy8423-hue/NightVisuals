@@ -11,12 +11,12 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Эффекты на текущей цели (в кого целишься или кого ударил), восемь стилей.
+ * Эффекты на текущей цели (в кого целишься или кого ударил), девять стилей.
  * Рисуется с проверкой глубины: сквозь стены и на невидимых не видно.
  * Все точки считаются относительно камеры, чтобы линии не дрожали на больших координатах.
  */
 public final class TargetEsp {
-	public static final int CIRCLE = 0, GHOST = 1, NEXOR = 2, HOLOGRAM = 3, LIGHTNING = 4, CHAINS = 5, SHARDS = 6, HALO = 7;
+	public static final int CIRCLE = 0, GHOST = 1, NEXOR = 2, HOLOGRAM = 3, LIGHTNING = 4, CHAINS = 5, SHARDS = 6, HALO = 7, SEAL = 8;
 
 	/** Общие буферы точек ленты: новые массивы каждый кадр не создаются. */
 	private static final int MAX = 96;
@@ -38,7 +38,7 @@ public final class TargetEsp {
 	/** Старые настройки (квадрат, призраки, кольцо) переносятся в новый список стилей. */
 	public static int style() {
 		Config c = Config.INSTANCE;
-		if (c.espStyle < 0 || c.espStyle > HALO) c.espStyle = c.espMode == 0 ? NEXOR : c.espMode == 2 ? CIRCLE : GHOST;
+		if (c.espStyle < 0 || c.espStyle > SEAL) c.espStyle = c.espMode == 0 ? NEXOR : c.espMode == 2 ? CIRCLE : GHOST;
 		return c.espStyle;
 	}
 
@@ -88,6 +88,7 @@ public final class TargetEsp {
 			case CHAINS -> chains(x, y, z, w, h, a, time);
 			case SHARDS -> shards(x, y, z, w, h, a, time);
 			case HALO -> halo(x, y, z, w, h, a, time);
+			case SEAL -> seals(x, y, z, w, h, a, time);
 			default -> frame(base, a, time);
 		}
 		buffer = null;
@@ -222,6 +223,57 @@ public final class TargetEsp {
 		tone = 1;
 		strip(parts, true, first, color(a), glow);
 		tone = before;
+	}
+
+	// ---------- Double Seal ----------
+
+	/** Две круглые печати, у ног и над головой, соединённые тонкими лучами. */
+	private static void seals(float x, float y, float z, float w, float h, float a, double time) {
+		Config c = Config.INSTANCE;
+		float r = w * 1.4f * c.espSize * (1 + 0.5f * (1 - a));
+		float low = y + 0.04f, high = y + h + 0.3f, wide = r * 1.15f;
+		double turn = time * 0.8;
+		tone = 0;
+		seal(x, low, z, r, turn, a);
+		tone = 1;
+		seal(x, high, z, wide, -turn, a);
+		int beam = light(color(0.55f * a), 0.3f);
+		for (int i = 0; i < 8; i++) {
+			// верх и низ крутятся навстречу, а лучи слегка качаются между ними
+			double p = Math.PI * 2 * i / 8 + turn * 0.25, q = p + 0.25 * Math.sin(time * 1.3 + i);
+			line(x + (float) Math.cos(p) * r, low, z + (float) Math.sin(p) * r,
+					x + (float) Math.cos(q) * wide, high, z + (float) Math.sin(q) * wide, 0.4f, beam, c.espGlow * 0.3f);
+		}
+	}
+
+	private static void seal(float x, float y, float z, float r, double turn, float a) {
+		float glow = Config.INSTANCE.espGlow;
+		int ink = light(color(a), 0.3f);
+		circleLine(x, y, z, r, width() * 0.65f, a, glow * 0.5f);
+		circleLine(x, y, z, r * 0.78f, width() * 0.45f, 0.9f * a, glow * 0.3f);
+		circleLine(x, y, z, r * 0.5f, width() * 0.45f, 0.85f * a, glow * 0.3f);
+		// два больших треугольника внутри
+		for (int k = 0; k < 2; k++) {
+			for (int i = 0; i < 3; i++) {
+				double p = turn + Math.PI * 2 * i / 3 + Math.PI / 3 * k;
+				point(i, x + (float) Math.cos(p) * r * 0.78f, y, z + (float) Math.sin(p) * r * 0.78f, width() * 0.4f, 1);
+			}
+			strip(3, true, ink, glow * 0.3f);
+		}
+		// стрелки между внешними кольцами смотрят по ходу вращения
+		for (int i = 0; i < 6; i++) {
+			double p = turn * 1.4 + Math.PI * 2 * i / 6, back = p - 0.13, tip = p + 0.13;
+			point(0, x + (float) Math.cos(tip) * r * 0.89f, y, z + (float) Math.sin(tip) * r * 0.89f, width() * 0.45f, 1);
+			point(1, x + (float) Math.cos(back) * r * 0.99f, y, z + (float) Math.sin(back) * r * 0.99f, width() * 0.45f, 1);
+			point(2, x + (float) Math.cos(back) * r * 0.79f, y, z + (float) Math.sin(back) * r * 0.79f, width() * 0.45f, 1);
+			strip(3, true, ink, glow * 0.3f);
+		}
+	}
+
+	private static void line(float x1, float y1, float z1, float x2, float y2, float z2, float thick, int color, float glow) {
+		point(0, x1, y1, z1, width() * thick, 1);
+		point(1, x2, y2, z2, width() * thick, 1);
+		strip(2, false, color, glow);
 	}
 
 	// ---------- Lightning ----------

@@ -244,7 +244,7 @@ public class ClickGui extends Screen {
 				new Slider("Углы HUD", "Corners", 0, 12, () -> c.hudRound, v -> c.hudRound = Math.round(v)));
 
 		Module esp = add(VISUALS, "Target ESP", "Target ESP", () -> c.targetEsp, () -> c.targetEsp = !c.targetEsp);
-		String[] styles = {"Circle", "Ghost", "Nexor", "Hologram", "Lightning", "Chains", "Shards", "Halo"};
+		String[] styles = {"Circle", "Ghost", "Nexor", "Hologram", "Lightning", "Chains", "Shards", "Halo", "Double Seal"};
 		choice(esp, "Стиль", "Style", styles, styles, TargetEsp::style, v -> c.espStyle = v);
 		BooleanSupplier ghost = () -> TargetEsp.style() == TargetEsp.GHOST, holo = () -> TargetEsp.style() == TargetEsp.HOLOGRAM;
 		when(esp, holo, "Hologram Mode: Bottom", "Hologram Mode: Bottom", () -> !c.espHoloDual, () -> c.espHoloDual = false);
@@ -820,7 +820,7 @@ public class ClickGui extends Screen {
 		if (mc.player != null) Hud.face(g, mc.player, 11, H - 28, 18);
 		else Ui.logo(g, 11, H - 28, 18);
 		Ui.title(g, fit(mc.getUser().getName(), SIDE - 42), 34, H - 29, 0xFFF2F2F7);
-		small(g, "Night Visual 3.9.4", 34, H - 17, SIDE - 42, 0xFF6F6F82);
+		small(g, "Night Visual 3.9.5", 34, H - 17, SIDE - 42, 0xFF6F6F82);
 	}
 
 	private void header(GuiGraphics g, int mouseX, int mouseY, float delta, int accent) {
