@@ -59,7 +59,7 @@ public class Config {
 	// визуалы
 	public boolean targetHud = true;
 	public int thStyle = 1;
-	public boolean thFollow = false;
+	public boolean thFollow = true;
 	public boolean thTips = true;
 	public float thX = -110;
 	public float thY = 0;

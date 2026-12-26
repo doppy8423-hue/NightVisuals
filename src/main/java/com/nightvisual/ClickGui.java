@@ -155,6 +155,10 @@ public class ClickGui extends Screen {
 		choice(card, "Вид", "Style", new String[]{"Классика", "Карточка"}, new String[]{"Classic", "Card"},
 				() -> c.thStyle, v -> c.thStyle = v);
 		when(card, () -> c.thStyle == 1, "Следовать за противником", "Follow target", () -> c.thFollow, () -> c.thFollow = !c.thFollow);
+		when(card, () -> c.thStyle == 1, "Двигать мышкой (окно)", "Move with mouse", () -> false, () -> {
+			c.thFollow = true;
+			Minecraft.getInstance().setScreen(new TargetCard.Editor());
+		});
 		when(card, () -> c.thStyle == 1, "Подсказки", "Tips", () -> c.thTips, () -> c.thTips = !c.thTips);
 		add(INTERFACE, "Список функций", "Module list", () -> c.moduleList, () -> c.moduleList = !c.moduleList);
 
@@ -854,7 +858,7 @@ public class ClickGui extends Screen {
 		if (mc.player != null) Hud.face(g, mc.player, 11, H - 28, 18);
 		else Ui.logo(g, 11, H - 28, 18);
 		Ui.title(g, fit(mc.getUser().getName(), SIDE - 42), 34, H - 29, 0xFFF2F2F7);
-		small(g, "Night Visual 3.14", 34, H - 17, SIDE - 42, 0xFF6F6F82);
+		small(g, "Night Visual 3.14.1", 34, H - 17, SIDE - 42, 0xFF6F6F82);
 	}
 
 	private void header(GuiGraphics g, int mouseX, int mouseY, float delta, int accent) {

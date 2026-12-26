@@ -2,6 +2,11 @@ package com.nightvisual;
 
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.client.input.MouseButtonEvent;
+import net.minecraft.client.renderer.RenderPipelines;
+import net.minecraft.network.chat.Component;
+import net.minecraft.resources.Identifier;
 import net.minecraft.client.multiplayer.PlayerInfo;
 import net.minecraft.client.player.AbstractClientPlayer;
 import net.minecraft.world.entity.LivingEntity;
@@ -15,6 +20,7 @@ import net.minecraft.world.phys.Vec3;
  */
 final class TargetCard {
 	private static final int W = 156, H = 46;
+	private static final float RANGE = 5;
 
 	private static LivingEntity last;
 	private static ItemStack used = ItemStack.EMPTY, held = ItemStack.EMPTY;
@@ -63,11 +69,26 @@ final class TargetCard {
 		}
 
 		Config c = Config.INSTANCE;
-		boolean follow = c.thFollow && !idle && entity != mc.player && place(g, mc, entity);
-		if (!follow) {
+		boolean other = !idle && entity != mc.player;
+		// дальше пяти блоков карточка не нужна
+		if (other && mc.player.distanceTo(entity) > RANGE) return;
+		boolean follow = other && c.thFollow && mc.options.getCameraType().isFirstPerson();
+		if (follow) {
+			// отвернулся или противник за стеной — не показываем вовсе
+			if (!place(g, mc, entity)) return;
+		} else {
 			Hud.begin(g, "target", W, H, (g.guiWidth() - Hud.scaled(W, "target")) / 2, g.guiHeight() / 2 + 40);
 		}
 
+		paint(g, mc, entity, idle, status, tip, tipColor, shown, lag);
+		g.pose().popMatrix();
+	}
+
+	/** Сама карточка в точке (0, 0). */
+	private static void paint(GuiGraphics g, Minecraft mc, LivingEntity entity, boolean idle, String status,
+			String tip, int tipColor, float shown, float lag) {
+		Config c = Config.INSTANCE;
+		float part = Math.max(0, Math.min(1, entity.getHealth() / entity.getMaxHealth()));
 		Hud.panel(g, 0, 0, W, H);
 		if (entity instanceof AbstractClientPlayer player) Hud.face(g, player, 6, 6, 28);
 		else Ui.logo(g, 6, 6, 28);
@@ -90,7 +111,113 @@ final class TargetCard {
 			Ui.round(g, 10, H + 9, 4, 4, 2, tipColor);
 			Ui.text(g, tip, 18, H + 7, Hud.TEXT);
 		}
-		g.pose().popMatrix();
+	}
+
+	/** Окно настройки: фейковый игрок, а карточку вокруг него таскаешь мышкой. */
+	static final class Editor extends Screen {
+		private boolean dragging;
+		private double grabX, grabY;
+
+		Editor() {
+			super(Component.literal("Target HUD"));
+		}
+
+		/** Точка на фейковом игроке, от которой считается сдвиг (та же, что в игре). */
+		private int anchorX() {
+			return width / 2;
+		}
+
+		private int anchorY() {
+			return height / 2 - 20;
+		}
+
+		private float left() {
+			return anchorX() + Config.INSTANCE.thX - W * Hud.scale("target") / 2;
+		}
+
+		private float top() {
+			return anchorY() + Config.INSTANCE.thY - H * Hud.scale("target") / 2;
+		}
+
+		@Override
+		public void renderBackground(GuiGraphics g, int mouseX, int mouseY, float delta) {
+			g.fill(0, 0, width, height, 0xB0000000);
+		}
+
+		@Override
+		public void render(GuiGraphics g, int mouseX, int mouseY, float delta) {
+			Minecraft mc = Minecraft.getInstance();
+			if (mc.player == null) return;
+			Ui.plain = !Config.INSTANCE.hudFont;
+			try {
+				// фигура из своего скина, вид спереди: 3 точки экрана на пиксель скина
+				Identifier skin = mc.player.getSkin().body().texturePath();
+				int x = anchorX() - 24, y = anchorY() - 29;
+				limb(g, skin, x + 12, y, 8, 8, 8, 8);
+				limb(g, skin, x + 12, y, 40, 8, 8, 8);
+				limb(g, skin, x + 12, y + 24, 20, 20, 8, 12);
+				limb(g, skin, x, y + 24, 44, 20, 4, 12);
+				limb(g, skin, x + 36, y + 24, 36, 52, 4, 12);
+				limb(g, skin, x + 12, y + 60, 4, 20, 4, 12);
+				limb(g, skin, x + 24, y + 60, 20, 52, 4, 12);
+
+				g.pose().pushMatrix();
+				g.pose().translate(left(), top());
+				g.pose().scale(Hud.scale("target"));
+				paint(g, mc, mc.player, true, "Ищем противника", null, 0, 1, 1);
+				g.pose().popMatrix();
+
+				String hint = Lang.t("Тащи карточку мышкой  ·  ESC — назад", "Drag the card  ·  ESC to go back");
+				int w = Ui.width(hint) + 20;
+				Ui.round(g, (width - w) / 2, height - 34, w, 20, 8, 0xE60E0E14);
+				Ui.text(g, hint, (width - w) / 2 + 10, height - 28, 0xFFFFFFFF);
+			} finally {
+				Ui.plain = false;
+			}
+		}
+
+		private static void limb(GuiGraphics g, Identifier skin, int x, int y, int u, int v, int w, int h) {
+			g.blit(RenderPipelines.GUI_TEXTURED, skin, x, y, u, v, w * 3, h * 3, w, h, 64, 64, -1);
+		}
+
+		@Override
+		public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
+			float size = Hud.scale("target");
+			dragging = event.x() >= left() && event.x() <= left() + W * size
+					&& event.y() >= top() && event.y() <= top() + H * size;
+			grabX = event.x() - Config.INSTANCE.thX;
+			grabY = event.y() - Config.INSTANCE.thY;
+			return dragging;
+		}
+
+		@Override
+		public boolean mouseDragged(MouseButtonEvent event, double dx, double dy) {
+			if (!dragging) return false;
+			Config.INSTANCE.thX = (float) Math.max(-220, Math.min(220, event.x() - grabX));
+			Config.INSTANCE.thY = (float) Math.max(-150, Math.min(150, event.y() - grabY));
+			return true;
+		}
+
+		@Override
+		public boolean mouseReleased(MouseButtonEvent event) {
+			dragging = false;
+			return true;
+		}
+
+		@Override
+		public void removed() {
+			Config.INSTANCE.save();
+		}
+
+		@Override
+		public void onClose() {
+			minecraft.setScreen(new ClickGui());
+		}
+
+		@Override
+		public boolean isPauseScreen() {
+			return false;
+		}
 	}
 
 	/** Следит, что противник пьёт, ест и кидает. */
@@ -152,7 +279,7 @@ final class TargetCard {
 	 * его видно: сквозь стены карточка за ним не ходит.
 	 */
 	private static boolean place(GuiGraphics g, Minecraft mc, LivingEntity e) {
-		if (!mc.options.getCameraType().isFirstPerson() || !mc.player.hasLineOfSight(e)) return false;
+		if (!mc.player.hasLineOfSight(e)) return false;
 		float pt = mc.getDeltaTracker().getGameTimeDeltaPartialTick(false);
 		Vec3 eye = mc.player.getEyePosition(pt);
 		Vec3 at = e.getPosition(pt).add(0, e.getBbHeight() * 0.7, 0);
@@ -166,8 +293,11 @@ final class TargetCard {
 		double up = dx * ux + dy * uy + dz * uz;
 		double focus = g.guiHeight() / 2.0 / Math.tan(Math.toRadians(mc.options.fov().get()) / 2);
 		float size = Hud.scale("target");
-		double x = g.guiWidth() / 2.0 + right * focus / depth + Config.INSTANCE.thX - W * size / 2;
-		double y = g.guiHeight() / 2.0 - up * focus / depth + Config.INSTANCE.thY - H * size / 2;
+		double sx = g.guiWidth() / 2.0 + right * focus / depth, sy = g.guiHeight() / 2.0 - up * focus / depth;
+		// самого противника на экране нет — карточке не за что держаться
+		if (sx < 0 || sx > g.guiWidth() || sy < -20 || sy > g.guiHeight() + 20) return false;
+		double x = sx + Config.INSTANCE.thX - W * size / 2;
+		double y = sy + Config.INSTANCE.thY - H * size / 2;
 		x = Math.max(0, Math.min(x, g.guiWidth() - W * size));
 		y = Math.max(0, Math.min(y, g.guiHeight() - H * size));
 		g.pose().pushMatrix();
