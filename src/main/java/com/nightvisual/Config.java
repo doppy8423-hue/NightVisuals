@@ -58,6 +58,11 @@ public class Config {
 	public float hudRound = 8;
 	// визуалы
 	public boolean targetHud = true;
+	public int thStyle = 1;
+	public boolean thFollow = false;
+	public boolean thTips = true;
+	public float thX = -110;
+	public float thY = 0;
 	public boolean moduleList = false;
 	public boolean halo = false;
 	public boolean fireflies = false;

@@ -148,7 +148,7 @@ public final class JumpCircleNew {
 				case 7 -> rune(radius, time);
 				case 8 -> IceShapes.frost(ICE, ice(), r.radius() * 0.65f, 1 - (float) Math.pow(1 - Math.min(1, t * 2.6f), 3),
 						time * 0.25);
-				case 9 -> IceShapes.rose(ICE, ice(), r.radius() * 0.45f, Math.min(1, t * 2.2f), time * 0.3);
+				case 9 -> IceShapes.rose(ICE, ice(), r.radius() * 0.72f, Math.min(1, t * 7), time * 0.3);
 				default -> neon(radius);
 			}
 		}

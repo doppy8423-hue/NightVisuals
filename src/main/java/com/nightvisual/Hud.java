@@ -31,7 +31,7 @@ public final class Hud {
 			EquipmentSlot.HEAD, EquipmentSlot.CHEST, EquipmentSlot.LEGS, EquipmentSlot.FEET};
 	/** true, пока открыт редактор HUD: показываем примеры пустых элементов. */
 	public static boolean editing;
-	private static final int TEXT = 0xFFF2F2F7;
+	static final int TEXT = 0xFFF2F2F7;
 	private static final int DIM = 0xFF9A9AAE;
 	private static final Identifier RING = NightVisual.id("textures/ring.png");
 
@@ -131,7 +131,7 @@ public final class Hud {
 	}
 
 	/** Размер элемента: общий ползунок, умноженный на свой размер (колесо мыши). */
-	private static float scale(String id) {
+	static float scale(String id) {
 		float s = Config.INSTANCE.hudScale * Config.INSTANCE.sizes.getOrDefault(id, 1f);
 		return Ui.snap(Math.max(0.4f, Math.min(2f, s)));
 	}
@@ -151,12 +151,12 @@ public final class Hud {
 		return false;
 	}
 
-	private static int scaled(int value, String id) {
+	static int scaled(int value, String id) {
 		return Math.round(value * scale(id));
 	}
 
 	/** Ставит элемент на место и включает его масштаб: дальше рисуем от точки (0, 0). */
-	private static void begin(GuiGraphics g, String id, int w, int h, int defX, int defY) {
+	static void begin(GuiGraphics g, String id, int w, int h, int defX, int defY) {
 		int[] b = place(g, id, scaled(w, id), scaled(h, id), defX, defY);
 		g.pose().pushMatrix();
 		g.pose().translate(b[0], b[1]);
@@ -185,7 +185,7 @@ public final class Hud {
 		return ((int) (Config.INSTANCE.hudAlpha * 255) << 24) | (tint & 0xFFFFFF);
 	}
 
-	private static void panel(GuiGraphics g, int x, int y, int w, int h) {
+	static void panel(GuiGraphics g, int x, int y, int w, int h) {
 		int r = (int) Config.INSTANCE.hudRound;
 		Ui.gradient(g, x - 1, y - 1, w + 2, h + 2, r + 1, 0x80000000 | Themes.flow(0), 0x80000000 | Themes.flow(0.5f));
 		Ui.round(g, x, y, w, h, r, panelColor());
@@ -430,6 +430,11 @@ public final class Hud {
 				EquipmentSlot.CHEST, EquipmentSlot.LEGS, EquipmentSlot.FEET, EquipmentSlot.OFFHAND}) {
 			ItemStack stack = entity.getItemBySlot(slot);
 			if (!stack.isEmpty()) gear.add(stack);
+		}
+
+		if (Config.INSTANCE.thStyle == 1) {
+			TargetCard.draw(g, mc, entity, !alive, shownHealth, lagHealth);
+			return;
 		}
 
 		String name = entity.getName().getString();

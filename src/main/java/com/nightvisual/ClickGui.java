@@ -149,7 +149,13 @@ public class ClickGui extends Screen {
 		add(INTERFACE, "Клавиши", "Keystrokes", () -> c.keys, () -> c.keys = !c.keys);
 		add(INTERFACE, "Броня", "Armor", () -> c.armor, () -> c.armor = !c.armor);
 		add(INTERFACE, "Эффекты зелий", "Potion effects", () -> c.effects, () -> c.effects = !c.effects);
-		add(INTERFACE, "Target HUD", "Target HUD", () -> c.targetHud, () -> c.targetHud = !c.targetHud);
+		Module card = add(INTERFACE, "Target HUD", "Target HUD", () -> c.targetHud, () -> c.targetHud = !c.targetHud,
+				only(() -> c.thStyle == 1 && c.thFollow, new Slider("Влево / вправо", "Left / right", -220, 220, () -> c.thX, v -> c.thX = v)),
+				only(() -> c.thStyle == 1 && c.thFollow, new Slider("Вверх / вниз", "Up / down", -150, 150, () -> c.thY, v -> c.thY = v)));
+		choice(card, "Вид", "Style", new String[]{"Классика", "Карточка"}, new String[]{"Classic", "Card"},
+				() -> c.thStyle, v -> c.thStyle = v);
+		when(card, () -> c.thStyle == 1, "Следовать за противником", "Follow target", () -> c.thFollow, () -> c.thFollow = !c.thFollow);
+		when(card, () -> c.thStyle == 1, "Подсказки", "Tips", () -> c.thTips, () -> c.thTips = !c.thTips);
 		add(INTERFACE, "Список функций", "Module list", () -> c.moduleList, () -> c.moduleList = !c.moduleList);
 
 		add(EFFECTS, "Частицы удара", "Hit particles", () -> c.hitParticles, () -> c.hitParticles = !c.hitParticles,
@@ -165,10 +171,10 @@ public class ClickGui extends Screen {
 		mode(jump, "Rotation Mode", new String[]{"OFF", "RIGHT", "LEFT"},
 				() -> c.circleSpin == 0 ? 0 : c.circleSpin > 0 ? 1 : 2,
 				v -> c.circleSpin = v == 0 ? 0 : v == 1 ? 1 : -1);
-		add(EFFECTS, "Трейл", "Trail", () -> c.trail, () -> c.trail = !c.trail,
+		add(VISUALS, "Трейл", "Trail", () -> c.trail, () -> c.trail = !c.trail,
 				new Slider("Высота", "Height", 0.2f, 1.5f, () -> c.trailHeight, v -> c.trailHeight = v),
 				new Slider("Время", "Time", 0.2f, 2, () -> c.trailTime, v -> c.trailTime = v));
-		Module copies = add(EFFECTS, "Trails New", "Trails New", () -> c.trailNew, () -> c.trailNew = !c.trailNew,
+		Module copies = add(VISUALS, "Trails New", "Trails New", () -> c.trailNew, () -> c.trailNew = !c.trailNew,
 				new Slider("Расстояние", "Spacing", 0.6f, 3, () -> c.tnSpace, v -> c.tnSpace = v),
 				new Slider("Время", "Time", 0.5f, 3, () -> c.tnTime, v -> c.tnTime = v),
 				new Slider("Прозрачность", "Opacity", 0.2f, 1, () -> c.tnAlpha, v -> c.tnAlpha = v));
@@ -848,7 +854,7 @@ public class ClickGui extends Screen {
 		if (mc.player != null) Hud.face(g, mc.player, 11, H - 28, 18);
 		else Ui.logo(g, 11, H - 28, 18);
 		Ui.title(g, fit(mc.getUser().getName(), SIDE - 42), 34, H - 29, 0xFFF2F2F7);
-		small(g, "Night Visual 3.13.1", 34, H - 17, SIDE - 42, 0xFF6F6F82);
+		small(g, "Night Visual 3.14", 34, H - 17, SIDE - 42, 0xFF6F6F82);
 	}
 
 	private void header(GuiGraphics g, int mouseX, int mouseY, float delta, int accent) {
