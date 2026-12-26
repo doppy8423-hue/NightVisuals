@@ -408,3 +408,273 @@ final class Tools {
 		for (int i = 3; i >= 0; i--) b.addVertex(m, (float) q[i].x, (float) q[i].y, (float) q[i].z).setColor(color);
 	}
 }
+
+/**
+ * Сколько «съедает» каждая функция. Живой график считает время процессора на саму функцию.
+ * Точный замер по очереди отключает функции и сравнивает время кадра, поэтому видит и видеокарту.
+ */
+final class Perf {
+	private static final String[] NAMES = {"Шейдерное небо", "Target ESP", "Jump Circle New", "Jump Circle Old",
+			"Kill Effect", "Trails New", "Трейл", "Плащ", "Крылья", "Хитбоксы", "Нимб", "Шляпа", "Обводка блока",
+			"Свой шрифт HUD", "Ватермарка", "Координаты", "Эффекты зелий", "Броня", "Клавиши", "Target HUD",
+			"Низкое HP", "Кулдауны", "Мелочи HUD", "Список функций"};
+	private static final int COUNT = NAMES.length, SECONDS = 60;
+	private static final int[] COLORS = {0xFFFF6B8B, 0xFF7CF5A0, 0xFFB98CFF, 0xFFFFD36B, 0xFF6BD8FF};
+
+	private static final long[] spent = new long[COUNT];
+	/** Когда функция последний раз работала; выключенные показывают 0. */
+	private static final long[] seen = new long[COUNT];
+	private static final float[][] history = new float[COUNT][SECONDS];
+	private static final float[] cost = new float[COUNT];
+	private static final float[] exact = new float[COUNT];
+	private static final float[] frames = new float[4000];
+	private static int frameCount, frameNext, samples;
+	private static long lastFrame, secondStart;
+	private static int secondFrames;
+	private static long secondTime;
+	private static float fps, frameMs, low;
+
+	// точный замер
+	private static final List<Integer> queue = new ArrayList<>();
+	private static int step = -1;
+	private static long stepStart, testTime;
+	private static int testFrames;
+	private static float baseMs;
+	private static boolean tested;
+
+	private static int index(String name) {
+		for (int i = 0; i < COUNT; i++) {
+			if (NAMES[i].equals(name)) return i;
+		}
+		return -1;
+	}
+
+	static boolean off(String name) {
+		return step > 0 && step <= queue.size() && queue.get(step - 1) == index(name);
+	}
+
+	static void note(String name, boolean enabled) {
+		if (enabled) seen[index(name)] = System.currentTimeMillis();
+	}
+
+	static void run(String name, boolean enabled, Runnable draw) {
+		note(name, enabled);
+		if (off(name)) return;
+		long start = System.nanoTime();
+		draw.run();
+		if (enabled) spent[index(name)] += System.nanoTime() - start;
+	}
+
+	private static boolean active(int i) {
+		return System.currentTimeMillis() - seen[i] < 1500;
+	}
+
+	/** Вызывается раз за кадр. */
+	static void frame() {
+		long now = System.nanoTime();
+		long passed = now - lastFrame;
+		lastFrame = now;
+		if (passed <= 0 || passed > 1_000_000_000L) {
+			secondStart = now;
+			secondFrames = 0;
+			secondTime = 0;
+			java.util.Arrays.fill(spent, 0);
+			stop();
+			return;
+		}
+		frames[frameNext] = passed / 1.0e6f;
+		frameNext = (frameNext + 1) % frames.length;
+		frameCount = Math.min(frameCount + 1, frames.length);
+		secondFrames++;
+		secondTime += passed;
+		if (step >= 0) test(now, passed);
+		if (now - secondStart >= 1_000_000_000L) second(now);
+	}
+
+	private static void second(long now) {
+		frameMs = secondTime / 1.0e6f / secondFrames;
+		fps = 1000 / frameMs;
+		for (int i = 0; i < COUNT; i++) {
+			float ms = spent[i] / 1.0e6f / secondFrames;
+			cost[i] = active(i) ? Math.max(0, 1000 / Math.max(0.1f, frameMs - ms) - fps) : 0;
+			System.arraycopy(history[i], 1, history[i], 0, SECONDS - 1);
+			history[i][SECONDS - 1] = cost[i];
+			spent[i] = 0;
+		}
+		samples = Math.min(SECONDS, samples + 1);
+		float[] sorted = java.util.Arrays.copyOf(frames, frameCount);
+		java.util.Arrays.sort(sorted);
+		int worst = Math.max(1, frameCount / 100);
+		float sum = 0;
+		for (int i = 0; i < worst; i++) sum += sorted[frameCount - 1 - i];
+		low = 1000 / (sum / worst);
+		secondStart = now;
+		secondFrames = 0;
+		secondTime = 0;
+	}
+
+	static void startTest() {
+		queue.clear();
+		for (int i = 0; i < COUNT; i++) {
+			if (active(i)) queue.add(i);
+		}
+		if (queue.isEmpty()) return;
+		java.util.Arrays.fill(exact, 0);
+		tested = false;
+		step = 0;
+		stepStart = System.nanoTime();
+		testTime = 0;
+		testFrames = 0;
+	}
+
+	private static void stop() {
+		step = -1;
+	}
+
+	/** Шаг 0 — всё включено, дальше по одной функции выключено. */
+	private static void test(long now, long passed) {
+		long age = now - stepStart;
+		// первые полсекунды не считаем: кадры ещё «успокаиваются»
+		if (age > 500_000_000L) {
+			testTime += passed;
+			testFrames++;
+		}
+		if (age < 3_000_000_000L || testFrames == 0) return;
+		float ms = testTime / 1.0e6f / testFrames;
+		if (step == 0) baseMs = ms;
+		else exact[queue.get(step - 1)] = Math.max(0, 1000 / ms - 1000 / baseMs);
+		step++;
+		stepStart = now;
+		testTime = 0;
+		testFrames = 0;
+		if (step > queue.size()) {
+			step = -1;
+			tested = true;
+			Tools.note("Точный замер готов", true);
+		}
+	}
+
+	/** Окно «Производительность». */
+	static final class Panel extends net.minecraft.client.gui.screens.Screen {
+		private static final int W = 360, H = 262;
+
+		Panel() {
+			super(net.minecraft.network.chat.Component.literal("Performance"));
+		}
+
+		private float size() {
+			return Math.min(1, Math.min((width - 8f) / W, (height - 8f) / H));
+		}
+
+		@Override
+		public boolean isPauseScreen() {
+			return false;
+		}
+
+		@Override
+		public void renderBackground(net.minecraft.client.gui.GuiGraphics g, int mouseX, int mouseY, float delta) {
+			g.fill(0, 0, width, height, 0x66000000);
+		}
+
+		@Override
+		public void render(net.minecraft.client.gui.GuiGraphics g, int mouseX, int mouseY, float delta) {
+			float s = size();
+			g.pose().pushMatrix();
+			g.pose().translate((width - W * s) / 2, (height - H * s) / 2);
+			g.pose().scale(s);
+			Ui.plain = !Config.INSTANCE.hudFont;
+			try {
+				panel(g);
+			} finally {
+				Ui.plain = false;
+				g.pose().popMatrix();
+			}
+		}
+
+		private void panel(net.minecraft.client.gui.GuiGraphics g) {
+			Ui.round(g, 0, 0, W, H, 10, 0xF20E0C15);
+			Ui.text(g, Lang.t("Производительность", "Performance"), 12, 10, 0xFFFFFFFF);
+			String head = Math.round(fps) + " FPS  ·  1% " + Math.round(low) + "  ·  "
+					+ String.format(java.util.Locale.ROOT, "%.1f ms", frameMs);
+			Ui.text(g, head, W - 30 - Ui.width(head), 10, 0xFFB9B4C8);
+			Ui.text(g, "×", W - 18, 10, 0xFFFFFFFF);
+
+			// чем дороже функция, тем выше в списке
+			List<Integer> order = new ArrayList<>();
+			for (int i = 0; i < COUNT; i++) order.add(i);
+			order.sort((a, b) -> {
+				int byActive = Boolean.compare(active(b), active(a));
+				return byActive != 0 ? byActive : Float.compare(value(b), value(a));
+			});
+
+			int gx = 14, gy = 28, gw = W - 28, gh = 72;
+			float top = 2;
+			for (int k = 0; k < COLORS.length; k++) {
+				for (float v : history[order.get(k)]) top = Math.max(top, v);
+			}
+			for (int i = 0; i <= 4; i++) {
+				g.fill(gx, gy + gh * i / 4, gx + gw, gy + gh * i / 4 + 1, 0x22FFFFFF);
+				g.fill(gx + gw * i / 4, gy, gx + gw * i / 4 + 1, gy + gh, 0x22FFFFFF);
+				String label = (60 - 15 * i) + Lang.t("с", "s");
+				Ui.text(g, label, gx + gw * i / 4 - Ui.width(label) / 2, gy + gh + 4, 0xFF807B90);
+			}
+			Ui.text(g, Math.round(top) + " FPS", gx + 2, gy + 2, 0xFF807B90);
+			for (int k = COLORS.length - 1; k >= 0; k--) {
+				int i = order.get(k);
+				if (!active(i)) continue;
+				float px = 0, py = 0;
+				for (int t = SECONDS - samples; t < SECONDS; t++) {
+					float x = gx + gw * t / (SECONDS - 1f);
+					float y = gy + gh - gh * history[i][t] / top;
+					if (t > SECONDS - samples) line(g, px, py, x, y, COLORS[k]);
+					if (t % 5 == 4) Ui.dot(g, Math.round(x) - 2, Math.round(y) - 2, 4, COLORS[k]);
+					px = x;
+					py = y;
+				}
+			}
+
+			int rows = (COUNT + 1) / 2;
+			for (int n = 0; n < COUNT; n++) {
+				int i = order.get(n);
+				int x = 14 + (n / rows) * 172, y = 118 + (n % rows) * 10;
+				boolean on = active(i);
+				int color = !on ? 0xFF5E5A6C : n == 0 && value(i) >= 1 ? 0xFFFF6B7D : 0xFFE6E2F2;
+				Ui.dot(g, x, y + 2, 4, on && n < COLORS.length ? COLORS[n] : 0xFF4A4658);
+				Ui.text(g, NAMES[i], x + 8, y, color);
+				String value = !on ? "0" : step >= 0 || !tested && NAMES[i].equals("Свой шрифт HUD") ? "…"
+						: "~" + String.format(java.util.Locale.ROOT, "%.1f", value(i)) + " FPS";
+				Ui.text(g, value, x + 160 - Ui.width(value), y, color);
+			}
+
+			Ui.round(g, 12, H - 22, 96, 16, 6, Config.INSTANCE.argb(0xD0));
+			Ui.text(g, Lang.t("Точный замер", "Exact test"), 22, H - 18, 0xFFFFFFFF);
+			String hint = step >= 0 ? Lang.t("Замер ", "Testing ") + step + "/" + queue.size()
+					+ Lang.t(" · стой и не крути камерой", " · stand still")
+					: tested ? Lang.t("Показан точный замер", "Exact results shown")
+					: Lang.t("Сейчас: только нагрузка на процессор", "Now: CPU load only");
+			Ui.text(g, hint, 116, H - 18, 0xFF9C97AC);
+		}
+
+		private static float value(int i) {
+			if (!active(i)) return 0;
+			return tested ? exact[i] : cost[i];
+		}
+
+		private static void line(net.minecraft.client.gui.GuiGraphics g, float x1, float y1, float x2, float y2, int color) {
+			g.pose().pushMatrix();
+			g.pose().translate(x1, y1);
+			g.pose().rotate((float) Math.atan2(y2 - y1, x2 - x1));
+			g.fill(0, 0, (int) Math.ceil(Math.hypot(x2 - x1, y2 - y1)), 1, color);
+			g.pose().popMatrix();
+		}
+
+		@Override
+		public boolean mouseClicked(net.minecraft.client.input.MouseButtonEvent event, boolean doubleClick) {
+			float s = size();
+			double x = (event.x() - (width - W * s) / 2) / s, y = (event.y() - (height - H * s) / 2) / s;
+			if (x >= W - 26 && x <= W && y >= 0 && y <= 24) onClose();
+			else if (x >= 12 && x <= 108 && y >= H - 22 && y <= H - 6 && step < 0) startTest();
+			return true;
+		}
+	}
+}

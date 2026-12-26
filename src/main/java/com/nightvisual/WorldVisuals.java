@@ -30,7 +30,7 @@ public final class WorldVisuals {
 		LocalPlayer player = mc.player;
 		if (player == null) return;
 
-		ShaderSky.draw(mc);
+		Perf.run("Шейдерное небо", Config.INSTANCE.shaderSky, () -> ShaderSky.draw(mc));
 
 		boolean third = !mc.options.getCameraType().isFirstPerson();
 		boolean hat = Config.INSTANCE.chinaHat && third && !player.isInvisible();
@@ -39,42 +39,45 @@ public final class WorldVisuals {
 		Vec3 camera = context.worldState().cameraRenderState.pos;
 		VertexConsumer buffer = context.consumers().getBuffer(RenderTypes.debugFilledBox());
 		// до сдвига: Target ESP считает точки относительно камеры
-		TargetEsp.draw(buffer, matrices.last().pose(), camera, mc.getDeltaTracker().getGameTimeDeltaPartialTick(false));
-		JumpCircleNew.draw(buffer, matrices.last().pose(), camera);
-		KillEffect.draw(buffer, matrices.last().pose(), camera);
-		TrailNew.draw(buffer, matrices.last().pose(), camera);
+		Matrix4f base = matrices.last().pose();
+		Perf.run("Target ESP", Config.INSTANCE.targetEsp, () -> TargetEsp.draw(buffer, base, camera, mc.getDeltaTracker().getGameTimeDeltaPartialTick(false)));
+		Perf.run("Jump Circle New", Config.INSTANCE.jcNew, () -> JumpCircleNew.draw(buffer, base, camera));
+		Perf.run("Kill Effect", Config.INSTANCE.killEffect, () -> KillEffect.draw(buffer, base, camera));
+		Perf.run("Trails New", Config.INSTANCE.trailNew || Config.INSTANCE.totemEffect, () -> TrailNew.draw(buffer, base, camera));
 		matrices.pushPose();
 		matrices.translate(-camera.x, -camera.y, -camera.z);
 		Matrix4f m = matrices.last().pose();
 
 		long now = System.currentTimeMillis();
-		for (Effects.Circle circle : Effects.CIRCLES) {
-			JumpCircles.draw(buffer, m, circle.pos(), now - circle.start());
-		}
+		Perf.run("Jump Circle Old", Config.INSTANCE.jumpCircle, () -> {
+			for (Effects.Circle circle : Effects.CIRCLES) {
+				JumpCircles.draw(buffer, m, circle.pos(), now - circle.start());
+			}
+		});
 
-		if (third) trail(buffer, m, now);
+		if (third) Perf.run("Трейл", Config.INSTANCE.trail, () -> trail(buffer, m, now));
 		if (Config.INSTANCE.cape && third) {
-			Tools.cape(buffer, m, player, mc.getDeltaTracker().getGameTimeDeltaPartialTick(false));
+			Perf.run("Плащ", true, () -> Tools.cape(buffer, m, player, mc.getDeltaTracker().getGameTimeDeltaPartialTick(false)));
 		}
 		if (Config.INSTANCE.wings && third) {
-			Wings.draw(buffer, m, player, mc.getDeltaTracker().getGameTimeDeltaPartialTick(false));
+			Perf.run("Крылья", true, () -> Wings.draw(buffer, m, player, mc.getDeltaTracker().getGameTimeDeltaPartialTick(false)));
 		}
-		if (Config.INSTANCE.hitbox) hitboxes(buffer, m, mc, third);
+		if (Config.INSTANCE.hitbox) Perf.run("Хитбоксы", true, () -> hitboxes(buffer, m, mc, third));
 		if (Config.INSTANCE.halo && third && !player.isInvisible()) {
 			float pt = mc.getDeltaTracker().getGameTimeDeltaPartialTick(false);
 			Vec3 top = player.getPosition(pt).add(0, player.getBbHeight() + 0.45, 0);
-			halves(buffer, m, top, 0.24f, 0f, 0.34f, 0f, 230, 230);
+			Perf.run("Нимб", true, () -> halves(buffer, m, top, 0.24f, 0f, 0.34f, 0f, 230, 230));
 		}
 
 		if (hat) {
 			float partial = mc.getDeltaTracker().getGameTimeDeltaPartialTick(false);
 			Vec3 head = player.getPosition(partial).add(0, player.getBbHeight() + 0.02, 0);
 			// конус: от вершины (радиус 0) к краю
-			halves(buffer, m, head, 0f, Config.INSTANCE.hatHeight, Config.INSTANCE.hatRadius, 0f, 200, 110);
+			Perf.run("Шляпа", true, () -> halves(buffer, m, head, 0f, Config.INSTANCE.hatHeight, Config.INSTANCE.hatRadius, 0f, 200, 110));
 		}
 		matrices.popPose();
-		drawOutline(context);
-		KillEffect.drawBodies(context.consumers(), matrices.last().pose(), camera);
+		Perf.run("Обводка блока", Config.INSTANCE.blockOutline, () -> drawOutline(context));
+		Perf.run("Kill Effect", Config.INSTANCE.killEffect, () -> KillEffect.drawBodies(context.consumers(), matrices.last().pose(), camera));
 	}
 
 	private static void trail(VertexConsumer buffer, Matrix4f m, long now) {

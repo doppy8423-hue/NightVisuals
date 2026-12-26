@@ -194,7 +194,8 @@ public final class Hud {
 	private static final java.time.format.DateTimeFormatter CLOCK = java.time.format.DateTimeFormatter.ofPattern("HH:mm");
 
 	private static void render(GuiGraphics g, DeltaTracker delta) {
-		Ui.plain = !Config.INSTANCE.hudFont;
+		Perf.frame();
+		Ui.plain = !Config.INSTANCE.hudFont || Perf.off("Свой шрифт HUD");
 		try {
 			elements(g);
 		} finally {
@@ -210,16 +211,17 @@ public final class Hud {
 		int accent = 0xFF000000 | Themes.flow(0);
 
 		column = columnWidth(mc, cfg);
-		if (cfg.watermark) watermark(g, mc, cfg, accent);
-		if (cfg.info) coords(g, mc, accent);
-		if (cfg.effects) effects(g, mc, accent);
-		if (cfg.armor) armor(g, mc, accent);
-		if (cfg.keys) keys(g, mc, accent);
-		if (cfg.targetHud) target(g, mc, accent);
-		Extras.lowHealth(g, mc);
-		Extras.cooldowns(g, mc);
-		Tools.hud(g, mc);
-		if (cfg.moduleList) modules(g, cfg, accent);
+		Perf.note("Свой шрифт HUD", cfg.hudFont);
+		if (cfg.watermark) Perf.run("Ватермарка", true, () -> watermark(g, mc, cfg, accent));
+		if (cfg.info) Perf.run("Координаты", true, () -> coords(g, mc, accent));
+		if (cfg.effects) Perf.run("Эффекты зелий", true, () -> effects(g, mc, accent));
+		if (cfg.armor) Perf.run("Броня", true, () -> armor(g, mc, accent));
+		if (cfg.keys) Perf.run("Клавиши", true, () -> keys(g, mc, accent));
+		if (cfg.targetHud) Perf.run("Target HUD", true, () -> target(g, mc, accent));
+		Perf.run("Низкое HP", cfg.lowHp, () -> Extras.lowHealth(g, mc));
+		Perf.run("Кулдауны", cfg.cooldownHud, () -> Extras.cooldowns(g, mc));
+		Perf.run("Мелочи HUD", cfg.notifications || cfg.itemCounter || cfg.armorWarn || cfg.cps || cfg.hitMarker, () -> Tools.hud(g, mc));
+		if (cfg.moduleList) Perf.run("Список функций", true, () -> modules(g, cfg, accent));
 		// в чате показываем рамки: элементы можно таскать
 		if (mc.screen instanceof ChatScreen) {
 			for (int[] b : BOUNDS.values()) {

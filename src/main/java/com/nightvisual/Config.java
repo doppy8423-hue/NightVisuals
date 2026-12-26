@@ -63,6 +63,8 @@ public class Config {
 	public boolean thTips = true;
 	public float thX = -110;
 	public float thY = 0;
+	TargetCard.Layout thLayout;
+	java.util.List<TargetCard.Layout> thSaved = new java.util.ArrayList<>();
 	public boolean moduleList = false;
 	public boolean halo = false;
 	public boolean fireflies = false;
