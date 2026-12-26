@@ -160,6 +160,29 @@ public class ClickGui extends Screen {
 			Minecraft.getInstance().setScreen(new TargetCard.Editor());
 		});
 		when(card, () -> c.thStyle == 1, "Подсказки", "Tips", () -> c.thTips, () -> c.thTips = !c.thTips);
+		add(INTERFACE, "Низкое HP", "Low health", () -> c.lowHp, () -> c.lowHp = !c.lowHp,
+				new Slider("При HP", "Below HP", 2, 14, () -> c.lowHpAt, v -> c.lowHpAt = Math.round(v)));
+		add(INTERFACE, "Кулдауны", "Cooldowns", () -> c.cooldownHud, () -> c.cooldownHud = !c.cooldownHud);
+		add(VISUALS, "Эффект тотема", "Totem effect", () -> c.totemEffect, () -> c.totemEffect = !c.totemEffect);
+		Module hitS = add(UTILITY, "Звук удара", "Hit sound", () -> c.hitSound, () -> c.hitSound = !c.hitSound,
+				new Slider("Громкость", "Volume", 0.1f, 1, () -> c.hitVolume, v -> c.hitVolume = v));
+		choice(hitS, "Звук", "Sound", Extras.SOUNDS, Extras.SOUNDS_EN, () -> c.hitSoundType, v -> {
+			c.hitSoundType = v;
+			Extras.play(v, c.hitVolume);
+		});
+		Module killS = add(UTILITY, "Звук убийства", "Kill sound", () -> c.killSound, () -> c.killSound = !c.killSound,
+				new Slider("Громкость", "Volume", 0.1f, 1, () -> c.killVolume, v -> c.killVolume = v));
+		choice(killS, "Звук", "Sound", Extras.SOUNDS, Extras.SOUNDS_EN, () -> c.killSoundType, v -> {
+			c.killSoundType = v;
+			Extras.play(v, c.killVolume);
+		});
+		add(INTERFACE, "Уведомления", "Notifications", () -> c.notifications, () -> c.notifications = !c.notifications);
+		add(INTERFACE, "Счётчик предметов", "Item counter", () -> c.itemCounter, () -> c.itemCounter = !c.itemCounter);
+		add(INTERFACE, "Прочность брони", "Armor warning", () -> c.armorWarn, () -> c.armorWarn = !c.armorWarn,
+				new Slider("При %", "Below %", 5, 60, () -> c.armorWarnAt, v -> c.armorWarnAt = Math.round(v)));
+		add(INTERFACE, "CPS", "CPS", () -> c.cps, () -> c.cps = !c.cps);
+		add(INTERFACE, "Hit Marker", "Hit Marker", () -> c.hitMarker, () -> c.hitMarker = !c.hitMarker);
+		add(COSMETICS, "Плащ", "Cape", () -> c.cape, () -> c.cape = !c.cape);
 		add(INTERFACE, "Список функций", "Module list", () -> c.moduleList, () -> c.moduleList = !c.moduleList);
 
 		add(EFFECTS, "Частицы удара", "Hit particles", () -> c.hitParticles, () -> c.hitParticles = !c.hitParticles,
@@ -858,7 +881,7 @@ public class ClickGui extends Screen {
 		if (mc.player != null) Hud.face(g, mc.player, 11, H - 28, 18);
 		else Ui.logo(g, 11, H - 28, 18);
 		Ui.title(g, fit(mc.getUser().getName(), SIDE - 42), 34, H - 29, 0xFFF2F2F7);
-		small(g, "Night Visual 3.14.1", 34, H - 17, SIDE - 42, 0xFF6F6F82);
+		small(g, "Night Visual 3.16", 34, H - 17, SIDE - 42, 0xFF6F6F82);
 	}
 
 	private void header(GuiGraphics g, int mouseX, int mouseY, float delta, int accent) {
@@ -1415,8 +1438,12 @@ public class ClickGui extends Screen {
 				// ПКМ или шестерёнка — настройки, ЛКМ — включить или выполнить
 				if (button == 1 || gear || (m.on == null && expandable(m))) {
 					if (expandable(m)) openPopup(m);
+				} else if (button == 2 && m.on != null) {
+					// колёсико — назначить клавишу
+					binding = m;
+					Tools.note("Нажми клавишу (Esc — убрать)", true);
 				} else if (button == 0) {
-					m.click.run();
+					run(m);
 				}
 				break;
 			}
@@ -1490,6 +1517,43 @@ public class ClickGui extends Screen {
 	@Override
 	public void removed() {
 		Config.INSTANCE.save();
+	}
+
+	private Module binding;
+
+	private void run(Module m) {
+		m.click.run();
+		if (m.on != null && Config.INSTANCE.notifications) {
+			boolean on = m.on.getAsBoolean();
+			Tools.note(Lang.t(m.ru, m.en) + (on ? " включено" : " выключено"), on);
+		}
+	}
+
+	/** Переключить функцию по клавише. */
+	void toggleByName(String name) {
+		for (Module m : modules) {
+			if (m.on != null && m.en.equals(name)) {
+				run(m);
+				Config.INSTANCE.save();
+				return;
+			}
+		}
+	}
+
+	@Override
+	public boolean keyPressed(net.minecraft.client.input.KeyEvent event) {
+		if (binding == null) return super.keyPressed(event);
+		if (event.key() == 256) {
+			Config.INSTANCE.binds.remove(binding.en);
+			Tools.note(Lang.t(binding.ru, binding.en) + ": клавиша убрана", false);
+		} else {
+			Config.INSTANCE.binds.put(binding.en, event.key());
+			Tools.held(binding.en);
+			Tools.note(Lang.t(binding.ru, binding.en) + ": клавиша назначена", true);
+		}
+		binding = null;
+		Config.INSTANCE.save();
+		return true;
 	}
 
 	@Override

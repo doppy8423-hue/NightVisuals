@@ -39,6 +39,8 @@ public class NightVisual implements ClientModInitializer {
 		JumpCircleNew.register();
 		KillEffect.register();
 		TrailNew.register();
+		Extras.register();
+		Tools.register();
 		WorldVisuals.register();
 		Intro.register();
 		ChatDrag.register();

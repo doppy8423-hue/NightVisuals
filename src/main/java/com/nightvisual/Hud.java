@@ -163,7 +163,7 @@ public final class Hud {
 		g.pose().scale(scale(id));
 	}
 
-	private static void end(GuiGraphics g) {
+	static void end(GuiGraphics g) {
 		g.pose().popMatrix();
 	}
 
@@ -216,6 +216,9 @@ public final class Hud {
 		if (cfg.armor) armor(g, mc, accent);
 		if (cfg.keys) keys(g, mc, accent);
 		if (cfg.targetHud) target(g, mc, accent);
+		Extras.lowHealth(g, mc);
+		Extras.cooldowns(g, mc);
+		Tools.hud(g, mc);
 		if (cfg.moduleList) modules(g, cfg, accent);
 		// в чате показываем рамки: элементы можно таскать
 		if (mc.screen instanceof ChatScreen) {
