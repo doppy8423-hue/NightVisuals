@@ -75,7 +75,7 @@ public class NightTitle extends Screen {
 			Ui.round(g, bx + 5, buttonY(i) + 6, 2, 10, 1, Ui.mix(0x00000000 | (accent & 0xFFFFFF), accent, hover[i]));
 			Ui.text(g, labels[i], bx + 14, buttonY(i) + 7, 0xFFF2F2F7);
 		}
-		Ui.text(g, "Night Visual 3.18  ·  Minecraft 1.21.11", 8, height - 14, 0xFF8B8B9E);
+		Ui.text(g, "Night Visual 3.19  ·  Minecraft 1.21.11", 8, height - 14, 0xFF8B8B9E);
 	}
 
 	@Override

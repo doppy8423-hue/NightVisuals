@@ -87,7 +87,7 @@ public class Config {
 	// где стоят меню и окошко настроек: независимо друг от друга
 	public float menuX, menuY;
 	public float popupX, popupY;
-	public boolean popupPlaced;
+	public boolean popupPlaced, popupMoved;
 	// Jump Circle New
 	public boolean jcNew = false;
 	public int jcnStyle = 4;

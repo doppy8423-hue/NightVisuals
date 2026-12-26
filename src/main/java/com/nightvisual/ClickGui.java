@@ -81,6 +81,9 @@ public class ClickGui extends Screen {
 	private static final Identifier ICONS = NightVisual.id("textures/icons.png");
 	private static final int W = 460, H = 268, SIDE = 112, HEAD = 32;
 	private static final int CARD_X = SIDE + 7, CARD_Y = HEAD + 5, CARDS_H = H - HEAD - 11;
+	/** Узкая панель со списком функций и поиском над ней; настройки встают справа. */
+	private static final int LIST_X = SIDE, LIST_W = 190, LIST_Y = 26, ROW_Y = LIST_Y + 5, ROWS_H = H - ROW_Y - 5;
+	private static final int DOCK_X = LIST_X + LIST_W + 6;
 	private static final int BOX_W = 162, BOX_H = 34;
 	/** Окошко настроек. */
 	private static final int PW = 150, PH = 250, PTOP = 22, PGAP = 8;
@@ -107,7 +110,7 @@ public class ClickGui extends Screen {
 	private float popShow;
 	private boolean popDrag;
 	// куда тянут окошко (сама позиция плавно догоняет) и насколько меню отъехало, освобождая место
-	private float wantX = Float.NaN, wantY, curX, curY;
+	private float wantX = Float.NaN, wantY, curX = Float.NaN, curY;
 	// где окошко нарисовано на экране в этом кадре
 	private float popLeft, popTop;
 	private boolean pickPopup;
@@ -701,12 +704,8 @@ public class ClickGui extends Screen {
 		popShow = 0;
 	}
 
-	private int cardsHeight() {
-		return (visible().size() + 1) / 2 * (BOX_H + 5);
-	}
-
 	private void clampScroll() {
-		scroll = Math.max(0, Math.min(scroll, cardsHeight() - CARDS_H));
+		scroll = Math.max(0, Math.min(scroll, contentHeight() - contentView()));
 	}
 
 	/** Цвет фона с учётом прозрачности меню (текст остаётся непрозрачным). */
@@ -786,16 +785,18 @@ public class ClickGui extends Screen {
 		g.pose().pushMatrix();
 		g.pose().translate(ox, oy);
 		g.pose().scale(zoom);
-		Ui.gradient(g, -1, -1, W + 2, H + 2, 11, Config.INSTANCE.argb(0x80), 0x80000000 | Config.INSTANCE.rgb2());
-		Ui.round(g, 0, 0, W, H, 10, bg(Ui.mix(0xFF101015, 0xFF000000 | Config.INSTANCE.rgb(), 0.05f)));
-		g.fill(SIDE, 6, SIDE + 1, H - 6, 0x18FFFFFF);
-		g.fill(SIDE + 7, HEAD - 1, W - 7, HEAD, 0x18FFFFFF);
+		int panel = bg(Ui.mix(0xFF101015, 0xFF000000 | Config.INSTANCE.rgb(), 0.05f));
+		Ui.round(g, 0, 0, SIDE - 6, H, 10, panel);
+		if (wide()) Ui.round(g, SIDE, 0, W - SIDE, H, 10, panel);
+		else Ui.round(g, LIST_X, LIST_Y, LIST_W, H - LIST_Y, 10, panel);
 		sidebar(g, mx, my, accent);
 		header(g, mouseX, mouseY, delta, accent);
 		g.pose().popMatrix();
 
 		if (category == THEME) {
 			themes(g, ox, oy, zoom, mx, my, mouseX, mouseY, delta);
+		} else if (category == CONFIGS && query.isBlank()) {
+			configs(g, ox, oy, zoom, mx, my);
 		} else {
 			cards(g, ox, oy, zoom, mx, my, accent);
 		}
@@ -822,87 +823,185 @@ public class ClickGui extends Screen {
 		Ui.round(g, x, y + (view - bar) * at / (content - view), 2, bar, 1, accent);
 	}
 
-	/** Функции карточками в две колонки. ЛКМ включает, ПКМ открывает настройки. */
-	private void cards(GuiGraphics g, float ox, float oy, float zoom, int mx, int my, int accent) {
+	/** Широкая страница (темы и конфиги) вместо узкого списка. */
+	private boolean wide() {
+		return category == THEME || category == CONFIGS && query.isBlank();
+	}
+
+	/** Строка списка: буква или функция, y от начала списка. */
+	private record Row(String letter, Module module, int y) {}
+
+	private List<Row> rows() {
 		List<Module> list = visible();
-		int second = 0xFF000000 | Config.INSTANCE.rgb2();
-		clampScroll();
-		clip(g, ox, oy, zoom, CARD_X - 2, CARD_Y - 2, W - CARD_X, CARDS_H + 4);
-		if (list.isEmpty()) Ui.text(g, Lang.t("Ничего не найдено", "Nothing found"), CARD_X + 4, CARD_Y + 8, 0xFF77778A);
-		for (int i = 0; i < list.size(); i++) {
-			Module m = list.get(i);
-			int x = CARD_X + i % 2 * (BOX_W + 5);
-			// карточки всплывают по очереди; дальним задержка не растёт
-			int order = Math.max(0, Math.min(7, i - scroll / (BOX_H + 5) * 2));
-			float in = ease(Math.max(0, Math.min(1, listSlide * 1.6f - order * 0.08f)));
-			int y = CARD_Y + i / 2 * (BOX_H + 5) - scroll + Math.round((1 - in) * 18);
-			if (y + BOX_H < CARD_Y || y > CARD_Y + CARDS_H) continue;
-			float on = animate(key(m), m.on != null && m.on.getAsBoolean() ? 1 : 0);
-			float hover = animate("row" + key(m), inside(mx, my, x, y, BOX_W, BOX_H) ? 1 : 0);
-			boolean opened = key(m).equals(popupKey);
-
-			// рамка: у открытой или включённой — цветами темы
-			if (opened) Ui.gradient(g, x - 1, y - 1, BOX_W + 2, BOX_H + 2, 8, accent, second);
-			else Ui.round(g, x - 1, y - 1, BOX_W + 2, BOX_H + 2, 8, Ui.mix(0x22FFFFFF, 0x70000000 | (accent & 0xFFFFFF), Math.max(on, hover)));
-			Ui.round(g, x, y, BOX_W, BOX_H, 7, bg(Ui.mix(0xFF121218, 0xFF1E1E29, hover)));
-			if (on > 0.02f) {
-				int alpha = (int) (0x55 * on) << 24;
-				Ui.gradient(g, x, y, BOX_W, BOX_H, 7, alpha | (accent & 0xFFFFFF), alpha | (second & 0xFFFFFF));
+		list.sort((a, b) -> Lang.t(a.ru, a.en).compareToIgnoreCase(Lang.t(b.ru, b.en)));
+		List<Row> rows = new ArrayList<>();
+		String last = "";
+		int y = 0;
+		for (Module m : list) {
+			String letter = Lang.t(m.ru, m.en).substring(0, 1).toUpperCase(Locale.ROOT);
+			if (!letter.equals(last)) {
+				rows.add(new Row(letter, null, y));
+				y += 12;
+				last = letter;
 			}
-
-			String name = fit(Lang.t(m.ru, m.en), BOX_W - 30);
-			Ui.title(g, name, x + 8, y + 6, Ui.mix(m.on == null ? 0xFFF2F2F7 : 0xFF9A9AAE, 0xFFFFFFFF, on));
-			if (expandable(m)) icon(g, 5, x + 12 + Ui.titleWidth(name), y + 7, 8, Ui.mix(0xFF77778A, 0xFFFFFFFF, Math.max(on, hover)));
-			small(g, Lang.t(m.aboutRu, m.aboutEn), x + 8, y + 20, BOX_W - 16, Ui.mix(0xFF6F6F82, 0xFFC9C9DA, on));
+			rows.add(new Row(null, m, y));
+			y += 17;
 		}
-		scrollbar(g, W - 5, CARD_Y, CARDS_H, cardsHeight(), scroll, accent);
+		return rows;
+	}
+
+	private int contentHeight() {
+		if (category == CONFIGS && query.isBlank()) return (files().size() + 1) / 2 * 43;
+		List<Row> rows = rows();
+		return rows.isEmpty() ? 0 : rows.get(rows.size() - 1).y + 17;
+	}
+
+	private int contentView() {
+		return category == CONFIGS && query.isBlank() ? H - 66 : ROWS_H;
+	}
+
+	private void cards(GuiGraphics g, float ox, float oy, float zoom, int mx, int my, int accent) {
+		List<Row> rows = rows();
+		clampScroll();
+		clip(g, ox, oy, zoom, LIST_X, ROW_Y, LIST_W, ROWS_H);
+		if (rows.isEmpty()) Ui.text(g, Lang.t("Ничего не найдено", "Nothing found"), LIST_X + 10, ROW_Y + 6, 0xFF77778A);
+		for (Row row : rows) {
+			int y = ROW_Y + row.y - scroll + Math.round((1 - ease(listSlide)) * 14);
+			if (y + 17 < ROW_Y || y > ROW_Y + ROWS_H) continue;
+			if (row.module == null) {
+				small(g, row.letter, LIST_X + 9, y + 3, 14, 0xFF77778A);
+				g.fill(LIST_X + 22, y + 7, LIST_X + LIST_W - 10, y + 8, 0x18FFFFFF);
+				continue;
+			}
+			Module m = row.module;
+			float on = animate(key(m), m.on != null && m.on.getAsBoolean() ? 1 : 0);
+			float hover = animate("row" + key(m), inside(mx, my, LIST_X + 4, y, LIST_W - 8, 16) ? 1 : 0);
+			if (key(m).equals(popupKey)) Ui.round(g, LIST_X + 4, y, LIST_W - 8, 16, 5, 0x30000000 | (accent & 0xFFFFFF));
+			else if (hover > 0.05f) Ui.round(g, LIST_X + 4, y, LIST_W - 8, 16, 5, (int) (0x18 * hover) << 24 | 0xFFFFFF);
+			int color = Ui.mix(m.on == null ? 0xFFF2F2F7 : 0xFF9A9AAE, accent, on);
+			icon(g, TAB_ICONS[Math.min(m.category, TAB_ICONS.length - 1)], LIST_X + 10, y + 4, 8, color);
+			small(g, Lang.t(m.ru, m.en), LIST_X + 23, y + 5, LIST_W - 76, color);
+			if (expandable(m)) icon(g, 5, LIST_X + LIST_W - 49, y + 4, 8, Ui.mix(0xFF77778A, 0xFFFFFFFF, hover));
+			if (m.on != null) pill(g, LIST_X + LIST_W - 33, y + 3, on, accent);
+			else small(g, ">", LIST_X + LIST_W - 20, y + 5, 10, 0xFF77778A);
+		}
+		scrollbar(g, LIST_X + LIST_W - 4, ROW_Y, ROWS_H, contentHeight(), scroll, accent);
 		unclip(g);
 	}
 
-	private void sidebar(GuiGraphics g, int mx, int my, int accent) {
-		Ui.logo(g, 10, 9, 18);
-		Ui.title(g, "Night", 33, 14, 0xFFFFFFFF);
-		Ui.titleGradient(g, "Visual", 33 + Ui.titleWidth("Night"), 14, accent, 0xFF000000 | Config.INSTANCE.rgb2());
+	// ---------- конфиги ----------
 
-		float marker = animate("tab", Math.min(category, TABS.length - 1) * 24);
-		if (query.isBlank() && category < TABS.length) Ui.gradient(g, 7, HEAD + 8 + Math.round(marker), SIDE - 14, 20, 6, accent, 0xFF000000 | Config.INSTANCE.rgb2());
-		for (int i = 0; i < TABS.length; i++) {
-			int y = HEAD + 8 + i * 24;
-			boolean active = i == category && query.isBlank();
-			float h = animate("hover" + i, active || inside(mx, my, 7, y, SIDE - 14, 20) ? 1 : 0);
-			int color = Ui.mix(0xFF8B8B9E, 0xFFFFFFFF, h);
-			icon(g, TAB_ICONS[i], 14, y + 5, 10, color);
-			Ui.text(g, TABS[i], 30, y + 6, color);
+	private List<Module> files() {
+		List<Module> list = new ArrayList<>();
+		for (Module m : modules) if (m.category == CONFIGS && m != creator) list.add(m);
+		return list;
+	}
+
+	private void configs(GuiGraphics g, float ox, float oy, float zoom, int mx, int my) {
+		int accent = Config.INSTANCE.argb(255);
+		g.pose().pushMatrix();
+		g.pose().translate(ox, oy);
+		g.pose().scale(zoom);
+		Ui.round(g, CARD_X, 32, 190, 18, 6, bg(0xFF22222C));
+		if (creator.box != null) {
+			creator.box.setX(CARD_X + 8);
+			creator.box.setY(37);
+			creator.box.setWidth(174);
+			creator.box.visible = true;
+			field(g, creator.box, 0xFFF2F2F7);
+			if (creator.box.getValue().isEmpty() && !creator.box.isFocused()) {
+				Ui.text(g, Lang.t("Имя конфига", "Config name"), CARD_X + 8, 37, 0xFF5F5F72);
+			}
+		}
+		button(g, CARD_X + 196, 32, 72, 18, Lang.t("Сохранить", "Save"), accent);
+		g.pose().popMatrix();
+
+		List<Module> files = files();
+		clampScroll();
+		clip(g, ox, oy, zoom, CARD_X, 56, W - CARD_X - 4, H - 66);
+		for (int i = 0; i < files.size(); i++) {
+			Module file = files.get(i);
+			int x = CARD_X + i % 2 * 167, y = 56 + i / 2 * 43 - scroll;
+			if (y + 40 < 56 || y > H - 10) continue;
+			Ui.round(g, x, y, 162, 39, 7, bg(inside(mx, my, x, y, 162, 39) ? 0xFF26262F : 0xFF1C1C25));
+			small(g, file.en, x + 8, y + 5, 100, 0xFFF2F2F7);
+			small(g, Lang.t(file.aboutRu, file.aboutEn), x + 8, y + 14, 146, 0xFF77778A);
+			button(g, x + 6, y + 23, 54, 13, Lang.t("Загрузить", "Load"), accent);
+			button(g, x + 64, y + 23, 62, 13, Lang.t("Перезапись", "Overwrite"), bg(0xFF33333F));
+			button(g, x + 130, y + 23, 26, 13, "×", bg(0xFF33333F));
+		}
+		scrollbar(g, W - 5, 56, H - 66, contentHeight(), scroll, accent);
+		unclip(g);
+	}
+
+	private static void button(GuiGraphics g, int x, int y, int w, int h, String text, int color) {
+		Ui.round(g, x, y, w, h, 5, color);
+		small(g, text, x + (w - Ui.smallWidth(text)) / 2, y + (h - 8) / 2 + 1, w, 0xFFFFFFFF);
+	}
+
+	private void configClick(double px, double py) {
+		if (inside(px, py, CARD_X + 196, 32, 72, 18)) {
+			creator.toggles.get(0).flip.run();
+			return;
+		}
+		if (!inside(px, py, CARD_X, 56, W - CARD_X - 4, H - 66)) return;
+		List<Module> files = files();
+		for (int i = 0; i < files.size(); i++) {
+			int x = CARD_X + i % 2 * 167, y = 56 + i / 2 * 43 - scroll;
+			// кнопки идут в том же порядке, что и действия файла
+			if (inside(px, py, x + 6, y + 23, 54, 13)) files.get(i).toggles.get(0).flip.run();
+			else if (inside(px, py, x + 64, y + 23, 62, 13)) files.get(i).toggles.get(1).flip.run();
+			else if (inside(px, py, x + 130, y + 23, 26, 13)) files.get(i).toggles.get(2).flip.run();
+			else continue;
+			return;
+		}
+	}
+
+	/** Разделы боковой панели: заголовки и где стоит каждый пункт. */
+	private static final int[] SIDE_TABS = {VISUALS, WORLD, EFFECTS, UTILITY, INTERFACE, COSMETICS, THEME, CONFIGS};
+	private static final int[] SIDE_Y = {40, 57, 74, 91, 108, 142, 159, 195};
+
+	private void sidebar(GuiGraphics g, int mx, int my, int accent) {
+		Ui.logo(g, 9, 7, 16);
+		Ui.title(g, "Night", 30, 11, 0xFFFFFFFF);
+		Ui.titleGradient(g, "Visual", 30 + Ui.titleWidth("Night"), 11, accent, 0xFF000000 | Config.INSTANCE.rgb2());
+		small(g, Lang.t("Модули", "Modules"), 10, 29, SIDE - 24, 0xFF6F6F82);
+		small(g, Lang.t("Кастомизация", "Customization"), 10, 130, SIDE - 24, 0xFF6F6F82);
+		small(g, Lang.t("Конфиги", "Configs"), 10, 183, SIDE - 24, 0xFF6F6F82);
+		for (int i = 0; i < SIDE_TABS.length; i++) {
+			int tab = SIDE_TABS[i], y = SIDE_Y[i];
+			boolean active = tab == category && query.isBlank();
+			float h = animate("hover" + tab, inside(mx, my, 5, y, SIDE - 16, 16) ? 1 : 0);
+			int color = active ? accent : Ui.mix(0xFF8B8B9E, 0xFFFFFFFF, h);
+			String name = tab == CONFIGS ? "Configs" : TABS[tab];
+			icon(g, tab == CONFIGS ? 7 : TAB_ICONS[tab], 12, y + 3, 10, color);
+			Ui.text(g, name, 27, y + 4, color);
+			int after = 31 + Ui.width(name);
+			if (active && after < SIDE - 12) g.fill(after, y + 8, SIDE - 10, y + 9, accent);
 		}
 
 		// профиль внизу
 		Minecraft mc = Minecraft.getInstance();
-		g.fill(10, H - 36, SIDE - 10, H - 35, 0x18FFFFFF);
-		if (mc.player != null) Hud.face(g, mc.player, 11, H - 28, 18);
-		else Ui.logo(g, 11, H - 28, 18);
-		Ui.title(g, fit(mc.getUser().getName(), SIDE - 42), 34, H - 29, 0xFFF2F2F7);
-		small(g, "Night Visual 3.18", 34, H - 17, SIDE - 42, 0xFF6F6F82);
+		Ui.round(g, 5, H - 33, SIDE - 16, 28, 7, 0x14FFFFFF);
+		if (mc.player != null) Hud.face(g, mc.player, 10, H - 28, 18);
+		else Ui.logo(g, 10, H - 28, 18);
+		Ui.title(g, fit(mc.getUser().getName(), SIDE - 48), 33, H - 29, 0xFFF2F2F7);
+		small(g, "Night Visual 3.19", 33, H - 17, SIDE - 48, 0xFF6F6F82);
 	}
 
 	private void header(GuiGraphics g, int mouseX, int mouseY, float delta, int accent) {
-		String title = !query.isBlank() && category != THEME ? Lang.t("Поиск", "Search")
-				: category == CONFIGS ? Lang.t("Конфиги", "Configs") : TABS[category];
-		Ui.title(g, title, SIDE + 12, 12, 0xFFF2F2F7);
-		if (category != THEME) {
-			int after = SIDE + 20 + Ui.titleWidth(title);
-			small(g, Lang.t("ПКМ — настройки", "Right click: settings"), after, 14, W - 176 - after, 0xFF6F6F82);
+		boolean wide = wide();
+		if (wide) {
+			Ui.title(g, category == CONFIGS && query.isBlank() ? Lang.t("Конфиги", "Configs") : TABS[THEME], CARD_X, 12, 0xFFF2F2F7);
 		}
-		int sx = W - 150;
-		boolean configs = category == CONFIGS && query.isBlank();
-		Ui.round(g, sx - 23, 7, 18, 18, 6, configs ? accent : bg(0xFF1E1E25));
-		icon(g, 7, sx - 19, 11, 10, configs ? 0xFFFFFFFF : 0xFF77778A);
-		Ui.round(g, sx, 7, 142, 18, 6, bg(0xFF1E1E25));
-		icon(g, 6, sx + 6, 11, 10, search.isFocused() ? accent : 0xFF77778A);
-		search.setX(sx + 21);
-		search.setY(12);
+		int sx = wide ? W - 150 : LIST_X, w = wide ? 142 : LIST_W, y = wide ? 7 : 0, h = wide ? 18 : 22;
+		Ui.round(g, sx, y, w, h, 7, bg(wide ? 0xFF22222C : 0xFF131319));
+		icon(g, 6, sx + 7, y + (h - 10) / 2, 10, search.isFocused() ? accent : 0xFF77778A);
+		search.setX(sx + 22);
+		search.setY(y + (h - 8) / 2);
 		field(g, search, 0xFFF2F2F7);
 		if (query.isEmpty() && !search.isFocused()) {
-			Ui.text(g, Lang.t("Поиск", "Search"), sx + 21, 12, 0xFF5F5F72);
+			Ui.text(g, Lang.t("Поиск", "Search"), sx + 22, y + (h - 8) / 2, 0xFF5F5F72);
 		}
 	}
 
@@ -917,16 +1016,15 @@ public class ClickGui extends Screen {
 		int second = 0xFF000000 | Config.INSTANCE.rgb2();
 		popHeight = Math.max(PTOP + 20, Math.min(PH, PTOP + popContent + 5));
 
-		// первое открытие: слева от меню, а если там тесно, у края экрана
 		Config cfg = Config.INSTANCE;
-		if (!cfg.popupPlaced) {
-			float left = originX() - (PW + PGAP) * zoom;
-			if (left < 2 && originX() + (W + PGAP + PW) * zoom <= width - 2) left = originX() + (W + PGAP) * zoom;
-			cfg.popupX = Math.max(2, left);
-			cfg.popupY = originY() + 30 * zoom;
-			cfg.popupPlaced = true;
-		}
-		if (Float.isNaN(wantX)) {
+		if (!cfg.popupMoved) {
+			wantX = originX() + DOCK_X * zoom;
+			wantY = originY() + LIST_Y * zoom;
+			if (Float.isNaN(curX)) {
+				curX = wantX;
+				curY = wantY;
+			}
+		} else if (Float.isNaN(wantX) || Float.isNaN(curX)) {
 			wantX = curX = cfg.popupX;
 			wantY = curY = cfg.popupY;
 		}
@@ -1335,6 +1433,8 @@ public class ClickGui extends Screen {
 	private void open(int tab) {
 		if (category == tab && query.isBlank()) return;
 		category = tab;
+		popupKey = null;
+		OPENED.clear();
 		search.setValue("");
 		scroll = 0;
 		listSlide = 0;
@@ -1395,30 +1495,27 @@ public class ClickGui extends Screen {
 			return true;
 		}
 		// поле поиска
-		if (button == 0 && inside(px, py, W - 150, 7, 142, 18)) {
+		boolean wide = wide();
+		if (button == 0 && (wide ? inside(px, py, W - 150, 7, 142, 18) : inside(px, py, LIST_X, 0, LIST_W, 22))) {
 			setFocused(search);
 			return true;
 		}
 		for (Module m : modules) {
 			EditBox b = m == popupModule() ? null : m.box;
-			if (b != null && b.visible && inside(px, py, b.getX(), b.getY(), b.getWidth(), b.getHeight())) {
+			if (b != null && b.visible && inside(px, py, b.getX() - 8, b.getY() - 5, b.getWidth() + 16, 18)) {
 				setFocused(b);
 				return true;
 			}
 		}
 		setFocused(null);
 
-		for (int i = 0; i < TABS.length; i++) {
-			if (button == 0 && inside(px, py, 7, HEAD + 8 + i * 24, SIDE - 14, 20)) {
-				open(i);
+		for (int i = 0; i < SIDE_TABS.length; i++) {
+			if (button == 0 && inside(px, py, 5, SIDE_Y[i], SIDE - 16, 16)) {
+				open(SIDE_TABS[i]);
 				return true;
 			}
 		}
-		if (button == 0 && inside(px, py, W - 173, 7, 18, 18)) {
-			open(CONFIGS);
-			return true;
-		}
-		if (button == 0 && inside(px, py, 0, 0, W, HEAD)) {
+		if (button == 0 && inside(px, py, 0, 0, wide ? W : SIDE - 6, 28)) {
 			moving = true;
 			return true;
 		}
@@ -1427,15 +1524,17 @@ public class ClickGui extends Screen {
 			if (button == 0) themeClick(px, py);
 			return true;
 		}
+		if (category == CONFIGS && query.isBlank()) {
+			if (button == 0) configClick(px, py);
+			return true;
+		}
 
-		if (inside(px, py, CARD_X, CARD_Y, W - CARD_X - 7, CARDS_H)) {
-			List<Module> list = visible();
-			for (int i = 0; i < list.size(); i++) {
-				Module m = list.get(i);
-				int x = CARD_X + i % 2 * (BOX_W + 5), y = CARD_Y + i / 2 * (BOX_H + 5) - scroll;
-				if (!inside(px, py, x, y, BOX_W, BOX_H)) continue;
-				boolean gear = expandable(m) && inside(px, py, x + 10 + Ui.titleWidth(fit(Lang.t(m.ru, m.en), BOX_W - 30)), y + 4, 13, 14);
-				// ПКМ или шестерёнка — настройки, ЛКМ — включить или выполнить
+		if (inside(px, py, LIST_X + 4, ROW_Y, LIST_W - 8, ROWS_H)) {
+			for (Row row : rows()) {
+				Module m = row.module;
+				if (m == null || !inside(px, py, LIST_X + 4, ROW_Y + row.y - scroll, LIST_W - 8, 16)) continue;
+				boolean gear = expandable(m) && px >= LIST_X + LIST_W - 53 && px < LIST_X + LIST_W - 37;
+				// ПКМ или значок — настройки, ЛКМ — включить или выполнить
 				if (button == 1 || gear || (m.on == null && expandable(m))) {
 					if (expandable(m)) openPopup(m);
 				} else if (button == 2 && m.on != null) {
@@ -1463,6 +1562,7 @@ public class ClickGui extends Screen {
 			float zoom = zoom();
 			wantX = (float) Math.max(2, Math.min(event.x() - grabX, width - PW * zoom - 2));
 			wantY = (float) Math.max(2, Math.min(event.y() - grabY, height - popHeight * zoom - 2));
+			Config.INSTANCE.popupMoved = true;
 			Config.INSTANCE.popupX = wantX;
 			Config.INSTANCE.popupY = wantY;
 			return true;
