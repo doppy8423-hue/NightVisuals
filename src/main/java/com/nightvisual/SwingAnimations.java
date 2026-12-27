@@ -385,7 +385,7 @@ final class Weapons {
 		for (Shown s : list) Preview.polygon(g, s.q, s.color);
 	}
 
-	private static final net.minecraft.resources.Identifier ART = NightVisual.id("textures/icons.png");
+	private static final net.minecraft.resources.Identifier KNIVES = NightVisual.id("textures/knives.png");
 
 	/** Нож в меню — готовая картинка: один-два элемента вместо сотен треугольников. */
 	private static void picture(net.minecraft.client.gui.GuiGraphics g, Model m, float cx, float cy, float scale,
@@ -412,8 +412,8 @@ final class Weapons {
 					g.pose().rotate((float) -Math.toRadians(folded * way));
 					g.pose().translate(-way * PIVOT_X * 320, PIVOT_Y * 320);
 				}
-				g.blit(net.minecraft.client.renderer.RenderPipelines.GUI_TEXTURED, ART, -80, -237,
-						m.cells[i] * 160, 64, 160, 320, 160, 320, 1280, 384, layer == 0 ? -1 : 0xFF45405A);
+				g.blit(net.minecraft.client.renderer.RenderPipelines.GUI_TEXTURED, KNIVES, -80, -237,
+						m.cells[i] * 160, skin() * 320, 160, 320, 160, 320, 1280, 1920, layer == 0 ? -1 : 0xFF45405A);
 				g.pose().popMatrix();
 			}
 			g.pose().popMatrix();
@@ -431,92 +431,292 @@ final class Weapons {
 		return stack.getItem().getDescriptionId().endsWith("_sword");
 	}
 
-	/** Насколько сложен нож-бабочка: 0 открыт, 180 закрыт. */
+	/** Насколько сложен нож-бабочка в меню и при убирании: 0 открыт, 180 закрыт. */
 	private static float folded(long now) {
-		if (stowed != 0) return 180 * Math.min(1, (now - stowed) / 180f);
-		float t = (now - drawn) / 650f;
-		if (t >= 0 && t < 1) return (float) (180 * (1 - t) * (1 - t) + 70 * Math.sin(t * Math.PI * 3) * (1 - t));
-		float s = (now - inspect) / 2000f;
-		if (s >= 0 && s < 1) return (float) Math.abs(Math.sin(s * Math.PI * 4)) * 175 * (float) Math.min(1, (1 - s) * 2.5);
-		return 0;
+		return stowed != 0 ? 180 * Math.min(1, (now - stowed) / 180f) : 0;
 	}
 
 	private static final float SIZE = 0.66f, LIFT = 0.20f;
+	private static final long DRAW_MS = 750, LOOK_MS = 2600;
 
-	/** Ножи: своя поза лицом к камере, рука со скином и трюки. */
+	/** Часы анимаций. */
+	static long clock() {
+		return System.currentTimeMillis();
+	}
+
+	// ---------- скины ----------
+
+	static final String[] SKINS = {"Оригинал", "Fade", "Doppler", "Tiger", "Crimson", "Лёд"};
+	static final int[] SKIN_DOTS = {0x8A5CFF, 0xFF6FA8, 0x3A2AC0, 0xFFB51E, 0xD0182A, 0xA8E4FF};
+
+	static int skin() {
+		return Math.floorMod(Math.round(Config.INSTANCE.sizes.getOrDefault("knifeSkin", 0f)), SKINS.length);
+	}
+
+	static void skin(int value) {
+		Config.INSTANCE.sizes.put("knifeSkin", (float) value);
+		Config.INSTANCE.save();
+	}
+
+	// ---------- объёмные модели ----------
+
+	/** Кусок картинки -> четырёхугольники одной стороны: по четыре вершины x, y, z, u, v, нормаль. */
+	private static float[][][] meshes;
+
+	private static float[][][] meshes() {
+		if (meshes != null) return meshes;
+		float[][][] out = new float[8][][];
+		try (java.io.DataInputStream in = new java.io.DataInputStream(new java.io.BufferedInputStream(
+				Weapons.class.getResourceAsStream("/assets/nightvisual/knives.mesh")))) {
+			for (int cell = 0; cell < 8; cell++) {
+				out[cell] = new float[in.readInt()][32];
+				for (float[] quad : out[cell]) {
+					for (int i = 0; i < 32; i++) quad[i] = in.readFloat();
+				}
+			}
+		} catch (java.io.IOException | RuntimeException e) {
+			System.err.println("[nightvisual] knives.mesh: " + e);
+			out = new float[8][0][];
+		}
+		return meshes = out;
+	}
+
+	// ---------- ключевые кадры ----------
+
+	/** Значение по ключам «время, число, время, число…» с мягким разгоном и торможением. */
+	private static float key(float t, float... k) {
+		if (t <= k[0]) return k[1];
+		for (int i = 2; i < k.length; i += 2) {
+			if (t <= k[i]) {
+				float x = (t - k[i - 2]) / (k[i] - k[i - 2]);
+				return k[i - 1] + (k[i + 1] - k[i - 1]) * x * x * (3 - 2 * x);
+			}
+		}
+		return k[k.length - 1];
+	}
+
+	/** Поза ножа сверх обычной: сдвиг, наклоны, прокрутка вокруг точки и рукояти бабочки. */
+	private static final class Pose3 {
+		float x, y, z, rx, ry, rz, spin, px, py, handleA, handleB;
+		/** Сдвиг удара: вместе с ножом идёт и рука. */
+		float hx, hy, hz;
+	}
+
+	private static int combo;
+	private static float lastSwing;
+
+	private static Pose3 animate(Model m, int side, float swing, long now) {
+		Pose3 a = new Pose3();
+		if (swing > 0.001f && (lastSwing <= 0.001f || swing < lastSwing - 0.3f)) combo = (combo + 1) % 3;
+		lastSwing = swing;
+
+		boolean butterfly = m.id.equals("butterfly");
+		boolean ring = m.id.equals("karambit") || m.id.equals("talon");
+		float draw = (now - drawn) / (float) DRAW_MS, look = (now - inspect) / (float) LOOK_MS;
+
+		// дыхание, когда ничего не происходит
+		a.y = 0.006f * (float) Math.sin(now % 100000 / 620.0);
+		a.rz = 1.6f * (float) Math.sin(now % 100000 / 900.0);
+
+		if (ring) {
+			a.px = m.id.equals("karambit") ? 0.06f : 0;
+			a.py = m.id.equals("karambit") ? -0.18f : -0.14f;
+		}
+
+		if (draw >= 0 && draw < 1) {
+			a.y += key(draw, 0, -0.45f, 0.5f, 0.05f, 0.75f, -0.015f, 1, 0);
+			if (butterfly) {
+				a.handleA = key(draw, 0, 180, 0.22f, 180, 0.5f, -25, 0.7f, 12, 1, 0);
+				a.handleB = key(draw, 0, 180, 0.34f, 180, 0.66f, -30, 0.85f, 8, 1, 0);
+				a.rz += key(draw, 0, -40, 0.3f, 60, 0.6f, -20, 0.85f, 6, 1, 0);
+			} else if (ring) {
+				a.spin = key(draw, 0, -720, 0.72f, 14, 0.86f, -5, 1, 0);
+			} else {
+				a.spin = key(draw, 0, -360, 0.65f, 16, 0.85f, -4, 1, 0);
+				a.ry = key(draw, 0, 70, 0.7f, -8, 1, 0);
+			}
+		} else if (look >= 0 && look < 1) {
+			if (butterfly) {
+				// перехваты: рукояти по очереди отлетают и возвращаются, нож переворачивается в пальцах
+				a.handleA = key(look, 0, 0, 0.12f, 165, 0.24f, 20, 0.36f, 0, 0.5f, 175, 0.62f, 360, 0.76f, 200, 0.9f, 360, 1, 360);
+				a.handleB = key(look, 0, 0, 0.1f, 0, 0.24f, 170, 0.4f, 360, 0.55f, 360, 0.68f, 190, 0.82f, 360, 1, 360);
+				a.rz += key(look, 0, 0, 0.3f, -35, 0.45f, 25, 0.6f, 25, 0.82f, 385, 0.92f, 355, 1, 360);
+				a.ry = key(look, 0, 0, 0.2f, 30, 0.45f, -35, 0.7f, 20, 1, 0);
+				a.y += key(look, 0, 0, 0.3f, 0.06f, 0.55f, 0.02f, 0.75f, 0.09f, 1, 0);
+				a.x = side * key(look, 0, 0, 0.2f, -0.08f, 0.85f, -0.08f, 1, 0);
+			} else if (ring) {
+				// сначала крутим на пальце, потом показываем обе стороны клинка
+				a.spin = key(look, 0, 0, 0.42f, 1094, 0.5f, 1080, 1, 1080);
+				a.x = side * key(look, 0, 0, 0.45f, 0, 0.6f, -0.2f, 0.85f, -0.2f, 1, 0);
+				a.ry = key(look, 0, 0, 0.45f, 0, 0.6f, 70, 0.76f, -55, 0.88f, -55, 1, 0);
+				a.rz += key(look, 0, 0, 0.45f, 0, 0.6f, 28, 0.88f, 28, 1, 0);
+				a.y += key(look, 0, 0, 0.5f, 0, 0.62f, 0.07f, 0.88f, 0.07f, 1, 0);
+			} else {
+				// подбросить, поймать и рассмотреть
+				float air = Math.max(0, Math.min(1, (look - 0.06f) / 0.34f));
+				a.y += 0.34f * 4 * air * (1 - air) + key(look, 0.38f, 0, 0.45f, -0.06f, 0.54f, 0.06f, 0.86f, 0.06f, 1, 0);
+				a.spin = key(look, 0, 0, 0.06f, -18, 0.4f, 720, 0.46f, 734, 0.52f, 720, 1, 720);
+				a.x = side * key(look, 0, 0, 0.45f, 0, 0.6f, -0.22f, 0.86f, -0.22f, 1, 0);
+				a.ry = key(look, 0, 0, 0.45f, 0, 0.6f, 68, 0.75f, -58, 0.86f, -58, 1, 0);
+				a.rz += key(look, 0, 0, 0.45f, 0, 0.6f, 36, 0.86f, 36, 1, 0);
+				a.z = key(look, 0.45f, 0, 0.6f, 0.08f, 0.86f, 0.08f, 1, 0);
+			}
+		}
+		if (stowed != 0) {
+			a.handleA = folded(now);
+			a.handleB = a.handleA;
+		}
+
+		// удары идут по очереди: справа налево, обратный и укол
+		if (swing > 0.001f) {
+			float push = key(swing, 0, 0, 0.12f, -0.25f, 0.4f, 1, 0.65f, 0.7f, 1, 0);
+			switch (combo) {
+				case 0 -> {
+					a.hx = side * -0.3f * push;
+					a.hy = 0.09f * push;
+					a.rz += side * 108 * push;
+					a.rx -= 30 * push;
+				}
+				case 1 -> {
+					a.hx = side * -0.2f * push;
+					a.hy = 0.14f * push;
+					a.rz += side * -72 * push;
+					a.ry += side * 40 * push;
+					a.rx -= 38 * push;
+				}
+				default -> {
+					a.hx = side * -0.24f * push;
+					a.hy = 0.1f * push;
+					a.hz = -0.22f * push;
+					a.rx -= 72 * push;
+					a.rz += side * 14 * push;
+				}
+			}
+		}
+		return a;
+	}
+
+	/** Поворот точки (или нормали) вокруг оси рукояти бабочки. */
+	private static void swivel(float[] v, float degrees, float pivotX) {
+		if (degrees == 0) return;
+		double r = Math.toRadians(degrees);
+		float cos = (float) Math.cos(r), sin = (float) Math.sin(r);
+		float x = v[0] - pivotX, y = v[1] - PIVOT_Y;
+		v[0] = pivotX + x * cos - y * sin;
+		v[1] = PIVOT_Y + x * sin + y * cos;
+	}
+
+	/** След за остриём во время удара: точки в осях руки, чем старее, тем прозрачнее. */
+	private static final java.util.ArrayDeque<float[]> TRAIL = new java.util.ArrayDeque<>();
+
+	private static final float[] TIP_Y = {0.69f, 0.49f, 0.6f, 0, 0, 0.5f, 0.57f, 0.71f};
+	private static final float[] TIP_X = {0.0f, 0.28f, 0.01f, 0, 0, 0.2f, 0, 0};
+
+	/** Ножи: своя поза лицом к камере, рука со скином, трюки и след удара. */
 	static void knifeHand(com.mojang.blaze3d.vertex.PoseStack pose, net.minecraft.client.renderer.SubmitNodeCollector collector,
 			net.minecraft.client.player.AbstractClientPlayer player, Model m, int side, float swing, float equip, int light) {
-		long now = System.currentTimeMillis();
-		float root = (float) Math.sqrt(swing), cut = (float) Math.sin(root * Math.PI);
+		long now = clock();
+		Pose3 a = animate(m, side, swing, now);
 		pose.pushPose();
-		// удар: рука идёт наискось к середине экрана
-		pose.translate(side * -0.26f * cut, 0.10f * (float) Math.sin(root * Math.PI * 2) - equip * 0.7f,
-				-0.16f * (float) Math.sin(swing * Math.PI));
+		org.joml.Matrix4f base = new org.joml.Matrix4f(pose.last().pose()).invert();
+		pose.translate(0, -equip * 0.7f, 0);
 		float gripX = side * 0.40f, gripY = -0.30f, gripZ = -0.78f;
+		pose.pushPose();
+		pose.translate(a.hx, a.hy, a.hz);
 		if (!player.isInvisible()) arm(pose, collector, player, side, gripX, gripY, gripZ, light);
+		pose.popPose();
 
-		pose.translate(gripX, gripY, gripZ);
-		pose.mulPose(com.mojang.math.Axis.YP.rotationDegrees(side * -18));
-		pose.mulPose(com.mojang.math.Axis.ZP.rotationDegrees(side * (30 + 75 * cut)));
-		pose.mulPose(com.mojang.math.Axis.XP.rotationDegrees(-22 * cut));
-
-		float draw = (now - drawn) / 650f, look = (now - inspect) / 2000f;
-		boolean drawing = draw >= 0 && draw < 1, looking = look >= 0 && look < 1;
-		float fold = 0;
-		if (m.id.equals("butterfly")) {
-			fold = folded(now);
-			// перехват ножа-бабочки: весь нож переворачивается вместе с рукоятями
-			if (looking && look > 0.25f && look < 0.75f) {
-				float k = (look - 0.25f) * 2;
-				pose.mulPose(com.mojang.math.Axis.ZP.rotationDegrees(side * -360 * k * k * (3 - 2 * k)));
-			}
-		} else if (drawing || looking) {
-			float k = drawing ? draw : Math.min(1, look / 0.6f);
-			float smooth = 1 - (1 - k) * (1 - k) * (1 - k);
-			boolean ring = m.id.equals("karambit") || m.id.equals("kunai");
-			if (ring || m.id.equals("talon")) {
-				// прокрутка на пальце: вокруг кольца или конца рукояти
-				float px = m.id.equals("karambit") ? 0.05f : 0, py = m.id.equals("talon") ? -0.12f : -0.18f;
-				pose.translate(side * px * SIZE, (py + LIFT) * SIZE, 0);
-				pose.mulPose(com.mojang.math.Axis.ZP.rotationDegrees(side * -(drawing ? 360 : 720) * smooth));
-				pose.translate(side * -px * SIZE, -(py + LIFT) * SIZE, 0);
-			} else {
-				pose.mulPose(com.mojang.math.Axis.ZP.rotationDegrees(side * -360 * smooth));
-			}
-		}
-		// вторая часть осмотра: нож поворачивается другой стороной
-		if (looking && look > 0.6f && !m.id.equals("butterfly")) {
-			float show = (float) Math.sin((look - 0.6f) / 0.4f * Math.PI);
-			pose.mulPose(com.mojang.math.Axis.YP.rotationDegrees(side * 75 * show));
-		}
+		pose.translate(gripX + a.x + a.hx, gripY + a.y + a.hy, gripZ + a.z + a.hz);
+		pose.mulPose(com.mojang.math.Axis.YP.rotationDegrees(side * -18 + a.ry));
+		pose.mulPose(com.mojang.math.Axis.ZP.rotationDegrees(side * 30 + a.rz));
+		pose.mulPose(com.mojang.math.Axis.XP.rotationDegrees(a.rx));
 		pose.scale(SIZE, SIZE, SIZE);
 		// держим за рукоять: нож приподнят, чтобы она выглядывала из кулака
 		pose.translate(0, LIFT, 0);
-		// пока бабочка крутится, ось рукоятей опускается в кулак
-		pose.translate(0, -0.27f * Math.min(1, Math.abs(fold) / 100), 0);
-		float folded = fold;
-		collector.submitCustomGeometry(pose, net.minecraft.client.renderer.rendertype.RenderTypes.entityTranslucent(ART), (p, buffer) -> {
-			// толщина из нескольких слоёв: крайние яркие, внутренние темнее
-			for (int layer = -3; layer <= 3; layer++) {
-				float z = layer * 0.0045f;
-				int color = Math.abs(layer) == 3 ? 0xFFFFFFFF : 0xFF6A6480;
-				for (int i = 0; i < m.cells.length; i++) {
-					int group = m.groups[i];
-					float x1 = m.ox - 0.25f, x2 = m.ox + 0.25f;
-					float u1 = m.cells[i] * 160 / 1280f, u2 = (m.cells[i] + 1) * 160 / 1280f;
-					float[][] quad = {{x1, -0.26f, z}, {x2, -0.26f, z}, {x2, 0.74f, z}, {x1, 0.74f, z}};
-					float[][] uv = {{u1, 1}, {u2, 1}, {u2, 64 / 384f}, {u1, 64 / 384f}};
-					// левой руке картинку не отражаем: у ножа своя заточенная сторона
-					for (int k = 0; k < 8; k++) {
-						int c = k < 4 ? k : 7 - k;
-						float[] v = turn(quad[c], group, folded, false);
-						buffer.addVertex(p.pose(), v[0], v[1], v[2]).setColor(color).setUv(uv[c][0], uv[c][1])
-								.setOverlay(10 << 16).setLight(0xF000F0).setNormal(0, 1, 0);
+		boolean butterfly = m.id.equals("butterfly");
+		if (butterfly) {
+			// пока рукояти в полёте, ось опускается в кулак
+			float open = Math.min(1, Math.max(Math.abs(Math.min(a.handleA, 360 - a.handleA)),
+					Math.abs(Math.min(a.handleB, 360 - a.handleB))) / 100);
+			pose.translate(0, -0.27f * open, 0);
+		}
+		if (a.spin != 0) {
+			pose.translate(side * a.px, a.py, 0);
+			pose.mulPose(com.mojang.math.Axis.ZP.rotationDegrees(side * -a.spin));
+			pose.translate(side * -a.px, -a.py, 0);
+		}
+
+		float[][][] mesh = meshes();
+		int skin = skin();
+		float time = (now % 2_800_000L) / 1000f;
+		float sweep = (time % 3f) / 3f * 2.4f - 0.8f;
+		float handleA = a.handleA, handleB = a.handleB;
+		collector.submitCustomGeometry(pose, net.minecraft.client.renderer.rendertype.RenderTypes.entityTranslucent(KNIVES), (p, buffer) -> {
+			float[] v = new float[3], n = new float[3];
+			for (int i = 0; i < m.cells.length; i++) {
+				int cell = m.cells[i], group = m.groups[i];
+				float degrees = group == 1 ? handleA : group == 2 ? -handleB : 0;
+				float pivot = group == 1 ? -PIVOT_X : PIVOT_X;
+				// рукояти чуть разнесены по толщине, чтобы не мерцали друг в друге
+				float layer = group == 1 ? 0.006f : group == 2 ? -0.006f : 0;
+				for (float[] q : mesh[cell]) {
+					for (int face = 1; face >= -1; face -= 2) {
+						for (int k = 0; k < 4; k++) {
+							// задняя сторона — зеркало передней с обратным обходом
+							int o = (face > 0 ? k : 3 - k) * 8;
+							v[0] = q[o];
+							v[1] = q[o + 1];
+							v[2] = q[o + 2] * face;
+							n[0] = q[o + 5];
+							n[1] = q[o + 6];
+							n[2] = q[o + 7] * face;
+							swivel(v, degrees, pivot);
+							if (degrees != 0) n[1] = q[o + 5] * (float) Math.sin(Math.toRadians(degrees))
+									+ q[o + 6] * (float) Math.cos(Math.toRadians(degrees));
+							if (degrees != 0) n[0] = q[o + 5] * (float) Math.cos(Math.toRadians(degrees))
+									- q[o + 6] * (float) Math.sin(Math.toRadians(degrees));
+							float lit = 0.62f + 0.38f * Math.max(0, -0.4f * n[0] + 0.3f * n[1] + 0.87f * Math.abs(n[2]));
+							float d = (q[o + 1] + q[o] * 0.8f - sweep) / 0.07f;
+							float glint = d > -2.5f && d < 2.5f ? (float) Math.exp(-d * d) * 0.45f : 0;
+							int grey = (int) (255 * Math.min(1, lit * 0.82f + glint));
+							buffer.addVertex(p.pose(), v[0], v[1], v[2] + layer)
+									.setColor(0xFF000000 | grey << 16 | grey << 8 | grey)
+									.setUv((cell + q[o + 3]) / 8f, (skin + q[o + 4]) / (float) SKINS.length)
+									.setOverlay(10 << 16).setLight(0xF000F0).setNormal(0, 1, 0);
+						}
 					}
 				}
 			}
 		});
+
+		if (swing > 0.08f && swing < 0.75f) {
+			org.joml.Matrix4f here = new org.joml.Matrix4f(base).mul(pose.last().pose());
+			float tipX = TIP_X[m.cells[0]], tipY = TIP_Y[m.cells[0]];
+			org.joml.Vector3f tip = here.transformPosition(new org.joml.Vector3f(tipX, tipY, 0));
+			org.joml.Vector3f mid = here.transformPosition(new org.joml.Vector3f(tipX * 0.45f, tipY * 0.6f, 0));
+			TRAIL.addFirst(new float[]{tip.x, tip.y, tip.z, mid.x, mid.y, mid.z, now});
+		}
 		pose.popPose();
+		trail(pose, collector, now);
+	}
+
+	private static void trail(com.mojang.blaze3d.vertex.PoseStack pose, net.minecraft.client.renderer.SubmitNodeCollector collector,
+			long now) {
+		while (!TRAIL.isEmpty() && (now - TRAIL.peekLast()[6] > 130 || TRAIL.size() > 24)) TRAIL.removeLast();
+		if (TRAIL.size() < 2) return;
+		float[][] points = TRAIL.toArray(new float[0][]);
+		int color = Config.INSTANCE.argb(255) & 0xFFFFFF;
+		collector.submitCustomGeometry(pose, net.minecraft.client.renderer.rendertype.RenderTypes.debugFilledBox(), (p, buffer) -> {
+			for (int i = 0; i + 1 < points.length; i++) {
+				float[] a = points[i], b = points[i + 1];
+				int near = (int) (140 * Math.max(0, 1 - (now - a[6]) / 130f));
+				int far = (int) (140 * Math.max(0, 1 - (now - b[6]) / 130f));
+				buffer.addVertex(p.pose(), a[0], a[1], a[2]).setColor(near << 24 | color);
+				buffer.addVertex(p.pose(), b[0], b[1], b[2]).setColor(far << 24 | color);
+				buffer.addVertex(p.pose(), b[3], b[4], b[5]).setColor(color);
+				buffer.addVertex(p.pose(), a[3], a[4], a[5]).setColor(color);
+			}
+		});
 	}
 
 	/** Рука со скином: вместе с предметом ваниль её не рисует, поэтому рисуем сами. */
@@ -663,7 +863,7 @@ final class Weapons {
 		int[] keys = {86, 82, 71, 89};
 		boolean key = playing && org.lwjgl.glfw.GLFW.glfwGetKey(org.lwjgl.glfw.GLFW.glfwGetCurrentContext(),
 				keys[Math.floorMod(c.inspectKey, keys.length)]) == org.lwjgl.glfw.GLFW.GLFW_PRESS;
-		if (has && key && !keyDown && now - inspect > 2000) {
+		if (has && key && !keyDown && now - inspect > LOOK_MS) {
 			inspect = now;
 			if (sounds && c.knifeInspect) sound("entity.sheep.shear", m.pitch * 1.5f);
 		}
