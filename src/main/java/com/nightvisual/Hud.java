@@ -221,7 +221,6 @@ public final class Hud {
 		Perf.run("Низкое HP", cfg.lowHp, () -> Extras.lowHealth(g, mc));
 		Perf.run("Кулдауны", cfg.cooldownHud, () -> Extras.cooldowns(g, mc));
 		Perf.run("Мелочи HUD", cfg.notifications || cfg.itemCounter || cfg.armorWarn || cfg.cps || cfg.hitMarker, () -> Tools.hud(g, mc));
-		Shulkers.hud(g, mc);
 		if (cfg.moduleList) Perf.run("Список функций", true, () -> modules(g, cfg, accent));
 		// в чате показываем рамки: элементы можно таскать
 		if (mc.screen instanceof ChatScreen) {

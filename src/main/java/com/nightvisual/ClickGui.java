@@ -459,11 +459,6 @@ public class ClickGui extends Screen {
 		describe("Reset HUD", "Позиции и размеры", "Positions and sizes");
 		describe("Appearance", "Размеры и прозрачность", "Sizes and opacity");
 
-		Module shulker = add(UTILITY, "Shulker Preview", "Shulker Preview", () -> c.shulkerPreview,
-				() -> c.shulkerPreview = !c.shulkerPreview);
-		choice(shulker, "Клавиша окна", "Window key", new String[]{"V", "R", "G", "Y"},
-				new String[]{"V", "R", "G", "Y"}, () -> c.shulkerKey, v -> c.shulkerKey = v);
-		describe("Shulker Preview", "Что лежит в шалкере", "See what is inside a shulker");
 		knifeSound = add(COSMETICS, "Звуки ножей", "Knife sounds", null, () -> {},
 				new Slider("Громкость", "Volume", 0, 1, () -> c.knifeVolume, v -> c.knifeVolume = v));
 		toggle(knifeSound, "Звуки ножей", "Enable Knife Sounds", () -> c.knifeSounds, () -> c.knifeSounds = !c.knifeSounds);
@@ -1182,7 +1177,7 @@ public class ClickGui extends Screen {
 		if (mc.player != null) Hud.face(g, mc.player, 10, H - 28, 18);
 		else Ui.logo(g, 10, H - 28, 18);
 		Ui.title(g, fit(mc.getUser().getName(), SIDE - 48), 33, H - 29, 0xFFF2F2F7);
-		small(g, "NightMare 3.27", 33, H - 17, SIDE - 48, 0xFF6F6F82);
+		small(g, "NightMare 3.26", 33, H - 17, SIDE - 48, 0xFF6F6F82);
 	}
 
 	private void header(GuiGraphics g, int mouseX, int mouseY, float delta, int accent) {

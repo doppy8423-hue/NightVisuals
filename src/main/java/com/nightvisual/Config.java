@@ -54,9 +54,6 @@ public class Config {
 	public boolean knifeSounds = true, knifeDraw = true, knifeSheath = true, knifeSlash = true, knifeInspect = true;
 	public float knifeVolume = 0.6f;
 	public int inspectKey = 0;
-	// Shulker Preview
-	public boolean shulkerPreview = true;
-	public int shulkerKey = 0;
 	public int outlineStyle = 0;
 	public float outlineFill = 0.35f;
 	public boolean keys = true;
