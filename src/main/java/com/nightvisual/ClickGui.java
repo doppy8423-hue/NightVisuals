@@ -1031,13 +1031,27 @@ public class ClickGui extends Screen {
 		float open = (System.currentTimeMillis() - picked) / 800f;
 		float folded = m.id.equals("butterfly") && open >= 0 && open < 1
 				? (float) (180 * (1 - open) * (1 - open) + 45 * Math.sin(open * Math.PI * 3) * (1 - open)) : 0;
-		Weapons.gui(g, m, middle, 132, (width - 22) * grow, 140 * grow, weaponYaw, folded);
+		Weapons.gui(g, m, middle, m.knife ? 124 : 132, (width - 22) * grow, (m.knife ? 118 : 140) * grow, weaponYaw, folded);
+		if (m.knife) {
+			// выбор скина: кружки под моделью
+			int skin = Weapons.skin();
+			small(g, Weapons.SKINS[skin], middle - Ui.smallWidth(Weapons.SKINS[skin]) / 2, H - 76, width - 16, 0xFFD8D8E4);
+			for (int i = 0; i < Weapons.SKINS.length; i++) {
+				int x = skinX(i);
+				if (i == skin) Ui.round(g, x - 2, H - 68, 16, 16, 8, 0xFFFFFFFF);
+				Ui.round(g, x, H - 66, 12, 12, 6, 0xFF000000 | Weapons.SKIN_DOTS[i]);
+			}
+		}
 		boolean worn = m.id.equals(Config.INSTANCE.weapon);
 		Ui.round(g, DOCK_X + 16, H - 48, width - 32, 18, 7, worn ? 0xFF2A2A36 : 0xFF000000 | (accent & 0xFFFFFF));
 		String button = worn ? Lang.t("Снять", "Unequip") : Lang.t("Надеть", "Equip");
 		Ui.text(g, button, middle - Ui.width(button) / 2, H - 43, 0xFFFFFFFF);
 		String hint = Lang.t("Потяни, чтобы повернуть", "Drag to rotate");
 		small(g, hint, middle - Math.min(Ui.smallWidth(hint), width - 8) / 2, H - 20, width - 8, 0xFF77778A);
+	}
+
+	private static int skinX(int i) {
+		return (DOCK_X + W) / 2 - (Weapons.SKINS.length * 20 - 8) / 2 + i * 20;
 	}
 
 	/** Клики по переключателю, карточкам и кнопке. true — клик обработан. */
@@ -1071,6 +1085,14 @@ public class ClickGui extends Screen {
 		if (cosTab == 2 && inside(px, py, LIST_X + 6, H - 20, 178, 15)) {
 			openPopup(knifeSound);
 			return true;
+		}
+		if (lookingAt().knife) {
+			for (int i = 0; i < Weapons.SKINS.length; i++) {
+				if (inside(px, py, skinX(i) - 2, H - 68, 16, 16)) {
+					Weapons.skin(i);
+					return true;
+				}
+			}
 		}
 		if (inside(px, py, DOCK_X + 16, H - 48, W - DOCK_X - 32, 18)) {
 			Config c = Config.INSTANCE;
