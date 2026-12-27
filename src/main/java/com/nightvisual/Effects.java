@@ -800,27 +800,31 @@ final class Preview {
 		}));
 	}
 
-	/** Заливка четырёхугольника строчками по полпикселя меню. */
+	/** Треугольник лежит в icons.png сразу после значков. */
+	private static final net.minecraft.resources.Identifier SHAPES = NightVisual.id("textures/icons.png");
+
+	/**
+	 * Четырёхугольник двумя треугольниками. Раньше он заливался строчками: это тысячи
+	 * элементов меню за кадр, и на слабом компьютере FPS падал до нескольких кадров.
+	 */
 	private static void polygon(net.minecraft.client.gui.GuiGraphics g, float[][] q, int color) {
-		float top = Float.MAX_VALUE, bottom = -Float.MAX_VALUE;
-		for (float[] p : q) {
-			top = Math.min(top, p[1] * 2);
-			bottom = Math.max(bottom, p[1] * 2);
+		triangle(g, q[0], q[1], q[2], color);
+		triangle(g, q[0], q[2], q[3], color);
+	}
+
+	private static void triangle(net.minecraft.client.gui.GuiGraphics g, float[] a, float[] b, float[] c, int color) {
+		float area = (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]);
+		if (Math.abs(area) < 0.5f) return;
+		// вершины всегда по одному обходу, иначе треугольник отсекается как обратная сторона
+		if (area < 0) {
+			float[] swap = b;
+			b = c;
+			c = swap;
 		}
 		g.pose().pushMatrix();
-		g.pose().scale(0.5f);
-		for (int y = Math.round(top); y < Math.round(bottom); y++) {
-			float at = y + 0.5f, from = Float.MAX_VALUE, to = -Float.MAX_VALUE;
-			for (int i = 0; i < 4; i++) {
-				float[] a = q[i], b = q[(i + 1) % 4];
-				float ay = a[1] * 2, by = b[1] * 2;
-				if (at < Math.min(ay, by) || at >= Math.max(ay, by)) continue;
-				float x = a[0] * 2 + (b[0] - a[0]) * 2 * (at - ay) / (by - ay);
-				from = Math.min(from, x);
-				to = Math.max(to, x);
-			}
-			if (to >= from) g.fill(Math.round(from), y, Math.max(Math.round(from) + 1, Math.round(to)), y + 1, color);
-		}
+		g.pose().mul(new org.joml.Matrix3x2f((b[0] - a[0]) / 64, (b[1] - a[1]) / 64,
+				(c[0] - a[0]) / 64, (c[1] - a[1]) / 64, a[0], a[1]));
+		g.blit(net.minecraft.client.renderer.RenderPipelines.GUI_TEXTURED, SHAPES, 0, 0, 640, 0, 64, 64, 64, 64, 704, 64, color);
 		g.pose().popMatrix();
 	}
 }

@@ -731,7 +731,7 @@ public class ClickGui extends Screen {
 	}
 
 	private static void icon(GuiGraphics g, int index, int x, int y, int size, int color) {
-		g.blit(RenderPipelines.GUI_TEXTURED, ICONS, x, y, index * 64, 0, size, size, 64, 64, 640, 64, color);
+		g.blit(RenderPipelines.GUI_TEXTURED, ICONS, x, y, index * 64, 0, size, size, 64, 64, 704, 64, color);
 	}
 
 	/** Обрезает по ширине: заголовки меряются жирным шрифтом. */
@@ -1010,7 +1010,7 @@ public class ClickGui extends Screen {
 		if (mc.player != null) Hud.face(g, mc.player, 10, H - 28, 18);
 		else Ui.logo(g, 10, H - 28, 18);
 		Ui.title(g, fit(mc.getUser().getName(), SIDE - 48), 33, H - 29, 0xFFF2F2F7);
-		small(g, "NightMare 3.22", 33, H - 17, SIDE - 48, 0xFF6F6F82);
+		small(g, "NightMare 3.23", 33, H - 17, SIDE - 48, 0xFF6F6F82);
 	}
 
 	private void header(GuiGraphics g, int mouseX, int mouseY, float delta, int accent) {
