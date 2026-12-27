@@ -350,19 +350,6 @@ public class ClickGui extends Screen {
 		toggle(zoom, "Плавное приближение", "Smooth zoom", () -> c.zoomSmooth, () -> c.zoomSmooth = !c.zoomSmooth);
 		toggle(zoom, "Плавная камера", "Cinematic camera", () -> c.zoomCinematic, () -> c.zoomCinematic = !c.zoomCinematic);
 
-		Module look = add(UTILITY, "Свободный обзор", "FreeLook", () -> c.freeLook, () -> c.freeLook = !c.freeLook,
-				new Slider("Дистанция", "Distance", 1, 12, () -> c.freeLookDistance, v -> c.freeLookDistance = v),
-				new Slider("Плавность", "Smoothness", 0, 100, () -> c.freeLookSmooth, v -> c.freeLookSmooth = v),
-				new Slider("Скорость возврата", "Return speed", 10, 100, () -> c.freeLookReturn, v -> c.freeLookReturn = v),
-				new Slider("Скорость вылета", "Fly out speed", 10, 100, () -> c.freeLookFlyOut, v -> c.freeLookFlyOut = v));
-		choice(look, "Режим", "Mode", new String[]{"Держать", "Нажать"}, new String[]{"Hold", "Toggle"},
-				() -> c.freeLookMode, v -> c.freeLookMode = v);
-		toggle(look, "Колесо меняет дистанцию", "Scroll distance", () -> c.freeLookScroll, () -> c.freeLookScroll = !c.freeLookScroll);
-		toggle(look, "Инверсия по вертикали", "Invert pitch", () -> c.freeLookInvert, () -> c.freeLookInvert = !c.freeLookInvert);
-		toggle(look, "Вид спереди", "Front view", () -> c.freeLookView == 1, () -> c.freeLookView = 1 - c.freeLookView);
-
-		add(UTILITY, "Просмотр шалкера", "Shulker Preview", () -> c.shulker, () -> c.shulker = !c.shulker);
-
 		creator = add(CONFIGS, "Новый конфиг", "New config", null, () -> {});
 		toggle(creator, "Сохранить текущие настройки", "Save current settings", null, () -> {
 			String name = Configs.clean(newName);
@@ -439,8 +426,6 @@ public class ClickGui extends Screen {
 		describe("Swing animation", "Удар от 1 лица", "First person swing");
 		describe("Wings", "Видны от 3 лица", "Third person only");
 		describe("Zoom", "Держи C, колесо — сила", "Hold C, wheel to adjust");
-		describe("FreeLook", "Держи Alt и осмотрись", "Hold Alt to look around");
-		describe("Shulker Preview", "Что внутри, V — окно", "See inside, V opens");
 		describe("New config", "Имя впиши внизу", "Type a name below");
 		describe("Watermark", "Верхняя панель с FPS", "Top bar with FPS");
 		describe("Coordinates", "Твои координаты XYZ", "Your XYZ position");
@@ -474,6 +459,11 @@ public class ClickGui extends Screen {
 		describe("Reset HUD", "Позиции и размеры", "Positions and sizes");
 		describe("Appearance", "Размеры и прозрачность", "Sizes and opacity");
 
+		Module shulker = add(UTILITY, "Shulker Preview", "Shulker Preview", () -> c.shulkerPreview,
+				() -> c.shulkerPreview = !c.shulkerPreview);
+		choice(shulker, "Клавиша окна", "Window key", new String[]{"V", "R", "G", "Y"},
+				new String[]{"V", "R", "G", "Y"}, () -> c.shulkerKey, v -> c.shulkerKey = v);
+		describe("Shulker Preview", "Что лежит в шалкере", "See what is inside a shulker");
 		knifeSound = add(COSMETICS, "Звуки ножей", "Knife sounds", null, () -> {},
 				new Slider("Громкость", "Volume", 0, 1, () -> c.knifeVolume, v -> c.knifeVolume = v));
 		toggle(knifeSound, "Звуки ножей", "Enable Knife Sounds", () -> c.knifeSounds, () -> c.knifeSounds = !c.knifeSounds);
@@ -756,7 +746,7 @@ public class ClickGui extends Screen {
 	}
 
 	private static void icon(GuiGraphics g, int index, int x, int y, int size, int color) {
-		g.blit(RenderPipelines.GUI_TEXTURED, ICONS, x, y, index * 64, 0, size, size, 64, 64, 704, 64, color);
+		g.blit(RenderPipelines.GUI_TEXTURED, ICONS, x, y, index * 64, 0, size, size, 64, 64, 1280, 384, color);
 	}
 
 	/** Обрезает по ширине: заголовки меряются жирным шрифтом. */
@@ -1192,7 +1182,7 @@ public class ClickGui extends Screen {
 		if (mc.player != null) Hud.face(g, mc.player, 10, H - 28, 18);
 		else Ui.logo(g, 10, H - 28, 18);
 		Ui.title(g, fit(mc.getUser().getName(), SIDE - 48), 33, H - 29, 0xFFF2F2F7);
-		small(g, "NightMare 3.24", 33, H - 17, SIDE - 48, 0xFF6F6F82);
+		small(g, "NightMare 3.27", 33, H - 17, SIDE - 48, 0xFF6F6F82);
 	}
 
 	private void header(GuiGraphics g, int mouseX, int mouseY, float delta, int accent) {

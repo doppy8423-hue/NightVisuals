@@ -54,6 +54,9 @@ public class Config {
 	public boolean knifeSounds = true, knifeDraw = true, knifeSheath = true, knifeSlash = true, knifeInspect = true;
 	public float knifeVolume = 0.6f;
 	public int inspectKey = 0;
+	// Shulker Preview
+	public boolean shulkerPreview = true;
+	public int shulkerKey = 0;
 	public int outlineStyle = 0;
 	public float outlineFill = 0.35f;
 	public boolean keys = true;
@@ -144,17 +147,6 @@ public class Config {
 	public float zoomLevel = 4;
 	public boolean zoomSmooth = true;
 	public boolean zoomCinematic = false;
-	// свободный обзор: режим 0 держать, 1 нажать; вид 0 сзади, 1 спереди
-	public boolean freeLook = true;
-	public int freeLookMode = 0;
-	public int freeLookView = 0;
-	public float freeLookDistance = 4;
-	public float freeLookSmooth = 55;
-	public float freeLookReturn = 45;
-	public float freeLookFlyOut = 45;
-	public boolean freeLookScroll = true;
-	public boolean freeLookInvert = false;
-	public boolean shulker = true;
 	// небо
 	public boolean sky = false;
 	/** 0 фиолетовое, 1 ночь, 2 закат, 3 свой цвет. */

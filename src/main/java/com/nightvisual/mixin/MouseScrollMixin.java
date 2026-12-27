@@ -1,6 +1,5 @@
 package com.nightvisual.mixin;
 
-import com.nightvisual.FreeLook;
 import com.nightvisual.Zoom;
 import net.minecraft.client.MouseHandler;
 import org.spongepowered.asm.mixin.Mixin;
@@ -15,9 +14,6 @@ public class MouseScrollMixin {
 	private void nightvisual$zoom(long window, double horizontal, double vertical, CallbackInfo ci) {
 		if (Zoom.active() && vertical != 0) {
 			Zoom.scroll(vertical);
-			ci.cancel();
-		} else if (FreeLook.wheelActive() && vertical != 0) {
-			FreeLook.scroll(vertical);
 			ci.cancel();
 		}
 	}

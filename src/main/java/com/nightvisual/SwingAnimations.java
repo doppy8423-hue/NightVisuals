@@ -100,11 +100,19 @@ public final class SwingAnimations {
 	/** Свой меч или нож вместо ванильного меча. true — ванильный предмет не рисовать. */
 	public static boolean weapon(PoseStack pose, net.minecraft.client.renderer.SubmitNodeCollector collector,
 			net.minecraft.client.player.AbstractClientPlayer player, net.minecraft.world.InteractionHand hand,
-			net.minecraft.world.item.ItemStack stack, float swing, float equip) {
+			net.minecraft.world.item.ItemStack stack, float swing, float equip, int light) {
 		Weapons.Model m = Weapons.byId(Config.INSTANCE.weapon);
 		if (m == null || hand != net.minecraft.world.InteractionHand.MAIN_HAND || player.isScoping() || !Weapons.sword(stack)) return false;
-		Weapons.hand(pose, collector, m, player.getMainArm() == net.minecraft.world.entity.HumanoidArm.RIGHT ? 1 : -1, swing, equip);
+		int side = player.getMainArm() == net.minecraft.world.entity.HumanoidArm.RIGHT ? 1 : -1;
+		if (m.knife) Weapons.knifeHand(pose, collector, player, m, side, swing, equip, light);
+		else Weapons.hand(pose, collector, m, side, swing, equip);
 		return true;
+	}
+
+	/** У ножа свои анимации, общая анимация меча ему не нужна. */
+	public static boolean knife() {
+		Weapons.Model m = Weapons.byId(Config.INSTANCE.weapon);
+		return m != null && m.knife;
 	}
 }
 
@@ -119,6 +127,8 @@ final class Weapons {
 		/** Высота звука: чем меньше нож, тем звонче. */
 		final float pitch;
 		final java.util.List<Face> faces = new java.util.ArrayList<>();
+		float ox;
+		int[] cells, groups;
 		private float midX, midY, spanX, spanY;
 
 		Model(String id, String name, boolean knife, float pitch) {
@@ -207,62 +217,13 @@ final class Weapons {
 				0, .20f, 0, .11f, .09f, .19f, .08f, .14f, .18f, .26f, .18f, .255f);
 		gem(m, 0, .155f, .04f, .038f, 0xFFE25A);
 
-		// ---------- ножи ----------
-		m = knife("m9", "M9 Bayonet", 1.0f);
-		grip(m, 0x2F3628, 0x171A14);
-		ribbon(m, 0, 0.016f, 0.2f, 0x8D96A6, 0xD5DBE6, -.045f, .11f, .045f, .11f, -.045f, .42f, .045f, .42f,
-				-.022f, .48f, .050f, .48f, .030f, .60f, .034f, .60f);
-		for (int i = 0; i < 4; i++) {
-			float y = .17f + i * .055f;
-			ribbon(m, 0, 0.012f, 1, 0x6C7482, 0x6C7482, -.043f, y, -.043f, y + .045f, -.068f, y + .04f, -.068f, y + .04f);
-		}
-		ribbon(m, 0, 0.022f, 1, 0x565D69, 0x565D69, -.085f, .115f, -.085f, .09f, .065f, .115f, .065f, .09f);
-		ring(m, -.11f, .105f, .022f, .044f, 0x565D69);
-		ribbon(m, 0, 0.026f, 1, 0x565D69, 0x565D69, -.032f, -.17f, .032f, -.17f, -.038f, -.14f, .038f, -.14f);
-
-		m = knife("karambit", "Karambit", 1.15f);
-		grip(m, 0x1B1426, 0x8B4DF0);
-		curve(m, 0.018f, 0.2f, 0x2C1A55, 0xC98CFF, .17f, .11f, .17f, 180, 62, .085f, 0, 9);
-		ring(m, 0, -.205f, .030f, .056f, 0x6D3BC4);
-
-		m = knife("butterfly", "Butterfly Knife", 1.25f);
-		ribbon(m, 0, 0.012f, 0.2f, 0xB9C2D4, 0xF5F7FF, -.028f, .09f, .028f, .09f, -.036f, .38f, .036f, .38f,
-				-.024f, .48f, .034f, .48f, .010f, .56f, .010f, .56f);
-		ribbon(m, 0, 0.006f, 1, 0x8B4DF0, 0xC98CFF, -.006f, .13f, .006f, .13f, -.006f, .40f, .006f, .40f);
-		for (int side = -1; side <= 1; side += 2) {
-			int group = side < 0 ? 1 : 2;
-			float a = side * .006f, b = side * .048f;
-			ribbon(m, group, 0.020f, 1, 0x5B2AA8, 0x7B42D6, Math.min(a, b), -.24f, Math.max(a, b), -.24f,
-					Math.min(a, b), .11f, Math.max(a, b), .11f);
-			for (int i = 0; i < 3; i++) {
-				float y = -.17f + i * .08f;
-				ribbon(m, group, 0.023f, 1, 0x1A1028, 0x1A1028, side * .018f, y, side * .036f, y, side * .018f, y + .04f, side * .036f, y + .04f);
-			}
-		}
-		gem(m, -.024f, .095f, .013f, .028f, 0xE8ECF5);
-		gem(m, .024f, .095f, .013f, .028f, 0xE8ECF5);
-
-		m = knife("talon", "Talon Knife", 1.08f);
-		grip(m, 0x23232B, 0xC9CED8);
-		curve(m, 0.018f, 0.2f, 0x2B2D36, 0xD9DEE8, .27f, .11f, .27f, 180, 112, .098f, 0, 8);
-		ribbon(m, 0, 0.022f, 1, 0x8A90A0, 0x8A90A0, -.06f, .12f, -.06f, .095f, .058f, .12f, .058f, .095f);
-		ribbon(m, 0, 0.026f, 1, 0x8A90A0, 0x8A90A0, -.030f, -.16f, .030f, -.16f, -.010f, -.20f, .045f, -.19f);
-
-		m = knife("kunai", "Kunai", 1.3f);
-		ribbon(m, 0, 0.022f, 0.15f, 0x3C4250, 0x9AA3B5, -.016f, .10f, .016f, .10f, -.090f, .23f, .090f, .23f, 0, .54f, 0, .54f);
-		ribbon(m, 0, 0.018f, 1, 0x30333E, 0x30333E, -.020f, -.13f, .020f, -.13f, -.020f, .10f, .020f, .10f);
-		for (int i = 0; i < 4; i++) {
-			float y = -.115f + i * .052f;
-			ribbon(m, 0, 0.023f, 1, 0x7A35C8, 0x7A35C8, -.026f, y, .026f, y - .008f, -.026f, y + .03f, .026f, y + .022f);
-		}
-		ring(m, 0, -.175f, .028f, .048f, 0x4A5060);
-
-		m = knife("stiletto", "Stiletto", 1.4f);
-		grip(m, 0x121217, 0xD9A93A);
-		ribbon(m, 0, 0.014f, 0.15f, 0xAFB8C8, 0xFFFFFF, -.022f, .11f, .022f, .11f, -.018f, .46f, .018f, .46f, 0, .68f, 0, .68f);
-		ribbon(m, 0, 0.020f, 1, 0xD9A93A, 0xD9A93A, -.085f, .13f, -.085f, .11f, -.02f, .118f, -.02f, .085f,
-				.02f, .118f, .02f, .085f, .085f, .13f, .085f, .11f);
-		gem(m, 0, -.165f, .028f, .03f, 0xD9A93A);
+		// ---------- ножи: нарисованные текстуры из icons.png ----------
+		knife("m9", "M9 Bayonet", 1.0f, 0, -0.150f, -0.241f, 0.091f, 0.690f, new int[]{0}, new int[]{0});
+		knife("karambit", "Karambit", 1.15f, 0.10f, -0.072f, -0.260f, 0.294f, 0.496f, new int[]{1}, new int[]{0});
+		knife("butterfly", "Butterfly Knife", 1.25f, 0, -0.059f, -0.260f, 0.059f, 0.609f, new int[]{2, 3, 4}, new int[]{0, 1, 2});
+		knife("talon", "Talon Knife", 1.08f, 0.09f, -0.066f, -0.235f, 0.224f, 0.515f, new int[]{5}, new int[]{0});
+		knife("kunai", "Kunai", 1.3f, 0, -0.100f, -0.251f, 0.100f, 0.581f, new int[]{6}, new int[]{0});
+		knife("stiletto", "Stiletto", 1.4f, 0, -0.119f, -0.232f, 0.119f, 0.718f, new int[]{7}, new int[]{0});
 
 		for (Model model : ALL) model.measure();
 	}
@@ -279,48 +240,16 @@ final class Weapons {
 		return m;
 	}
 
-	private static Model knife(String id, String name, float pitch) {
+	/** ox — где середина картинки по x; cells и groups — куски картинки и какие из них поворачиваются. */
+	private static void knife(String id, String name, float pitch, float ox, float x1, float y1, float x2, float y2,
+			int[] cells, int[] groups) {
 		Model m = new Model(id, name, true, pitch);
+		m.ox = ox;
+		m.cells = cells;
+		m.groups = groups;
+		// для вписывания в карточку хватает углов картинки без пустых полей
+		m.faces.add(new Face(new float[][]{{x1, y1, 0}, {x2, y1, 0}, {x2, y2, 0}, {x1, y2, 0}}, new float[]{0, 0, 1}, 0, 0));
 		ALL.add(m);
-		return m;
-	}
-
-	/** Обычная рукоять ножа с поясками. */
-	private static void grip(Model m, int color, int band) {
-		ribbon(m, 0, 0.024f, 1, color, color, -.030f, -.15f, .030f, -.15f, -.036f, -.03f, .036f, -.03f, -.030f, .10f, .030f, .10f);
-		for (int i = 0; i < 3; i++) {
-			float y = -.11f + i * .07f;
-			ribbon(m, 0, 0.028f, 1, band, band, -.036f, y, .036f, y, -.036f, y + .014f, .036f, y + .014f);
-		}
-	}
-
-	/** Изогнутый клинок по дуге: ширина сходится к острию. */
-	private static void curve(Model m, float t, float edge, int from, int to, float cx, float cy, float radius,
-			float start, float end, float width, float tipWidth, int steps) {
-		float[] data = new float[(steps + 1) * 4];
-		for (int i = 0; i <= steps; i++) {
-			float k = i / (float) steps;
-			double a = Math.toRadians(start + (end - start) * k);
-			float half = (width + (tipWidth - width) * k * k) / 2;
-			float x = (float) Math.cos(a), y = (float) Math.sin(a);
-			data[i * 4] = cx + x * (radius + half);
-			data[i * 4 + 1] = cy + y * (radius + half);
-			data[i * 4 + 2] = cx + x * (radius - half);
-			data[i * 4 + 3] = cy + y * (radius - half);
-		}
-		ribbon(m, 0, t, edge, from, to, data);
-	}
-
-	private static void ring(Model m, float x, float y, float inner, float outer, int color) {
-		float[] data = new float[11 * 4];
-		for (int i = 0; i <= 10; i++) {
-			double a = Math.PI * 2 * i / 10;
-			data[i * 4] = x + (float) Math.cos(a) * outer;
-			data[i * 4 + 1] = y + (float) Math.sin(a) * outer;
-			data[i * 4 + 2] = x + (float) Math.cos(a) * inner;
-			data[i * 4 + 3] = y + (float) Math.sin(a) * inner;
-		}
-		ribbon(m, 0, 0.018f, 1, color, color, data);
 	}
 
 	/** Камень: ромб с выпуклой серединой. */
@@ -430,6 +359,10 @@ final class Weapons {
 	/** Модель в меню: вписана в прямоугольник w на h, yaw — поворот вокруг своей оси. */
 	static void gui(net.minecraft.client.gui.GuiGraphics g, Model m, float cx, float cy, float w, float h, float yaw, float folded) {
 		float scale = Math.min(w / m.spanX, h / m.spanY);
+		if (m.knife) {
+			picture(g, m, cx, cy, scale, yaw, folded);
+			return;
+		}
 		float cos = (float) Math.cos(yaw), sin = (float) Math.sin(yaw);
 		java.util.List<Shown> list = new java.util.ArrayList<>();
 		// ось вращения — длинная ось клинка, она идёт по диагонали через середину рамки
@@ -452,6 +385,42 @@ final class Weapons {
 		for (Shown s : list) Preview.polygon(g, s.q, s.color);
 	}
 
+	private static final net.minecraft.resources.Identifier ART = NightVisual.id("textures/icons.png");
+
+	/** Нож в меню — готовая картинка: один-два элемента вместо сотен треугольников. */
+	private static void picture(net.minecraft.client.gui.GuiGraphics g, Model m, float cx, float cy, float scale,
+			float yaw, float folded) {
+		// поворот мышкой: нож сужается и разворачивается вокруг своей оси
+		float turn = (float) Math.cos(yaw - 0.45f);
+		float narrow = Math.max(0.16f, Math.abs(turn));
+		g.pose().pushMatrix();
+		g.pose().translate(cx - m.midX * scale, cy + m.midY * scale);
+		g.pose().rotate((float) Math.PI / 4);
+		g.pose().scale(scale / 320);
+		g.pose().translate(m.ox * 320, 0);
+		// толщина: тёмные копии под основной картинкой
+		float side = (float) Math.sin(yaw - 0.45f) * 9;
+		for (int layer = Math.abs(side) > 1 ? 3 : 0; layer >= 0; layer--) {
+			g.pose().pushMatrix();
+			g.pose().translate(side * layer / 3, 0);
+			g.pose().scale(narrow, 1);
+			for (int i = 0; i < m.cells.length; i++) {
+				g.pose().pushMatrix();
+				if (m.groups[i] != 0 && folded != 0) {
+					float way = m.groups[i] == 1 ? -1 : 1;
+					g.pose().translate(way * PIVOT_X * 320, -PIVOT_Y * 320);
+					g.pose().rotate((float) -Math.toRadians(folded * way));
+					g.pose().translate(-way * PIVOT_X * 320, PIVOT_Y * 320);
+				}
+				g.blit(net.minecraft.client.renderer.RenderPipelines.GUI_TEXTURED, ART, -80, -237,
+						m.cells[i] * 160, 64, 160, 320, 160, 320, 1280, 384, layer == 0 ? -1 : 0xFF45405A);
+				g.pose().popMatrix();
+			}
+			g.pose().popMatrix();
+		}
+		g.pose().popMatrix();
+	}
+
 	// ---------- в руке ----------
 
 	private static long drawn, stowed, inspect, slashAt;
@@ -465,11 +434,141 @@ final class Weapons {
 	/** Насколько сложен нож-бабочка: 0 открыт, 180 закрыт. */
 	private static float folded(long now) {
 		if (stowed != 0) return 180 * Math.min(1, (now - stowed) / 180f);
-		float t = (now - drawn) / 600f;
-		if (t >= 0 && t < 1) return (float) (180 * (1 - t) * (1 - t) + 45 * Math.sin(t * Math.PI * 3) * (1 - t));
-		float s = (now - inspect) / 1600f;
-		if (s >= 0 && s < 1) return (float) Math.abs(Math.sin(s * Math.PI * 3)) * 165 * (1 - s * 0.3f);
+		float t = (now - drawn) / 650f;
+		if (t >= 0 && t < 1) return (float) (180 * (1 - t) * (1 - t) + 70 * Math.sin(t * Math.PI * 3) * (1 - t));
+		float s = (now - inspect) / 2000f;
+		if (s >= 0 && s < 1) return (float) Math.abs(Math.sin(s * Math.PI * 4)) * 175 * (float) Math.min(1, (1 - s) * 2.5);
 		return 0;
+	}
+
+	private static final float SIZE = 0.66f, LIFT = 0.20f;
+
+	/** Ножи: своя поза лицом к камере, рука со скином и трюки. */
+	static void knifeHand(com.mojang.blaze3d.vertex.PoseStack pose, net.minecraft.client.renderer.SubmitNodeCollector collector,
+			net.minecraft.client.player.AbstractClientPlayer player, Model m, int side, float swing, float equip, int light) {
+		long now = System.currentTimeMillis();
+		float root = (float) Math.sqrt(swing), cut = (float) Math.sin(root * Math.PI);
+		pose.pushPose();
+		// удар: рука идёт наискось к середине экрана
+		pose.translate(side * -0.26f * cut, 0.10f * (float) Math.sin(root * Math.PI * 2) - equip * 0.7f,
+				-0.16f * (float) Math.sin(swing * Math.PI));
+		float gripX = side * 0.40f, gripY = -0.30f, gripZ = -0.78f;
+		if (!player.isInvisible()) arm(pose, collector, player, side, gripX, gripY, gripZ, light);
+
+		pose.translate(gripX, gripY, gripZ);
+		pose.mulPose(com.mojang.math.Axis.YP.rotationDegrees(side * -18));
+		pose.mulPose(com.mojang.math.Axis.ZP.rotationDegrees(side * (30 + 75 * cut)));
+		pose.mulPose(com.mojang.math.Axis.XP.rotationDegrees(-22 * cut));
+
+		float draw = (now - drawn) / 650f, look = (now - inspect) / 2000f;
+		boolean drawing = draw >= 0 && draw < 1, looking = look >= 0 && look < 1;
+		float fold = 0;
+		if (m.id.equals("butterfly")) {
+			fold = folded(now);
+			// перехват ножа-бабочки: весь нож переворачивается вместе с рукоятями
+			if (looking && look > 0.25f && look < 0.75f) {
+				float k = (look - 0.25f) * 2;
+				pose.mulPose(com.mojang.math.Axis.ZP.rotationDegrees(side * -360 * k * k * (3 - 2 * k)));
+			}
+		} else if (drawing || looking) {
+			float k = drawing ? draw : Math.min(1, look / 0.6f);
+			float smooth = 1 - (1 - k) * (1 - k) * (1 - k);
+			boolean ring = m.id.equals("karambit") || m.id.equals("kunai");
+			if (ring || m.id.equals("talon")) {
+				// прокрутка на пальце: вокруг кольца или конца рукояти
+				float px = m.id.equals("karambit") ? 0.05f : 0, py = m.id.equals("talon") ? -0.12f : -0.18f;
+				pose.translate(side * px * SIZE, (py + LIFT) * SIZE, 0);
+				pose.mulPose(com.mojang.math.Axis.ZP.rotationDegrees(side * -(drawing ? 360 : 720) * smooth));
+				pose.translate(side * -px * SIZE, -(py + LIFT) * SIZE, 0);
+			} else {
+				pose.mulPose(com.mojang.math.Axis.ZP.rotationDegrees(side * -360 * smooth));
+			}
+		}
+		// вторая часть осмотра: нож поворачивается другой стороной
+		if (looking && look > 0.6f && !m.id.equals("butterfly")) {
+			float show = (float) Math.sin((look - 0.6f) / 0.4f * Math.PI);
+			pose.mulPose(com.mojang.math.Axis.YP.rotationDegrees(side * 75 * show));
+		}
+		pose.scale(SIZE, SIZE, SIZE);
+		// держим за рукоять: нож приподнят, чтобы она выглядывала из кулака
+		pose.translate(0, LIFT, 0);
+		// пока бабочка крутится, ось рукоятей опускается в кулак
+		pose.translate(0, -0.27f * Math.min(1, Math.abs(fold) / 100), 0);
+		float folded = fold;
+		collector.submitCustomGeometry(pose, net.minecraft.client.renderer.rendertype.RenderTypes.entityTranslucent(ART), (p, buffer) -> {
+			// толщина из нескольких слоёв: крайние яркие, внутренние темнее
+			for (int layer = -3; layer <= 3; layer++) {
+				float z = layer * 0.0045f;
+				int color = Math.abs(layer) == 3 ? 0xFFFFFFFF : 0xFF6A6480;
+				for (int i = 0; i < m.cells.length; i++) {
+					int group = m.groups[i];
+					float x1 = m.ox - 0.25f, x2 = m.ox + 0.25f;
+					float u1 = m.cells[i] * 160 / 1280f, u2 = (m.cells[i] + 1) * 160 / 1280f;
+					float[][] quad = {{x1, -0.26f, z}, {x2, -0.26f, z}, {x2, 0.74f, z}, {x1, 0.74f, z}};
+					float[][] uv = {{u1, 1}, {u2, 1}, {u2, 64 / 384f}, {u1, 64 / 384f}};
+					// левой руке картинку не отражаем: у ножа своя заточенная сторона
+					for (int k = 0; k < 8; k++) {
+						int c = k < 4 ? k : 7 - k;
+						float[] v = turn(quad[c], group, folded, false);
+						buffer.addVertex(p.pose(), v[0], v[1], v[2]).setColor(color).setUv(uv[c][0], uv[c][1])
+								.setOverlay(10 << 16).setLight(0xF000F0).setNormal(0, 1, 0);
+					}
+				}
+			}
+		});
+		pose.popPose();
+	}
+
+	/** Рука со скином: вместе с предметом ваниль её не рисует, поэтому рисуем сами. */
+	private static void arm(com.mojang.blaze3d.vertex.PoseStack pose, net.minecraft.client.renderer.SubmitNodeCollector collector,
+			net.minecraft.client.player.AbstractClientPlayer player, int side, float x, float y, float z, int light) {
+		net.minecraft.resources.Identifier skin = player.getSkin().body().texturePath();
+		int wide = String.valueOf(player.getSkin().model()).equalsIgnoreCase("slim") ? 3 : 4;
+		// d — от кисти к плечу, r и u — поперёк руки
+		float[] d = unit(side * 0.34f, -0.50f, 0.62f);
+		float[] r = unit(-d[2], 0, d[0]);
+		float[] u = {r[1] * d[2] - r[2] * d[1], r[2] * d[0] - r[0] * d[2], r[0] * d[1] - r[1] * d[0]};
+		if (u[1] < 0) u = new float[]{-u[0], -u[1], -u[2]};
+		float[] top = u;
+		// начало развёртки руки и рукава в скине
+		int su = side > 0 ? 40 : 32, sv = side > 0 ? 16 : 48, cu = side > 0 ? 40 : 48, cv = side > 0 ? 32 : 48;
+		collector.submitCustomGeometry(pose, net.minecraft.client.renderer.rendertype.RenderTypes.entityTranslucent(skin), (p, buffer) -> {
+			for (int layer = 0; layer < 2; layer++) {
+				int ou = layer == 0 ? su : cu, ov = layer == 0 ? sv : cv;
+				float half = 0.055f + layer * 0.006f, height = 0.047f * wide / 4 + layer * 0.006f;
+				float[][] c = new float[8][];
+				for (int i = 0; i < 8; i++) {
+					float along = (i & 4) == 0 ? -0.04f - layer * 0.006f : 0.80f;
+					float a = (i & 1) == 0 ? -half : half, b = (i & 2) == 0 ? -height : height;
+					c[i] = new float[]{x + d[0] * along + r[0] * a + top[0] * b, y + d[1] * along + r[1] * a + top[1] * b,
+							z + d[2] * along + r[2] * a + top[2] * b};
+				}
+				// верх, две боковые, низ; затем торец у кисти
+				float[][][] faces = {{c[2], c[3], c[7], c[6]}, {c[3], c[1], c[5], c[7]}, {c[0], c[2], c[6], c[4]},
+						{c[1], c[0], c[4], c[5]}, {c[0], c[1], c[3], c[2]}};
+				float[] shade = {1, 0.78f, 0.78f, 0.6f, 0.85f};
+				for (int f = 0; f < 5; f++) {
+					int tu = ou + (f == 0 ? 4 : f == 1 ? 4 + wide : f == 2 ? 0 : f == 3 ? 8 + wide : 4 + wide);
+					int tv = ov + (f == 4 ? 0 : 4);
+					int tw = f == 1 || f == 2 ? 4 : wide, th = f == 4 ? 4 : 12;
+					float u1 = tu / 64f, u2 = (tu + tw) / 64f, v1 = tv / 64f, v2 = (tv + th) / 64f;
+					// первые две точки у кисти (низ развёртки), остальные у плеча
+					float[][] uv = {{u1, v2}, {u2, v2}, {u2, v1}, {u1, v1}};
+					int grey = (int) (255 * shade[f]);
+					int color = 0xFF000000 | grey << 16 | grey << 8 | grey;
+					for (int k = 0; k < 8; k++) {
+						int n = k < 4 ? k : 7 - k;
+						buffer.addVertex(p.pose(), faces[f][n][0], faces[f][n][1], faces[f][n][2]).setColor(color)
+								.setUv(uv[n][0], uv[n][1]).setOverlay(10 << 16).setLight(light).setNormal(0, 1, 0);
+					}
+				}
+			}
+		});
+	}
+
+	private static float[] unit(float x, float y, float z) {
+		float length = (float) Math.sqrt(x * x + y * y + z * z);
+		return new float[]{x / length, y / length, z / length};
 	}
 
 	static void hand(com.mojang.blaze3d.vertex.PoseStack pose, net.minecraft.client.renderer.SubmitNodeCollector collector,
@@ -492,23 +591,20 @@ final class Weapons {
 		pose.scale(0.68f, 0.68f, 0.68f);
 		pose.translate(-0.25f, -0.25f, 0);
 		pose.mulPose(com.mojang.math.Axis.ZP.rotationDegrees(-45));
-		float size = m.knife ? 1.25f : 1.15f;
-		pose.scale(size, size, size);
+		pose.scale(1.15f, 1.15f, 1.15f);
 
-		float s = (now - inspect) / 1600f;
+		float s = (now - inspect) / 2000f;
 		if (s >= 0 && s < 1) {
 			float show = (float) Math.sin(s * Math.PI);
 			pose.translate(-0.12f * show, 0.08f * show, 0);
 			pose.mulPose(com.mojang.math.Axis.YP.rotationDegrees(360 * s * s * (3 - 2 * s)));
 			pose.mulPose(com.mojang.math.Axis.ZP.rotationDegrees(25 * show));
 		}
-		float fold = m.id.equals("butterfly") ? folded(now) : 0;
 		collector.submitCustomGeometry(pose, net.minecraft.client.renderer.rendertype.RenderTypes.debugFilledBox(), (p, buffer) -> {
 			for (Face f : m.faces) {
-				float[] n = turn(f.n, f.group, fold, true);
+				float[] n = f.n;
 				int color = shade(f.color, n[0], n[1], Math.abs(n[2]));
-				for (float[] point : f.p) {
-					float[] v = turn(point, f.group, fold, false);
+				for (float[] v : f.p) {
 					buffer.addVertex(p.pose(), v[0], v[1], v[2]).setColor(color);
 				}
 			}
@@ -567,7 +663,7 @@ final class Weapons {
 		int[] keys = {86, 82, 71, 89};
 		boolean key = playing && org.lwjgl.glfw.GLFW.glfwGetKey(org.lwjgl.glfw.GLFW.glfwGetCurrentContext(),
 				keys[Math.floorMod(c.inspectKey, keys.length)]) == org.lwjgl.glfw.GLFW.GLFW_PRESS;
-		if (has && key && !keyDown && now - inspect > 1600) {
+		if (has && key && !keyDown && now - inspect > 2000) {
 			inspect = now;
 			if (sounds && c.knifeInspect) sound("entity.sheep.shear", m.pitch * 1.5f);
 		}

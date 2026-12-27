@@ -23,7 +23,8 @@ public class ItemInHandRendererMixin {
 			@Local(argsOnly = true) AbstractClientPlayer player, @Local(argsOnly = true) InteractionHand hand,
 			@Local(argsOnly = true) ItemStack stack, @Local(argsOnly = true, ordinal = 2) LocalFloatRef swing,
 			@Local(argsOnly = true, ordinal = 3) LocalFloatRef equip,
-			@Local(argsOnly = true) SubmitNodeCollector collector) {
+			@Local(argsOnly = true) SubmitNodeCollector collector,
+			@Local(argsOnly = true) int light) {
 		poseStack.pushPose();
 		Config c = Config.INSTANCE;
 		if (c.handView) {
@@ -31,14 +32,15 @@ public class ItemInHandRendererMixin {
 			poseStack.scale(c.handScale, c.handScale, c.handScale);
 		}
 		// своя поза и удар только для меча и инструментов в основной руке, остальное как в ванили
-		if (c.swing && hand == InteractionHand.MAIN_HAND && stack.getItem().getDescriptionId().matches(".*_(sword|pickaxe|axe|shovel|hoe)")) {
+		boolean knife = SwingAnimations.knife() && stack.getItem().getDescriptionId().endsWith("_sword");
+		if (c.swing && !knife && hand == InteractionHand.MAIN_HAND && stack.getItem().getDescriptionId().matches(".*_(sword|pickaxe|axe|shovel|hoe)")) {
 			SwingAnimations.apply(poseStack, swing.get(), player.getMainArm() == HumanoidArm.RIGHT ? 1 : -1);
 			swing.set(0);
 			// предмет не проседает после каждого удара
 			equip.set(0);
 		}
 		// свой меч или нож: рисуем сами, а ваниль пропускаем (поэтому матрицу возвращаем здесь же)
-		if (SwingAnimations.weapon(poseStack, collector, player, hand, stack, swing.get(), equip.get())) {
+		if (SwingAnimations.weapon(poseStack, collector, player, hand, stack, swing.get(), equip.get(), light)) {
 			poseStack.popPose();
 			ci.cancel();
 		}

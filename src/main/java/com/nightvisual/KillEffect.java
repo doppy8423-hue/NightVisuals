@@ -97,6 +97,7 @@ public final class KillEffect {
 		// чёрной дыре нужно ровно три секунды, чтобы успеть всё показать
 		if (Config.INSTANCE.keStyle == KillShapes.BLACK_HOLE) return 3000;
 		if (Config.INSTANCE.keStyle == KillShapes.FALL) return (long) (BodyRig.LENGTH * 1000);
+		if (Config.INSTANCE.keStyle == KillShapes.ABYSS) return (long) (4500 / Math.max(0.3f, Config.INSTANCE.keSpeed));
 		return (long) (Math.max(0.5f, Config.INSTANCE.keDuration) * 1000);
 	}
 
@@ -106,8 +107,8 @@ public final class KillEffect {
 
 	/** body — куда смотрел убитый (градусы): так же повёрнут призрак. */
 	private static void spawn(Minecraft mc, Vec3 at, float body, long now, Player victim, KillBody.Gear gear) {
-		// падающее тело не должно висеть в воздухе
-		if (Config.INSTANCE.keStyle == KillShapes.FALL) at = ground(mc, at);
+		// падающее тело и круг бездны не должны висеть в воздухе
+		if (Config.INSTANCE.keStyle == KillShapes.FALL || Config.INSTANCE.keStyle == KillShapes.ABYSS) at = ground(mc, at);
 		if (ACTIVE.size() >= 4) ACTIVE.remove(0);
 		// портал встаёт поперёк взгляда
 		float facing = (float) Math.toRadians(mc.player.getYRot());
@@ -174,7 +175,7 @@ public final class KillEffect {
 
 	/** Настоящее тело прячем, пока вместо него падает наше. */
 	public static boolean hides(Entity entity) {
-		if (ACTIVE.isEmpty() || Config.INSTANCE.keStyle != KillShapes.FALL) return false;
+		if (ACTIVE.isEmpty() || Config.INSTANCE.keStyle != KillShapes.FALL && Config.INSTANCE.keStyle != KillShapes.ABYSS) return false;
 		for (Fx fx : ACTIVE) {
 			if (fx.victim() == entity && fx.gear() != null
 					&& (fx.victim().isDeadOrDying() || fx.victim().isSpectator())) return true;
@@ -211,7 +212,7 @@ public final class KillEffect {
 			c3 = Ui.mix(c1, c2, 0.5f) & 0xFFFFFF;
 		}
 		// космический призрак всегда фиолетово-синий, от темы не зависит
-		if (c.keStyle >= KillShapes.GHOST && c.keGhost == KillShapes.COSMIC) {
+		if (c.keStyle >= KillShapes.GHOST && c.keStyle < KillShapes.FALL && c.keGhost == KillShapes.COSMIC) {
 			c1 = 0x8A3DFF;
 			c2 = 0x2F6BFF;
 			c3 = 0xB56BFF;

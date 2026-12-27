@@ -9,9 +9,9 @@ import org.joml.Matrix4f;
  */
 final class KillShapes {
 	/** Эффекты в меню. STYLES — их номера в сохранённых настройках, поэтому они не меняются. */
-	static final String[] NAMES = {"Portal", "Lightning", "Energy Ring", "Ghost", "Black Hole", "Knees Fall"};
-	static final int[] STYLES = {2, 3, 5, 8, 9, 10};
-	static final int GHOST = 8, BLACK_HOLE = 9, FALL = 10;
+	static final String[] NAMES = {"Portal", "Lightning", "Energy Ring", "Ghost", "Black Hole", "Knees Fall", "Abyss"};
+	static final int[] STYLES = {2, 3, 5, 8, 9, 10, 11};
+	static final int GHOST = 8, BLACK_HOLE = 9, FALL = 10, ABYSS = 11;
 	/** Виды призрака. */
 	static final int TINTED = 0, WHITE = 1, COSMIC = 2;
 	private static final double TAU = Math.PI * 2;
@@ -58,6 +58,11 @@ final class KillShapes {
 			case 3 -> lightning(s, seconds);
 			case 5 -> ring(s);
 			case BLACK_HOLE -> blackHole(s, life, facing);
+			case ABYSS -> {
+				gx = (float) Math.cos(facing);
+				gz = (float) Math.sin(facing);
+				abyss(life);
+			}
 			default -> ghost(s, life, facing);
 		}
 		out = null;
@@ -482,6 +487,166 @@ final class KillShapes {
 		float[] c = joint(x2, 28.8f, 4.15f, 0, 0, 0, sway), d = joint(x1, 28.8f, 4.15f, 0, 0, 0, sway);
 		int white = alpha(color, 0.95f);
 		quad(a[0], a[1], a[2], white, b[0], b[1], b[2], white, c[0], c[1], c[2], white, d[0], d[1], d[2], white);
+	}
+
+	// ---------- бездна ----------
+
+	/** Бездна: круг тьмы под ногами, тело рассыпается на кубики, щупальца утаскивают его вниз. */
+	private static void abyss(float life) {
+		float size = look.size(), t = life * 4.5f;
+		fade = look.alpha() * Math.min(1, life / 0.03f) * Math.min(1, (1 - life) / 0.07f);
+		float open = smooth(t / 0.4f) * (1 - smooth((t - 4.05f) / 0.45f));
+		float radius = 1.7f * size * open;
+		if (radius > 0.02f) abyssDisc(radius, t, size);
+		// насколько щупальца утянули добычу вниз
+		float drag = smooth((t - 2.3f) / 1.2f);
+		abyssBody(t, drag, size);
+
+		float grow = smooth((t - 0.7f) / 1.0f);
+		if (grow <= 0.01f || open <= 0.01f) return;
+		// после захвата щупальца ложатся на круг и гаснут
+		float lie = smooth((t - 3.3f) / 0.6f), gone = 1 - smooth((t - 3.85f) / 0.35f);
+		if (gone <= 0.01f) return;
+		float grab = (1.3f - 1.22f * drag) * size;
+		for (int arm = 0; arm < 8; arm++) {
+			double a = TAU * arm / 8 + 0.25;
+			float wave = (float) Math.sin(t * 5 + arm * 2.1f) * 0.08f * size;
+			float sx = (float) Math.cos(a) * radius * 0.9f, sz = (float) Math.sin(a) * radius * 0.9f;
+			float mx = (float) Math.cos(a + 0.15) * radius * 0.98f, mz = (float) Math.sin(a + 0.15) * radius * 0.98f;
+			float my = ((2.25f - 1.5f * drag) * size + wave) * (1 - lie) + 0.04f;
+			float ex = (float) Math.cos(a) * 0.36f * size, ez = (float) Math.sin(a) * 0.36f * size;
+			float ey = grab * (1 - lie) + 0.04f;
+			float[] last = {sx, 0.04f, sz};
+			int parts = 22;
+			for (int i = 1; i <= parts; i++) {
+				float f = i / (float) parts * grow;
+				float[] p;
+				if (f <= 0.72f) {
+					// дуга от края круга к телу
+					float k = f / 0.72f, n = 1 - k;
+					p = new float[]{n * n * sx + 2 * n * k * mx + k * k * ex, n * n * 0.04f + 2 * n * k * my + k * k * ey,
+							n * n * sz + 2 * n * k * mz + k * k * ez};
+				} else {
+					// конец обвивает тело
+					float k = (f - 0.72f) / 0.28f;
+					double turn = a + k * 2.1;
+					float r = (0.36f - 0.1f * k) * size;
+					p = new float[]{(float) Math.cos(turn) * r, ey - 0.1f * size * k * (1 - lie), (float) Math.sin(turn) * r};
+				}
+				float thick = (0.085f - 0.068f * i / parts) * size;
+				tentacle(last, p, thick, arm, i, gone);
+				last = p;
+			}
+		}
+		// светлые кольца там, где держат
+		float hold = smooth((t - 1.6f) / 0.3f) * (1 - smooth((t - 3.2f) / 0.3f));
+		if (hold > 0.01f) {
+			for (int ring = 0; ring < 2; ring++) {
+				float y = grab - ring * 0.14f * size, r = (0.4f - 0.03f * ring) * size;
+				for (int i = 0; i < 28; i++) {
+					double p = TAU * i / 28, q = TAU * (i + 1) / 28;
+					segment((float) Math.cos(p) * r, y, (float) Math.sin(p) * r, (float) Math.cos(q) * r, y,
+							(float) Math.sin(q) * r, 0.012f * size, white(ring), hold, hold);
+				}
+			}
+		}
+	}
+
+	/** Кусок щупальца: тёмная середина и две светящиеся кромки. */
+	private static void tentacle(float[] a, float[] b, float half, int arm, int i, float gone) {
+		float dx = b[0] - a[0], dy = b[1] - a[1], dz = b[2] - a[2];
+		float vx = ox + a[0], vy = oy + a[1], vz = oz + a[2];
+		float sx = dy * vz - dz * vy, sy = dz * vx - dx * vz, sz = dx * vy - dy * vx;
+		float length = (float) Math.sqrt(sx * sx + sy * sy + sz * sz);
+		if (length < 1.0e-6f) return;
+		sx *= half / length;
+		sy *= half / length;
+		sz *= half / length;
+		segment(a[0], a[1], a[2], b[0], b[1], b[2], half, Ui.mix(look.c1(), 0x05020C, 0.86f) & 0xFFFFFF, 0.93f * gone, 0.93f * gone);
+		int edge = Ui.mix(palette(arm * 0.125f), 0xFFFFFF, 0.35f) & 0xFFFFFF;
+		for (int side = -1; side <= 1; side += 2) {
+			segment(a[0] + sx * side, a[1] + sy * side, a[2] + sz * side, b[0] + sx * side, b[1] + sy * side,
+					b[2] + sz * side, 0.009f * look.size(), edge, 0.95f * gone, 0.95f * gone);
+			segment(a[0] + sx * side, a[1] + sy * side, a[2] + sz * side, b[0] + sx * side, b[1] + sy * side,
+					b[2] + sz * side, 0.032f * look.size(), palette(arm * 0.125f), 0.22f * look.glow() * gone,
+					0.22f * look.glow() * gone);
+		}
+		// насечки поперёк
+		if (i % 3 == 0) segment(b[0] - sx, b[1] - sy, b[2] - sz, b[0] + sx, b[1] + sy, b[2] + sz, 0.006f * look.size(),
+				edge, 0.55f * gone, 0.55f * gone);
+	}
+
+	private static void abyssDisc(float r, float t, float size) {
+		int parts = 48;
+		for (int i = 0; i < parts; i++) {
+			double p = TAU * i / parts, q = TAU * (i + 1) / parts;
+			float pc = (float) Math.cos(p), ps = (float) Math.sin(p), qc = (float) Math.cos(q), qs = (float) Math.sin(q);
+			int a = palette((float) i / parts), b = palette((float) (i + 1) / parts);
+			int black = alpha(0x020006, 0.96f);
+			quad(0, 0.02f, 0, black, pc * r * 0.78f, 0.02f, ps * r * 0.78f, black, qc * r * 0.78f, 0.02f, qs * r * 0.78f, black,
+					0, 0.02f, 0, black);
+			// чернота переходит в свечение
+			quad(pc * r * 0.78f, 0.02f, ps * r * 0.78f, black, pc * r, 0.02f, ps * r, alpha(a, 0.8f),
+					qc * r, 0.02f, qs * r, alpha(b, 0.8f), qc * r * 0.78f, 0.02f, qs * r * 0.78f, black);
+			float out = r * (1.2f + 0.25f * look.glow());
+			quad(pc * r, 0.022f, ps * r, alpha(a, 0.8f), pc * out, 0.022f, ps * out, alpha(a, 0),
+					qc * out, 0.022f, qs * out, alpha(b, 0), qc * r, 0.022f, qs * r, alpha(b, 0.8f));
+		}
+		// звёзды в глубине
+		for (int i = 0; i < 20 + look.count(); i++) {
+			double a = rand(i, 30) * TAU + t * (0.15 + 0.2 * rand(i, 31));
+			float far = r * 0.88f * (float) Math.sqrt(rand(i, 32));
+			float twinkle = 0.45f + 0.55f * (float) Math.abs(Math.sin(t * 3 + rand(i, 33) * TAU));
+			dot((float) Math.cos(a) * far, 0.05f, (float) Math.sin(a) * far, (0.008f + 0.016f * rand(i, 34)) * size,
+					white(i), twinkle * 0.8f);
+		}
+	}
+
+	/** Силуэт игрока из квадратиков: сначала стоит, потом осыпается и уходит в круг. */
+	private static void abyssBody(float t, float drag, float size) {
+		float pixel = 1.8f / 32 * size;
+		// голова, тело, две руки, две ноги: x1, x2, y1, y2, z1, z2 в пикселях скина
+		float[][] parts = {{-4, 4, 24, 32, -4, 4}, {-4, 4, 12, 24, -2, 2}, {-8, -4, 12, 24, -2, 2}, {4, 8, 12, 24, -2, 2},
+				{-4, 0, 0, 12, -2, 2}, {0, 4, 0, 12, -2, 2}};
+		float appear = smooth(t / 0.3f);
+		int n = 0;
+		for (float[] part : parts) {
+			for (float x = part[0] + 1; x < part[1]; x += 2) {
+				for (float y = part[2] + 1; y < part[3]; y += 2) {
+					for (float z = part[4] + 1; z < part[5]; z += 2) {
+						n++;
+						// каждый квадратик отрывается в своё время
+						float gone = smooth((t - 2.2f - 1.0f * rand(n, 40)) / 0.5f);
+						if (gone >= 1) continue;
+						float px = x * pixel, py = y * pixel, pz = z * pixel;
+						float cx = px * gx - pz * gz, cz = px * gz + pz * gx;
+						float shake = 0.03f * size * smooth((t - 1.2f) / 1.5f);
+						cx += (float) Math.sin(t * 9 + n) * shake;
+						cz += (float) Math.cos(t * 8 + n * 1.7f) * shake;
+						// часть уносится вверх, остальное тянет вниз
+						boolean up = rand(n, 41) > 0.82f;
+						float cy = py * (1 - 0.75f * drag) + (up ? gone * 1.3f * size : -gone * 0.8f * size);
+						cy = Math.max(0.05f, cy);
+						float half = pixel * (1.05f + 0.6f * rand(n, 42)) * (1 - 0.6f * gone);
+						int color = Ui.mix(Ui.mix(look.c1(), 0x8FB4FF, 0.7f), 0xFFFFFF, 0.15f + 0.6f * rand(n, 43)) & 0xFFFFFF;
+						square(cx, cy, cz, half, alpha(color, appear * (0.55f + 0.35f * rand(n, 44)) * (1 - gone)));
+					}
+				}
+			}
+		}
+		if (drag < 0.9f) {
+			float y = (1.0f - 0.7f * drag) * size;
+			face(0, y, 0);
+			soft(0, y, 0, 1.0f * size, alpha(0x9FB8FF, 0.22f * look.glow() * appear * (1 - drag)));
+		}
+	}
+
+	/** Квадратик лицом к камере. */
+	private static void square(float x, float y, float z, float half, int color) {
+		face(x, y, z);
+		float ax = rx * half, az = rz * half, bx = ux * half, by = uy * half, bz = uz * half;
+		quad(x - ax - bx, y - by, z - az - bz, color, x + ax - bx, y - by, z + az - bz, color,
+				x + ax + bx, y + by, z + az + bz, color, x - ax + bx, y + by, z - az + bz, color);
 	}
 
 	// ---------- цвета ----------
