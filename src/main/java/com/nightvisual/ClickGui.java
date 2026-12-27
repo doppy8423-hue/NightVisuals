@@ -458,6 +458,16 @@ public class ClickGui extends Screen {
 		describe("Edit HUD", "Двигать элементы", "Move elements");
 		describe("Reset HUD", "Позиции и размеры", "Positions and sizes");
 		describe("Appearance", "Размеры и прозрачность", "Sizes and opacity");
+
+		knifeSound = add(COSMETICS, "Звуки ножей", "Knife sounds", null, () -> {},
+				new Slider("Громкость", "Volume", 0, 1, () -> c.knifeVolume, v -> c.knifeVolume = v));
+		toggle(knifeSound, "Звуки ножей", "Enable Knife Sounds", () -> c.knifeSounds, () -> c.knifeSounds = !c.knifeSounds);
+		toggle(knifeSound, "Доставание", "Draw Sound", () -> c.knifeDraw, () -> c.knifeDraw = !c.knifeDraw);
+		toggle(knifeSound, "Убирание", "Sheath Sound", () -> c.knifeSheath, () -> c.knifeSheath = !c.knifeSheath);
+		toggle(knifeSound, "Взмах", "Slash Sound", () -> c.knifeSlash, () -> c.knifeSlash = !c.knifeSlash);
+		toggle(knifeSound, "Осмотр", "Inspect Sound", () -> c.knifeInspect, () -> c.knifeInspect = !c.knifeInspect);
+		choice(knifeSound, "Клавиша осмотра", "Inspect key", new String[]{"V", "R", "G", "Y"},
+				new String[]{"V", "R", "G", "Y"}, () -> c.inspectKey, v -> c.inspectKey = v);
 	}
 
 	private Module add(int cat, String ru, String en, BooleanSupplier on, Runnable click, Slider... sliders) {
@@ -669,7 +679,7 @@ public class ClickGui extends Screen {
 
 	/** Что показывать: вкладка или результаты поиска. */
 	private boolean shown(Module m) {
-		if (m == editor) return false;
+		if (m == editor || m == knifeSound) return false;
 		if (query.isBlank()) return m.category == category;
 		StringBuilder text = new StringBuilder(m.ru + " " + m.en + " " + m.aboutRu + " " + m.aboutEn);
 		for (Toggle t : m.toggles) text.append(' ').append(t.ru).append(' ').append(t.en);
@@ -801,7 +811,9 @@ public class ClickGui extends Screen {
 		} else if (category == CONFIGS && query.isBlank()) {
 			configs(g, ox, oy, zoom, mx, my);
 		} else {
-			cards(g, ox, oy, zoom, mx, my, accent);
+			if (weaponsOpen()) weaponGrid(g, ox, oy, zoom, mx, my, accent);
+			else cards(g, ox, oy, zoom, mx, my, accent);
+			if (cosmeticsOpen()) weaponTabs(g, ox, oy, zoom, mx, my, accent);
 		}
 		if (showPreview()) preview(g, ox, oy, zoom);
 		popup(g, zoom, mouseX, mouseY, delta, accent);
@@ -861,17 +873,18 @@ public class ClickGui extends Screen {
 	}
 
 	private int contentView() {
-		return category == CONFIGS && query.isBlank() ? H - 66 : ROWS_H;
+		return category == CONFIGS && query.isBlank() ? H - 66 : rowsHeight();
 	}
 
 	private void cards(GuiGraphics g, float ox, float oy, float zoom, int mx, int my, int accent) {
 		List<Row> rows = rows();
 		clampScroll();
-		clip(g, ox, oy, zoom, LIST_X, ROW_Y, LIST_W, ROWS_H);
+		int top = rowsTop();
+		clip(g, ox, oy, zoom, LIST_X, top, LIST_W, rowsHeight());
 		if (rows.isEmpty()) Ui.text(g, Lang.t("Ничего не найдено", "Nothing found"), LIST_X + 10, ROW_Y + 6, 0xFF77778A);
 		for (Row row : rows) {
-			int y = ROW_Y + row.y - scroll + Math.round((1 - ease(listSlide)) * 14);
-			if (y + 17 < ROW_Y || y > ROW_Y + ROWS_H) continue;
+			int y = top + row.y - scroll + Math.round((1 - ease(listSlide)) * 14);
+			if (y + 17 < top || y > top + rowsHeight()) continue;
 			if (row.module == null) {
 				small(g, row.letter, LIST_X + 9, y + 3, 14, 0xFF77778A);
 				g.fill(LIST_X + 22, y + 7, LIST_X + LIST_W - 10, y + 8, 0x18FFFFFF);
@@ -889,7 +902,7 @@ public class ClickGui extends Screen {
 			if (m.on != null) pill(g, LIST_X + LIST_W - 33, y + 3, on, accent);
 			else small(g, ">", LIST_X + LIST_W - 20, y + 5, 10, 0xFF77778A);
 		}
-		scrollbar(g, LIST_X + LIST_W - 4, ROW_Y, ROWS_H, contentHeight(), scroll, accent);
+		scrollbar(g, LIST_X + LIST_W - 4, top, rowsHeight(), contentHeight(), scroll, accent);
 		unclip(g);
 	}
 
@@ -898,7 +911,7 @@ public class ClickGui extends Screen {
 	private boolean turning;
 
 	private boolean showPreview() {
-		return category == COSMETICS && query.isBlank() && minecraft.player != null;
+		return cosmeticsOpen() && (cosTab > 0 || minecraft.player != null);
 	}
 
 	private void preview(GuiGraphics g, float ox, float oy, float zoom) {
@@ -907,10 +920,164 @@ public class ClickGui extends Screen {
 		g.pose().scale(zoom);
 		Ui.round(g, DOCK_X, LIST_Y, W - DOCK_X, H - LIST_Y, 10,
 				bg(Ui.mix(0xFF101015, 0xFF000000 | Config.INSTANCE.rgb(), 0.05f)));
+		if (weaponsOpen()) {
+			weaponPanel(g);
+			g.pose().popMatrix();
+			return;
+		}
 		Preview.draw(g, minecraft.player, (DOCK_X + W) / 2f, H - 34, 75);
 		String hint = Lang.t("Потяни, чтобы осмотреть", "Drag to rotate");
 		small(g, hint, (DOCK_X + W - Ui.smallWidth(hint)) / 2, H - 16, W - DOCK_X - 8, 0xFF77778A);
 		g.pose().popMatrix();
+	}
+
+	// ---------- мечи и ножи ----------
+
+	/** 0 — прошлая косметика, 1 — мечи, 2 — ножи. */
+	private static int cosTab;
+	/** Что показано справа в большом окне. */
+	private static String looking = "";
+	private static float weaponYaw = 0.5f, weaponShow = 1;
+	private static long picked;
+	private Module knifeSound;
+
+	private boolean cosmeticsOpen() {
+		return category == COSMETICS && query.isBlank();
+	}
+
+	private boolean weaponsOpen() {
+		return cosmeticsOpen() && cosTab > 0;
+	}
+
+	private int rowsTop() {
+		return cosmeticsOpen() ? ROW_Y + 18 : ROW_Y;
+	}
+
+	private int rowsHeight() {
+		return cosmeticsOpen() ? ROWS_H - 18 : ROWS_H;
+	}
+
+	private List<Weapons.Model> weaponList() {
+		List<Weapons.Model> list = new ArrayList<>();
+		for (Weapons.Model m : Weapons.ALL) if (m.knife == (cosTab == 2)) list.add(m);
+		return list;
+	}
+
+	private Weapons.Model lookingAt() {
+		List<Weapons.Model> list = weaponList();
+		for (Weapons.Model m : list) if (m.id.equals(looking)) return m;
+		for (Weapons.Model m : list) if (m.id.equals(Config.INSTANCE.weapon)) return m;
+		return list.get(0);
+	}
+
+	private void weaponTabs(GuiGraphics g, float ox, float oy, float zoom, int mx, int my, int accent) {
+		g.pose().pushMatrix();
+		g.pose().translate(ox, oy);
+		g.pose().scale(zoom);
+		int y = LIST_Y + 5;
+		Ui.round(g, LIST_X + 6, y, 178, 15, 6, 0x22FFFFFF);
+		float at = animate("cosTab", cosTab);
+		Ui.round(g, LIST_X + 6 + Math.round(at * 59), y, 60, 15, 6, 0x66000000 | (accent & 0xFFFFFF));
+		String[] names = {Lang.t("Основное", "Main"), "Swords", "Knives"};
+		for (int i = 0; i < 3; i++) {
+			int x = LIST_X + 6 + i * 59;
+			int color = i == cosTab ? 0xFFFFFFFF : inside(mx, my, x, y, 59, 15) ? 0xFFD8D8E4 : 0xFF8B8B9E;
+			small(g, names[i], x + (60 - Ui.smallWidth(names[i])) / 2, y + 5, 58, color);
+		}
+		g.pose().popMatrix();
+	}
+
+	private void weaponGrid(GuiGraphics g, float ox, float oy, float zoom, int mx, int my, int accent) {
+		g.pose().pushMatrix();
+		g.pose().translate(ox, oy);
+		g.pose().scale(zoom);
+		List<Weapons.Model> list = weaponList();
+		Weapons.Model current = lookingAt();
+		int slide = Math.round((1 - ease(listSlide)) * 10);
+		for (int i = 0; i < list.size(); i++) {
+			Weapons.Model m = list.get(i);
+			int x = LIST_X + 6 + i % 2 * 91, y = 50 + i / 2 * 65 + slide;
+			float hover = animate("weapon" + m.id, inside(mx, my, x, y, 87, 61) ? 1 : 0);
+			boolean chosen = m == current, worn = m.id.equals(Config.INSTANCE.weapon);
+			if (chosen) Ui.round(g, x - 1, y - 1, 89, 63, 8, 0xFF000000 | (accent & 0xFFFFFF));
+			Ui.round(g, x, y, 87, 61, 7, Ui.mix(0xFF1B1B25, 0xFF2D2440, chosen ? 1 : hover));
+			Weapons.gui(g, m, x + 43.5f, y + 25, 74 + hover * 6, 42 + hover * 3, 0.45f, 0);
+			small(g, m.name, x + Math.max(4, (87 - Ui.smallWidth(m.name)) / 2), y + 50, 79, chosen ? 0xFFFFFFFF : 0xFFB4B4C6);
+			if (worn) Ui.round(g, x + 77, y + 5, 5, 5, 3, 0xFF000000 | (accent & 0xFFFFFF));
+		}
+		if (cosTab == 2) {
+			Ui.round(g, LIST_X + 6, H - 20, 178, 15, 6, inside(mx, my, LIST_X + 6, H - 20, 178, 15) ? 0xFF2D2440 : 0xFF1B1B25);
+			String name = Lang.t("Звуки и осмотр", "Sounds and inspect");
+			small(g, name, LIST_X + 95 - Ui.smallWidth(name) / 2, H - 15, 170, 0xFFD8D8E4);
+		}
+		g.pose().popMatrix();
+	}
+
+	/** Большой просмотр справа; вызывается уже в координатах окна. */
+	private void weaponPanel(GuiGraphics g) {
+		Weapons.Model m = lookingAt();
+		weaponShow = Math.min(1, weaponShow + frame / 0.22f);
+		float grow = 0.6f + 0.4f * ease(weaponShow);
+		int middle = (DOCK_X + W) / 2, width = W - DOCK_X;
+		int accent = Config.INSTANCE.argb(255);
+		Ui.title(g, fit(m.name, width - 16), middle - Ui.titleWidth(fit(m.name, width - 16)) / 2, LIST_Y + 10, 0xFFF2F2F7);
+		String kind = m.knife ? Lang.t("Нож", "Knife") : Lang.t("Меч", "Sword");
+		small(g, kind, middle - Ui.smallWidth(kind) / 2, LIST_Y + 23, width - 16, 0xFF77778A);
+		float open = (System.currentTimeMillis() - picked) / 800f;
+		float folded = m.id.equals("butterfly") && open >= 0 && open < 1
+				? (float) (180 * (1 - open) * (1 - open) + 45 * Math.sin(open * Math.PI * 3) * (1 - open)) : 0;
+		Weapons.gui(g, m, middle, 132, (width - 22) * grow, 140 * grow, weaponYaw, folded);
+		boolean worn = m.id.equals(Config.INSTANCE.weapon);
+		Ui.round(g, DOCK_X + 16, H - 48, width - 32, 18, 7, worn ? 0xFF2A2A36 : 0xFF000000 | (accent & 0xFFFFFF));
+		String button = worn ? Lang.t("Снять", "Unequip") : Lang.t("Надеть", "Equip");
+		Ui.text(g, button, middle - Ui.width(button) / 2, H - 43, 0xFFFFFFFF);
+		String hint = Lang.t("Потяни, чтобы повернуть", "Drag to rotate");
+		small(g, hint, middle - Math.min(Ui.smallWidth(hint), width - 8) / 2, H - 20, width - 8, 0xFF77778A);
+	}
+
+	/** Клики по переключателю, карточкам и кнопке. true — клик обработан. */
+	private boolean weaponClick(double px, double py) {
+		if (!cosmeticsOpen()) return false;
+		for (int i = 0; i < 3; i++) {
+			if (inside(px, py, LIST_X + 6 + i * 59, LIST_Y + 5, 59, 15)) {
+				if (cosTab != i) {
+					cosTab = i;
+					looking = "";
+					listSlide = 0;
+					weaponShow = 0;
+					scroll = 0;
+					popupKey = null;
+					OPENED.clear();
+				}
+				return true;
+			}
+		}
+		if (!weaponsOpen()) return false;
+		List<Weapons.Model> list = weaponList();
+		for (int i = 0; i < list.size(); i++) {
+			if (inside(px, py, LIST_X + 6 + i % 2 * 91, 50 + i / 2 * 65, 87, 61)) {
+				looking = list.get(i).id;
+				picked = System.currentTimeMillis();
+				weaponShow = 0;
+				weaponYaw = 0.5f;
+				return true;
+			}
+		}
+		if (cosTab == 2 && inside(px, py, LIST_X + 6, H - 20, 178, 15)) {
+			openPopup(knifeSound);
+			return true;
+		}
+		if (inside(px, py, DOCK_X + 16, H - 48, W - DOCK_X - 32, 18)) {
+			Config c = Config.INSTANCE;
+			Weapons.Model m = lookingAt();
+			looking = m.id;
+			c.weapon = m.id.equals(c.weapon) ? "" : m.id;
+			picked = System.currentTimeMillis();
+			c.save();
+			return true;
+		}
+		// пустое место в списке не должно включать скрытые под ним функции
+		return inside(px, py, LIST_X, LIST_Y, LIST_W, H - LIST_Y);
 	}
 
 	// ---------- конфиги ----------
@@ -1010,7 +1177,7 @@ public class ClickGui extends Screen {
 		if (mc.player != null) Hud.face(g, mc.player, 10, H - 28, 18);
 		else Ui.logo(g, 10, H - 28, 18);
 		Ui.title(g, fit(mc.getUser().getName(), SIDE - 48), 33, H - 29, 0xFFF2F2F7);
-		small(g, "NightMare 3.23", 33, H - 17, SIDE - 48, 0xFF6F6F82);
+		small(g, "NightMare 3.24", 33, H - 17, SIDE - 48, 0xFF6F6F82);
 	}
 
 	private void header(GuiGraphics g, int mouseX, int mouseY, float delta, int accent) {
@@ -1534,6 +1701,7 @@ public class ClickGui extends Screen {
 		}
 		setFocused(null);
 
+		if (button == 0 && weaponClick(px, py)) return true;
 		if (button == 0 && showPreview() && inside(px, py, DOCK_X, LIST_Y, W - DOCK_X, H - LIST_Y)) {
 			turning = true;
 			return true;
@@ -1558,10 +1726,11 @@ public class ClickGui extends Screen {
 			return true;
 		}
 
-		if (inside(px, py, LIST_X + 4, ROW_Y, LIST_W - 8, ROWS_H)) {
+		if (weaponsOpen()) return true;
+		if (inside(px, py, LIST_X + 4, rowsTop(), LIST_W - 8, rowsHeight())) {
 			for (Row row : rows()) {
 				Module m = row.module;
-				if (m == null || !inside(px, py, LIST_X + 4, ROW_Y + row.y - scroll, LIST_W - 8, 16)) continue;
+				if (m == null || !inside(px, py, LIST_X + 4, rowsTop() + row.y - scroll, LIST_W - 8, 16)) continue;
 				boolean gear = expandable(m) && px >= LIST_X + LIST_W - 53 && px < LIST_X + LIST_W - 37;
 				// ПКМ или значок — настройки, ЛКМ — включить или выполнить
 				if (button == 1 || gear || (m.on == null && expandable(m))) {
@@ -1602,7 +1771,8 @@ public class ClickGui extends Screen {
 			return true;
 		}
 		if (turning) {
-			Preview.yaw += (float) dx * 0.04f;
+			if (weaponsOpen()) weaponYaw += (float) dx * 0.04f;
+			else Preview.yaw += (float) dx * 0.04f;
 			return true;
 		}
 		if (dragging != null) {

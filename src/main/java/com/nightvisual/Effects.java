@@ -132,6 +132,7 @@ final class Extras {
 	private static long hitTime;
 
 	static void register() {
+		Weapons.register();
 		AttackEntityCallback.EVENT.register((player, level, hand, entity, result) -> {
 			Minecraft mc = Minecraft.getInstance();
 			if (level.isClientSide() && player == mc.player && entity instanceof LivingEntity living && living.isAlive()) {
@@ -807,7 +808,7 @@ final class Preview {
 	 * Четырёхугольник двумя треугольниками. Раньше он заливался строчками: это тысячи
 	 * элементов меню за кадр, и на слабом компьютере FPS падал до нескольких кадров.
 	 */
-	private static void polygon(net.minecraft.client.gui.GuiGraphics g, float[][] q, int color) {
+	static void polygon(net.minecraft.client.gui.GuiGraphics g, float[][] q, int color) {
 		triangle(g, q[0], q[1], q[2], color);
 		triangle(g, q[0], q[2], q[3], color);
 	}

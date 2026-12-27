@@ -49,6 +49,11 @@ public class Config {
 	public float crossGap = 3;
 	public float crossLength = 4;
 	public float outlineWidth = 0.008f;
+	// свои мечи и ножи: какой надет и звуки ножей
+	public String weapon = "";
+	public boolean knifeSounds = true, knifeDraw = true, knifeSheath = true, knifeSlash = true, knifeInspect = true;
+	public float knifeVolume = 0.6f;
+	public int inspectKey = 0;
 	public int outlineStyle = 0;
 	public float outlineFill = 0.35f;
 	public boolean keys = true;

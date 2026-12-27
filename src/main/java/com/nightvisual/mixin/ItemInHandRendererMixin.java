@@ -6,6 +6,7 @@ import com.llamalad7.mixinextras.sugar.ref.LocalFloatRef;
 import com.nightvisual.Config;
 import com.nightvisual.SwingAnimations;
 import net.minecraft.client.player.AbstractClientPlayer;
+import net.minecraft.client.renderer.SubmitNodeCollector;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.HumanoidArm;
 import net.minecraft.world.item.ItemStack;
@@ -17,11 +18,12 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 @Mixin(ItemInHandRenderer.class)
 public class ItemInHandRendererMixin {
-	@Inject(method = "renderArmWithItem", at = @At("HEAD"))
+	@Inject(method = "renderArmWithItem", at = @At("HEAD"), cancellable = true)
 	private void nightvisual$push(CallbackInfo ci, @Local(argsOnly = true) PoseStack poseStack,
 			@Local(argsOnly = true) AbstractClientPlayer player, @Local(argsOnly = true) InteractionHand hand,
 			@Local(argsOnly = true) ItemStack stack, @Local(argsOnly = true, ordinal = 2) LocalFloatRef swing,
-			@Local(argsOnly = true, ordinal = 3) LocalFloatRef equip) {
+			@Local(argsOnly = true, ordinal = 3) LocalFloatRef equip,
+			@Local(argsOnly = true) SubmitNodeCollector collector) {
 		poseStack.pushPose();
 		Config c = Config.INSTANCE;
 		if (c.handView) {
@@ -34,6 +36,11 @@ public class ItemInHandRendererMixin {
 			swing.set(0);
 			// предмет не проседает после каждого удара
 			equip.set(0);
+		}
+		// свой меч или нож: рисуем сами, а ваниль пропускаем (поэтому матрицу возвращаем здесь же)
+		if (SwingAnimations.weapon(poseStack, collector, player, hand, stack, swing.get(), equip.get())) {
+			poseStack.popPose();
+			ci.cancel();
 		}
 	}
 
