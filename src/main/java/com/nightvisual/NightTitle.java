@@ -10,7 +10,7 @@ import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 
-/** Своё главное меню с фоном Night Visual. */
+/** Своё главное меню с фоном NightMareVisuals. */
 public class NightTitle extends Screen {
 	/** true до перезапуска игры, если выбрано «Обычное меню». */
 	public static boolean useVanilla;
@@ -20,7 +20,7 @@ public class NightTitle extends Screen {
 	private final float[] hover = new float[6];
 
 	public NightTitle() {
-		super(Component.literal("Night Visual"));
+		super(Component.literal("NightMareVisuals"));
 	}
 
 	private static String[] labels() {
@@ -28,7 +28,7 @@ public class NightTitle extends Screen {
 				Lang.t("Одиночная игра", "Singleplayer"),
 				Lang.t("Сетевая игра", "Multiplayer"),
 				Lang.t("Настройки", "Options"),
-				"Night Visual",
+				"NightMareVisuals",
 				Lang.t("Обычное меню", "Vanilla menu"),
 				Lang.t("Выйти из игры", "Quit game")};
 	}
@@ -63,8 +63,8 @@ public class NightTitle extends Screen {
 		g.pose().pushMatrix();
 		g.pose().translate(x + 48, buttonY(0) - 40);
 		g.pose().scale(2.4f);
-		Ui.text(g, "Night", 0, 0, 0xFFFFFFFF);
-		Ui.text(g, "Visual", Ui.width("Night "), 0, accent);
+		Ui.text(g, "NightMare", 0, 0, 0xFFFFFFFF);
+		Ui.text(g, "Visuals", Ui.width("NightMare "), 0, accent);
 		g.pose().popMatrix();
 
 		String[] labels = labels();
@@ -75,7 +75,7 @@ public class NightTitle extends Screen {
 			Ui.round(g, bx + 5, buttonY(i) + 6, 2, 10, 1, Ui.mix(0x00000000 | (accent & 0xFFFFFF), accent, hover[i]));
 			Ui.text(g, labels[i], bx + 14, buttonY(i) + 7, 0xFFF2F2F7);
 		}
-		Ui.text(g, "Night Visual 3.19  ·  Minecraft 1.21.11", 8, height - 14, 0xFF8B8B9E);
+		Ui.text(g, "NightMareVisuals 3.22  ·  Minecraft 1.21.11", 8, height - 14, 0xFF8B8B9E);
 	}
 
 	@Override

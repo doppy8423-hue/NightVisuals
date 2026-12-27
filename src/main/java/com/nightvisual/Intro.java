@@ -47,9 +47,9 @@ public final class Intro {
 		g.pose().pushMatrix();
 		g.pose().translate(cx, cy);
 		g.pose().scale(2.4f);
-		int left = -Ui.width("Night Visual") / 2;
-		Ui.text(g, "Night", left, 0, alpha | 0xFFFFFF);
-		Ui.text(g, "Visual", left + Ui.width("Night "), 0, accent);
+		int left = -Ui.width("NightMare Visuals") / 2;
+		Ui.text(g, "NightMare", left, 0, alpha | 0xFFFFFF);
+		Ui.text(g, "Visuals", left + Ui.width("NightMare "), 0, accent);
 		g.pose().popMatrix();
 
 		// линия растёт от центра
@@ -58,7 +58,7 @@ public final class Intro {
 
 		if (time > 800) {
 			String title = Lang.t("Начало", "The Beginning");
-			String team = Lang.t("от Night Team", "by Night Team");
+			String team = Lang.t("от NightMare Team", "by NightMare Team");
 			Ui.text(g, title, cx - Ui.width(title) / 2, cy + 38, alpha | 0xFFFFFF);
 			Ui.text(g, team, cx - Ui.width(team) / 2, cy + 52, alpha | 0x9A9AAE);
 		}

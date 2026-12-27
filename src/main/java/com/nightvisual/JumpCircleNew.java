@@ -22,7 +22,7 @@ import java.util.Map;
 public final class JumpCircleNew {
 	private static final int DIRS = 72;
 	private static final double TAU = Math.PI * 2;
-	private static final String TEXT = "NIGHT VISUAL * NIGHT VISUAL * ";
+	private static final String TEXT = "NIGHTMARE VISUALS * NIGHTMARE VISUALS * ";
 	private static final float LIFT = 0.008f;
 
 	/** Один круг: центр на поверхности и пути по всем направлениям (считаются один раз). */

@@ -38,6 +38,7 @@ public final class WorldVisuals {
 		PoseStack matrices = context.matrices();
 		Vec3 camera = context.worldState().cameraRenderState.pos;
 		VertexConsumer buffer = context.consumers().getBuffer(RenderTypes.debugFilledBox());
+		Sink sink = (at, x, y, z, color) -> buffer.addVertex(at, x, y, z).setColor(color);
 		// до сдвига: Target ESP считает точки относительно камеры
 		Matrix4f base = matrices.last().pose();
 		Perf.run("Target ESP", Config.INSTANCE.targetEsp, () -> TargetEsp.draw(buffer, base, camera, mc.getDeltaTracker().getGameTimeDeltaPartialTick(false)));
@@ -57,23 +58,23 @@ public final class WorldVisuals {
 
 		if (third) Perf.run("Трейл", Config.INSTANCE.trail, () -> trail(buffer, m, now));
 		if (Config.INSTANCE.cape && third) {
-			Perf.run("Плащ", true, () -> Tools.cape(buffer, m, player, mc.getDeltaTracker().getGameTimeDeltaPartialTick(false)));
+			Perf.run("Плащ", true, () -> Tools.cape(sink, m, player, mc.getDeltaTracker().getGameTimeDeltaPartialTick(false)));
 		}
 		if (Config.INSTANCE.wings && third) {
-			Perf.run("Крылья", true, () -> Wings.draw(buffer, m, player, mc.getDeltaTracker().getGameTimeDeltaPartialTick(false)));
+			Perf.run("Крылья", true, () -> Wings.draw(sink, m, player, mc.getDeltaTracker().getGameTimeDeltaPartialTick(false)));
 		}
 		if (Config.INSTANCE.hitbox) Perf.run("Хитбоксы", true, () -> hitboxes(buffer, m, mc, third));
 		if (Config.INSTANCE.halo && third && !player.isInvisible()) {
 			float pt = mc.getDeltaTracker().getGameTimeDeltaPartialTick(false);
 			Vec3 top = player.getPosition(pt).add(0, player.getBbHeight() + 0.45, 0);
-			Perf.run("Нимб", true, () -> halves(buffer, m, top, 0.24f, 0f, 0.34f, 0f, 230, 230));
+			Perf.run("Нимб", true, () -> halves(sink, m, top, 0.24f, 0f, 0.34f, 0f, 230, 230));
 		}
 
 		if (hat) {
 			float partial = mc.getDeltaTracker().getGameTimeDeltaPartialTick(false);
 			Vec3 head = player.getPosition(partial).add(0, player.getBbHeight() + 0.02, 0);
 			// конус: от вершины (радиус 0) к краю
-			Perf.run("Шляпа", true, () -> halves(buffer, m, head, 0f, Config.INSTANCE.hatHeight, Config.INSTANCE.hatRadius, 0f, 200, 110));
+			Perf.run("Шляпа", true, () -> halves(sink, m, head, 0f, Config.INSTANCE.hatHeight, Config.INSTANCE.hatRadius, 0f, 200, 110));
 		}
 		matrices.popPose();
 		Perf.run("Обводка блока", Config.INSTANCE.blockOutline, () -> drawOutline(context));
@@ -184,7 +185,7 @@ public final class WorldVisuals {
 	}
 
 	/** Кольцо или конус из двух половин разного цвета темы. */
-	private static void halves(VertexConsumer buffer, Matrix4f m, Vec3 center,
+	static void halves(Sink buffer, Matrix4f m, Vec3 center,
 			float innerR, float innerY, float outerR, float outerY, int innerAlpha, int outerAlpha) {
 		for (int i = 0; i < SEGMENTS; i++) {
 			double a = Math.PI * 2 * i / SEGMENTS;
@@ -194,8 +195,8 @@ public final class WorldVisuals {
 					point(center, b, outerR, outerY), point(center, b, innerR, innerY)};
 			int first = Themes.half(a), second = Themes.half(b);
 			int[] c = {innerAlpha << 24 | first, outerAlpha << 24 | first, outerAlpha << 24 | second, innerAlpha << 24 | second};
-			for (int k = 0; k < 4; k++) buffer.addVertex(m, v[k][0], v[k][1], v[k][2]).setColor(c[k]);
-			for (int k = 3; k >= 0; k--) buffer.addVertex(m, v[k][0], v[k][1], v[k][2]).setColor(c[k]);
+			for (int k = 0; k < 4; k++) buffer.v(m, v[k][0], v[k][1], v[k][2], c[k]);
+			for (int k = 3; k >= 0; k--) buffer.v(m, v[k][0], v[k][1], v[k][2], c[k]);
 		}
 	}
 
@@ -227,17 +228,97 @@ public final class WorldVisuals {
 		double[] xs = {box.minX, box.maxX};
 		double[] ys = {box.minY, box.maxY};
 		double[] zs = {box.minZ, box.maxZ};
+		int style = Config.INSTANCE.outlineStyle;
 		Overlay.draw(buffer -> {
-			// 12 рёбер куба в виде тонких брусков
-			for (double y : ys) for (double z : zs) edge(buffer, m, box, w, box.minX, y, z, box.maxX, y, z);
-			for (double x : xs) for (double z : zs) edge(buffer, m, box, w, x, box.minY, z, x, box.maxY, z);
-			for (double x : xs) for (double y : ys) edge(buffer, m, box, w, x, y, box.minZ, x, y, box.maxZ);
+			if (style == 1 || style == 2 || style == 3) faces(buffer, m, box, camera, style);
+			if (style == 4) {
+				corners(buffer, m, box, w);
+				return;
+			}
+			if (style == 5) {
+				// мягкий ореол: те же рёбра всё толще и прозрачнее
+				for (int i = 3; i >= 1; i--) edges(buffer, m, box, w * (1 + i * 2), 0x20 / i + 0x0C);
+			}
+			// у тумана и волны рамка тоньше, чтобы не спорила с заливкой
+			edges(buffer, m, box, style == 2 || style == 3 ? w * 0.6 : w, 0xFF);
 		});
 		matrices.popPose();
 	}
 
+	/** 12 рёбер куба в виде тонких брусков. */
+	private static void edges(VertexConsumer buffer, Matrix4f m, AABB box, double w, int alpha) {
+		double[] xs = {box.minX, box.maxX};
+		double[] ys = {box.minY, box.maxY};
+		double[] zs = {box.minZ, box.maxZ};
+		for (double y : ys) for (double z : zs) edge(buffer, m, box, w, alpha, box.minX, y, z, box.maxX, y, z);
+		for (double x : xs) for (double z : zs) edge(buffer, m, box, w, alpha, x, box.minY, z, x, box.maxY, z);
+		for (double x : xs) for (double y : ys) edge(buffer, m, box, w, alpha, x, y, box.minZ, x, y, box.maxZ);
+	}
+
+	/** Только уголки: по четверти ребра от каждой вершины. */
+	private static void corners(VertexConsumer b, Matrix4f m, AABB box, double w) {
+		double lx = box.getXsize() * 0.25, ly = box.getYsize() * 0.25, lz = box.getZsize() * 0.25;
+		for (int i = 0; i < 8; i++) {
+			double x = (i & 1) == 0 ? box.minX : box.maxX, y = (i & 2) == 0 ? box.minY : box.maxY;
+			double z = (i & 4) == 0 ? box.minZ : box.maxZ;
+			double dx = (i & 1) == 0 ? lx : -lx, dy = (i & 2) == 0 ? ly : -ly, dz = (i & 4) == 0 ? lz : -lz;
+			int color = 0xFF000000 | Themes.shimmer(i / 8f);
+			cuboid(b, m, Math.min(x, x + dx) - w, y - w, z - w, Math.max(x, x + dx) + w, y + w, z + w, color);
+			cuboid(b, m, x - w, Math.min(y, y + dy) - w, z - w, x + w, Math.max(y, y + dy) + w, z + w, color);
+			cuboid(b, m, x - w, y - w, Math.min(z, z + dz) - w, x + w, y + w, Math.max(z, z + dz) + w, color);
+		}
+	}
+
+	/** Заливка граней, повёрнутых к камере: стекло (1), туман (2) или бегущая волна (3). */
+	private static void faces(VertexConsumer b, Matrix4f m, AABB box, Vec3 camera, int style) {
+		double[] min = {box.minX, box.minY, box.minZ}, max = {box.maxX, box.maxY, box.maxZ};
+		double[] eye = {camera.x, camera.y, camera.z};
+		double time = System.currentTimeMillis() % 1_000_000L / 1000.0;
+		int parts = style == 1 ? 1 : 10;
+		for (int axis = 0; axis < 3; axis++) {
+			for (int side = 0; side < 2; side++) {
+				double plane = side == 0 ? min[axis] : max[axis];
+				if (side == 0 ? eye[axis] >= plane : eye[axis] <= plane) continue;
+				int u = (axis + 1) % 3, v = (axis + 2) % 3;
+				for (int i = 0; i < parts; i++) {
+					for (int j = 0; j < parts; j++) {
+						int[][] order = {{0, 0}, {1, 0}, {1, 1}, {0, 1}};
+						for (int[] corner : order) {
+							double[] p = new double[3];
+							p[axis] = plane;
+							p[u] = min[u] + (max[u] - min[u]) * (i + corner[0]) / parts;
+							p[v] = min[v] + (max[v] - min[v]) * (j + corner[1]) / parts;
+							b.addVertex(m, (float) p[0], (float) p[1], (float) p[2])
+									.setColor(fill(box, p, style, time));
+						}
+					}
+				}
+			}
+		}
+	}
+
+	/** Цвет точки грани: зависит только от её места, поэтому соседние кусочки сходятся без швов. */
+	private static int fill(AABB box, double[] p, int style, double time) {
+		double x = (p[0] - box.minX) / box.getXsize(), y = (p[1] - box.minY) / box.getYsize();
+		double z = (p[2] - box.minZ) / box.getZsize();
+		int rgb = Themes.shimmer((float) ((x + y + z) / 3));
+		double strength = 0.55 + 0.45 * y;
+		if (style == 2) {
+			double cloud = Math.sin(x * 5 + time * 1.3) * Math.sin(y * 4 - time * 0.9 + z * 3)
+					+ Math.sin((x + z) * 7 - time * 1.7 + y * 2);
+			double light = Math.max(0, Math.min(1, 0.5 + cloud * 0.4));
+			rgb = Ui.mix(0xFF000000 | rgb, 0xFFFFFFFF, (float) (light * light * 0.7)) & 0xFFFFFF;
+			strength = 0.35 + 0.9 * light;
+		} else if (style == 3) {
+			double at = time * 0.6 % 1.4 - 0.2;
+			strength = 0.2 + 1.3 * Math.max(0, 1 - Math.abs(y - at) * 5);
+		}
+		int alpha = (int) Math.max(0, Math.min(255, 255 * Config.INSTANCE.outlineFill * strength));
+		return alpha << 24 | rgb;
+	}
+
 	/** Ребро из кусочков: цвет каждого зависит от его места, поэтому по рамке идёт волна. */
-	private static void edge(VertexConsumer b, Matrix4f m, AABB box, double w,
+	private static void edge(VertexConsumer b, Matrix4f m, AABB box, double w, int alpha,
 			double x1, double y1, double z1, double x2, double y2, double z2) {
 		int parts = 10;
 		double size = box.getXsize() + box.getYsize() + box.getZsize();
@@ -250,7 +331,7 @@ public final class WorldVisuals {
 			double wx0 = x1 == x2 || i == 0 ? w : 0, wx1 = x1 == x2 || i == parts - 1 ? w : 0;
 			double wy0 = y1 == y2 || i == 0 ? w : 0, wy1 = y1 == y2 || i == parts - 1 ? w : 0;
 			double wz0 = z1 == z2 || i == 0 ? w : 0, wz1 = z1 == z2 || i == parts - 1 ? w : 0;
-			cuboid(b, m, ax - wx0, ay - wy0, az - wz0, bx + wx1, by + wy1, bz + wz1, 0xFF000000 | Themes.shimmer(place));
+			cuboid(b, m, ax - wx0, ay - wy0, az - wz0, bx + wx1, by + wy1, bz + wz1, alpha << 24 | Themes.shimmer(place));
 		}
 	}
 

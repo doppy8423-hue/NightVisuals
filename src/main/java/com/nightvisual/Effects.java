@@ -369,7 +369,7 @@ final class Tools {
 	}
 
 	/** Плащ из полосок: на бегу отлетает назад. Матрица уже сдвинута на камеру. */
-	static void cape(com.mojang.blaze3d.vertex.VertexConsumer b, org.joml.Matrix4f m, LocalPlayer p, float partial) {
+	static void cape(Sink b, org.joml.Matrix4f m, LocalPlayer p, float partial) {
 		if (p.isInvisible() || p.isFallFlying() || p.isVisuallySwimming() || p.isSleeping()
 				|| p.getItemBySlot(net.minecraft.world.entity.EquipmentSlot.CHEST).is(net.minecraft.world.item.Items.ELYTRA)) return;
 		long now = System.nanoTime();
@@ -383,6 +383,10 @@ final class Tools {
 		Vec3 right = new Vec3(-Math.cos(yaw), 0, -Math.sin(yaw));
 		double drop = p.isCrouching() ? 0.2 : 0;
 		Vec3 top = p.getPosition(partial).add(0, 1.38 - drop, 0).subtract(forward.scale(0.16 + drop * 0.7));
+		capeShape(b, m, top, forward, right, capeSwing, now);
+	}
+
+	static void capeShape(Sink b, org.joml.Matrix4f m, Vec3 top, Vec3 forward, Vec3 right, float capeSwing, long now) {
 		Config c = Config.INSTANCE;
 		int parts = 10;
 		Vec3 previous = top;
@@ -400,12 +404,12 @@ final class Tools {
 		}
 	}
 
-	private static void strip(com.mojang.blaze3d.vertex.VertexConsumer b, org.joml.Matrix4f m, Vec3 from, Vec3 to,
+	private static void strip(Sink b, org.joml.Matrix4f m, Vec3 from, Vec3 to,
 			Vec3 right, double half, int color) {
 		Vec3 r = right.scale(half);
 		Vec3[] q = {from.add(r), to.add(r), to.subtract(r), from.subtract(r)};
-		for (int i = 0; i < 4; i++) b.addVertex(m, (float) q[i].x, (float) q[i].y, (float) q[i].z).setColor(color);
-		for (int i = 3; i >= 0; i--) b.addVertex(m, (float) q[i].x, (float) q[i].y, (float) q[i].z).setColor(color);
+		for (int i = 0; i < 4; i++) b.v(m, (float) q[i].x, (float) q[i].y, (float) q[i].z, color);
+		for (int i = 3; i >= 0; i--) b.v(m, (float) q[i].x, (float) q[i].y, (float) q[i].z, color);
 	}
 }
 
@@ -676,5 +680,147 @@ final class Perf {
 			else if (x >= 12 && x <= 108 && y >= H - 22 && y <= H - 6 && step < 0) startTest();
 			return true;
 		}
+	}
+}
+
+/** Куда уходят вершины косметики: в мир или в окно меню. */
+interface Sink {
+	void v(org.joml.Matrix4f m, float x, float y, float z, int color);
+}
+
+/** Персонаж в «Косметике»: скин на кубиках плюс включённые крылья, плащ, шляпа и нимб. */
+final class Preview {
+	/** Один пиксель модели игрока в блоках. */
+	private static final float PX = 0.9375f / 16;
+	static float yaw = 2.6f;
+
+	private interface Paint {
+		void draw(net.minecraft.client.gui.GuiGraphics g);
+	}
+
+	private record Item(float depth, Paint paint) {}
+
+	private static final List<Item> items = new ArrayList<>();
+	private static float cx, cy, size, cos, sin;
+	private static final float TILT = 0.2f, TC = (float) Math.cos(TILT), TS = (float) Math.sin(TILT);
+
+	private static float[] project(float x, float y, float z) {
+		float rx = x * cos + z * sin, rz = -x * sin + z * cos;
+		return new float[]{cx + rx * size, cy + (-y * TC + rz * TS) * size, y * TS + rz * TC};
+	}
+
+	static void draw(net.minecraft.client.gui.GuiGraphics g, net.minecraft.client.player.AbstractClientPlayer player,
+			float centre, float feet, float blockSize) {
+		Config c = Config.INSTANCE;
+		items.clear();
+		cx = centre;
+		cy = feet;
+		size = blockSize;
+		cos = (float) Math.cos(yaw);
+		sin = (float) Math.sin(yaw);
+		net.minecraft.resources.Identifier skin = player.getSkin().body().texturePath();
+		box(skin, -4, 24, -4, 8, 8, 8, 0, 0, 0);
+		box(skin, -4, 24, -4, 8, 8, 8, 32, 0, 0.5f);
+		box(skin, -4, 12, -2, 8, 12, 4, 16, 16, 0);
+		box(skin, -8, 12, -2, 4, 12, 4, 40, 16, 0);
+		box(skin, 4, 12, -2, 4, 12, 4, 32, 48, 0);
+		box(skin, -4, 0, -2, 4, 12, 4, 0, 16, 0);
+		box(skin, 0, 0, -2, 4, 12, 4, 16, 48, 0);
+
+		List<float[]> corners = new ArrayList<>();
+		List<Integer> colors = new ArrayList<>();
+		java.util.Set<String> seen = new java.util.HashSet<>();
+		// каждые четыре вершины — одна грань; обратную сторону той же грани пропускаем
+		Sink sink = (m, x, y, z, color) -> {
+			corners.add(project(x, y, z));
+			colors.add(color);
+			if (corners.size() < 4) return;
+			String[] key = new String[4];
+			for (int i = 0; i < 4; i++) key[i] = Math.round(corners.get(i)[0] * 8) + ":" + Math.round(corners.get(i)[1] * 8);
+			java.util.Arrays.sort(key);
+			if (seen.add(String.join(",", key) + colors.get(0))) {
+				float[][] q = corners.toArray(new float[0][]);
+				int a = 0, r = 0, gr = 0, b = 0;
+				float depth = 0;
+				for (int i = 0; i < 4; i++) {
+					int v = colors.get(i);
+					a += v >>> 24;
+					r += v >> 16 & 255;
+					gr += v >> 8 & 255;
+					b += v & 255;
+					depth += q[i][2] / 4;
+				}
+				int average = a / 4 << 24 | r / 4 << 16 | gr / 4 << 8 | b / 4;
+				items.add(new Item(depth, gui -> polygon(gui, q, average)));
+			}
+			corners.clear();
+			colors.clear();
+		};
+		org.joml.Matrix4f none = new org.joml.Matrix4f();
+		Vec3 forward = new Vec3(0, 0, 1), right = new Vec3(-1, 0, 0);
+		long now = System.nanoTime();
+		if (c.cape) Tools.capeShape(sink, none, new Vec3(0, 1.38, -0.15), forward, right, 0.18f, now);
+		if (c.wings) {
+			double flap = Math.sin(now / 1.0e9 * 2.4 * c.wingSpeed);
+			Wings.shape(sink, none, new Vec3(0, 1.28, -0.19), forward, right, 0.55 + 0.28 * c.wingFlap * flap);
+		}
+		if (c.halo) WorldVisuals.halves(sink, none, new Vec3(0, 2.3, 0), 0.24f, 0f, 0.34f, 0f, 230, 230);
+		if (c.chinaHat) {
+			WorldVisuals.halves(sink, none, new Vec3(0, 1.89, 0), 0f, c.hatHeight, c.hatRadius, 0f, 200, 110);
+		}
+
+		// сначала дальнее, потом ближнее
+		items.sort((a, b) -> Float.compare(a.depth, b.depth));
+		for (Item item : items) item.paint.draw(g);
+	}
+
+	/** Кубик скина: размеры и место в пикселях модели, u и v — угол развёртки в текстуре. */
+	private static void box(net.minecraft.resources.Identifier skin, int x, int y, int z, int w, int h, int d,
+			int u, int v, float grow) {
+		float x1 = (x - grow) * PX, x2 = (x + w + grow) * PX, y1 = (y - grow) * PX, y2 = (y + h + grow) * PX;
+		float z1 = (z - grow) * PX, z2 = (z + d + grow) * PX;
+		face(skin, u + d, v + d, w, h, project(x1, y2, z2), project(x2, y2, z2), project(x1, y1, z2));
+		face(skin, u + d * 2 + w, v + d, w, h, project(x2, y2, z1), project(x1, y2, z1), project(x2, y1, z1));
+		face(skin, u, v + d, d, h, project(x1, y2, z1), project(x1, y2, z2), project(x1, y1, z1));
+		face(skin, u + d + w, v + d, d, h, project(x2, y2, z2), project(x2, y2, z1), project(x2, y1, z2));
+		face(skin, u + d, v, w, d, project(x1, y2, z1), project(x2, y2, z1), project(x1, y2, z2));
+	}
+
+	/** Грань — параллелограмм: левый верхний, правый верхний и левый нижний углы. */
+	private static void face(net.minecraft.resources.Identifier skin, int u, int v, int w, int h,
+			float[] o, float[] r, float[] d) {
+		float rx = r[0] - o[0], ry = r[1] - o[1], dx = d[0] - o[0], dy = d[1] - o[1];
+		// отвернувшиеся грани не видны
+		if (rx * dy - ry * dx <= 0) return;
+		items.add(new Item((r[2] + d[2]) / 2, g -> {
+			g.pose().pushMatrix();
+			g.pose().mul(new org.joml.Matrix3x2f(rx / w, ry / w, dx / h, dy / h, o[0], o[1]));
+			g.blit(net.minecraft.client.renderer.RenderPipelines.GUI_TEXTURED, skin, 0, 0, u, v, w, h, w, h, 64, 64, -1);
+			g.pose().popMatrix();
+		}));
+	}
+
+	/** Заливка четырёхугольника строчками по полпикселя меню. */
+	private static void polygon(net.minecraft.client.gui.GuiGraphics g, float[][] q, int color) {
+		float top = Float.MAX_VALUE, bottom = -Float.MAX_VALUE;
+		for (float[] p : q) {
+			top = Math.min(top, p[1] * 2);
+			bottom = Math.max(bottom, p[1] * 2);
+		}
+		g.pose().pushMatrix();
+		g.pose().scale(0.5f);
+		for (int y = Math.round(top); y < Math.round(bottom); y++) {
+			float at = y + 0.5f, from = Float.MAX_VALUE, to = -Float.MAX_VALUE;
+			for (int i = 0; i < 4; i++) {
+				float[] a = q[i], b = q[(i + 1) % 4];
+				float ay = a[1] * 2, by = b[1] * 2;
+				if (at < Math.min(ay, by) || at >= Math.max(ay, by)) continue;
+				float x = a[0] * 2 + (b[0] - a[0]) * 2 * (at - ay) / (by - ay);
+				from = Math.min(from, x);
+				to = Math.max(to, x);
+			}
+			if (to >= from) g.fill(Math.round(from), y, Math.max(Math.round(from) + 1, Math.round(to)), y + 1, color);
+		}
+		g.pose().popMatrix();
 	}
 }

@@ -1,6 +1,5 @@
 package com.nightvisual;
 
-import com.mojang.blaze3d.vertex.VertexConsumer;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.EquipmentSlot;
@@ -27,7 +26,7 @@ public final class Wings {
 	private static float crouch;
 	private static long last = System.nanoTime();
 
-	public static void draw(VertexConsumer b, Matrix4f m, LocalPlayer player, float partial) {
+	public static void draw(Sink b, Matrix4f m, LocalPlayer player, float partial) {
 		long now = System.nanoTime();
 		float frame = Math.min(0.1f, (now - last) / 1.0e9f);
 		last = now;
@@ -47,7 +46,12 @@ public final class Wings {
 		Vec3 back = player.getPosition(partial).add(0, 1.28 - 0.26 * crouch, 0)
 				.subtract(forward.scale(0.17 + 0.13 * crouch));
 
-		double angle = 0.55 + 0.28 * c.wingFlap * Math.sin(phase);
+		shape(b, m, back, forward, right, 0.55 + 0.28 * c.wingFlap * Math.sin(phase));
+	}
+
+	/** Оба крыла у заданной точки спины: так же рисуется и окно в «Косметике». */
+	static void shape(Sink b, Matrix4f m, Vec3 back, Vec3 forward, Vec3 right, double angle) {
+		Config c = Config.INSTANCE;
 		float size = c.wingSize;
 		int accent = c.wingOwnColor ? Config.hex(c.wingColor) : c.rgb();
 
@@ -70,7 +74,7 @@ public final class Wings {
 		return ((int) (alpha * Config.INSTANCE.wingAlpha) << 24) | (rgb & 0xFFFFFF);
 	}
 
-	private static void demon(VertexConsumer b, Matrix4f m, Vec3 root, Vec3 out, float size, int accent) {
+	private static void demon(Sink b, Matrix4f m, Vec3 root, Vec3 out, float size, int accent) {
 		int edge = color(255, accent);
 		fan(b, m, root, out, size, DEMON, color(0xD0, 0x14101C));
 		outline(b, m, root, out, size, DEMON, edge);
@@ -78,7 +82,7 @@ public final class Wings {
 		for (int i : new int[]{3, 5, 7}) line(b, m, root, out, size, DEMON[2], DEMON[i], 0.012f, edge);
 	}
 
-	private static void neon(VertexConsumer b, Matrix4f m, Vec3 root, Vec3 out, float size, int accent) {
+	private static void neon(Sink b, Matrix4f m, Vec3 root, Vec3 out, float size, int accent) {
 		fan(b, m, root, out, size, DEMON, color(0x45, accent));
 		outline(b, m, root, out, size, DEMON, color(255, accent));
 		float[][] inner = new float[DEMON.length][];
@@ -94,7 +98,7 @@ public final class Wings {
 	 * Крыло с перепонкой, волнистым краем, складками, прожилками, костями и когтями.
 	 * deep — тень, mid — край перепонки, bone — кости, shine — блики.
 	 */
-	private static void detailed(VertexConsumer b, Matrix4f m, Vec3 root, Vec3 out, float size,
+	private static void detailed(Sink b, Matrix4f m, Vec3 root, Vec3 out, float size,
 			int deep, int mid, int bone, int shine) {
 		// перепонка между пальцами: у запястья темнее, к краю светлее, соседние куски чуть разные
 		for (int panel = 0; panel < 3; panel++) {
@@ -142,14 +146,14 @@ public final class Wings {
 	}
 
 	/** Кость с тонким бликом посередине. */
-	private static void bone(VertexConsumer b, Matrix4f m, Vec3 root, Vec3 out, float size,
+	private static void bone(Sink b, Matrix4f m, Vec3 root, Vec3 out, float size,
 			float[] from, float[] to, float w1, float w2, int bone, int shine) {
 		stroke(b, m, root, out, size, from, to, w1, w2, color(255, bone), 0.009f);
 		stroke(b, m, root, out, size, from, to, w1 * 0.28f, w2 * 0.28f, color(255, shine), 0.012f);
 	}
 
 	/** Сужающаяся полоска; lift приподнимает её над перепонкой с обеих сторон, чтобы не мерцала. */
-	private static void stroke(VertexConsumer b, Matrix4f m, Vec3 root, Vec3 out, float size,
+	private static void stroke(Sink b, Matrix4f m, Vec3 root, Vec3 out, float size,
 			float[] from, float[] to, float w1, float w2, int color, float lift) {
 		float dx = to[0] - from[0], dy = to[1] - from[1];
 		float length = (float) Math.sqrt(dx * dx + dy * dy);
@@ -164,7 +168,7 @@ public final class Wings {
 	}
 
 	/** Треугольник с переходом цвета, виден с обеих сторон. */
-	private static void tri(VertexConsumer b, Matrix4f m, Vec3 root, Vec3 out, float size, float lift,
+	private static void tri(Sink b, Matrix4f m, Vec3 root, Vec3 out, float size, float lift,
 			float[] p1, int c1, float[] p2, int c2, float[] p3, int c3) {
 		float[][] p = {p1, p2, p3, p1};
 		int[] c = {c1, c2, c3, c1};
@@ -172,9 +176,9 @@ public final class Wings {
 		for (int k = 3; k >= 0; k--) lifted(b, m, root, out, size, lift, p[k], c[k]);
 	}
 
-	private static void lifted(VertexConsumer b, Matrix4f m, Vec3 root, Vec3 out, float size, float lift, float[] p, int color) {
-		b.addVertex(m, (float) (root.x + out.x * p[0] * size - out.z * lift), (float) (root.y + p[1] * size),
-				(float) (root.z + out.z * p[0] * size + out.x * lift)).setColor(color);
+	private static void lifted(Sink b, Matrix4f m, Vec3 root, Vec3 out, float size, float lift, float[] p, int color) {
+		b.v(m, (float) (root.x + out.x * p[0] * size - out.z * lift), (float) (root.y + p[1] * size),
+				(float) (root.z + out.z * p[0] * size + out.x * lift), color);
 	}
 
 	private static int blend(int a, int b, float t) {
@@ -192,7 +196,7 @@ public final class Wings {
 		return blend(rgb, 0xFFFFFF, k);
 	}
 
-	private static void angel(VertexConsumer b, Matrix4f m, Vec3 root, Vec3 out, float size) {
+	private static void angel(Sink b, Matrix4f m, Vec3 root, Vec3 out, float size) {
 		fan(b, m, root, out, size, ANGEL, color(255, 0xF4F4FA));
 		// границы между перьями
 		float[] base = {0.30f, 0.20f};
@@ -202,7 +206,7 @@ public final class Wings {
 		for (int i = 0; i < 4; i++) line(b, m, root, out, size, ANGEL[i], ANGEL[i + 1], 0.030f, color(255, 0xFFFFFF));
 	}
 
-	private static void fan(VertexConsumer b, Matrix4f m, Vec3 root, Vec3 out, float size, float[][] shape, int color) {
+	private static void fan(Sink b, Matrix4f m, Vec3 root, Vec3 out, float size, float[][] shape, int color) {
 		float[] centre = {0.34f, 0.06f};
 		for (int i = 0; i < shape.length; i++) {
 			float[] next = shape[(i + 1) % shape.length];
@@ -210,14 +214,14 @@ public final class Wings {
 		}
 	}
 
-	private static void outline(VertexConsumer b, Matrix4f m, Vec3 root, Vec3 out, float size, float[][] shape, int color) {
+	private static void outline(Sink b, Matrix4f m, Vec3 root, Vec3 out, float size, float[][] shape, int color) {
 		for (int i = 0; i < shape.length; i++) {
 			line(b, m, root, out, size, shape[i], shape[(i + 1) % shape.length], 0.016f, color);
 		}
 	}
 
 	/** Полоска в плоскости крыла. */
-	private static void line(VertexConsumer b, Matrix4f m, Vec3 root, Vec3 out, float size,
+	private static void line(Sink b, Matrix4f m, Vec3 root, Vec3 out, float size,
 			float[] from, float[] to, float half, int color) {
 		float dx = to[0] - from[0], dy = to[1] - from[1];
 		float length = (float) Math.sqrt(dx * dx + dy * dy);
@@ -228,15 +232,15 @@ public final class Wings {
 	}
 
 	/** Четырёхугольник по точкам крыла, виден с обеих сторон. */
-	private static void quad(VertexConsumer b, Matrix4f m, Vec3 root, Vec3 out, float size,
+	private static void quad(Sink b, Matrix4f m, Vec3 root, Vec3 out, float size,
 			float[] p1, float[] p2, float[] p3, float[] p4, int color) {
 		float[][] points = {p1, p2, p3, p4};
 		for (int k = 0; k < 4; k++) vertex(b, m, root, out, size, points[k], color);
 		for (int k = 3; k >= 0; k--) vertex(b, m, root, out, size, points[k], color);
 	}
 
-	private static void vertex(VertexConsumer b, Matrix4f m, Vec3 root, Vec3 out, float size, float[] p, int color) {
-		b.addVertex(m, (float) (root.x + out.x * p[0] * size), (float) (root.y + p[1] * size),
-				(float) (root.z + out.z * p[0] * size)).setColor(color);
+	private static void vertex(Sink b, Matrix4f m, Vec3 root, Vec3 out, float size, float[] p, int color) {
+		b.v(m, (float) (root.x + out.x * p[0] * size), (float) (root.y + p[1] * size),
+				(float) (root.z + out.z * p[0] * size), color);
 	}
 }

@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "id": "nightvisual",
   "version": "${version}",
-  "name": "Night Visual",
+  "name": "NightMareVisuals",
   "description": "HUD, effects and cosmetics",
   "license": "MIT",
   "environment": "client",

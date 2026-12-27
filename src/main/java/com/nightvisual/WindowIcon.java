@@ -10,7 +10,7 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.nio.ByteBuffer;
 
-/** Меняет значок окна на логотип Night Visual. */
+/** Меняет значок окна на логотип NightMareVisuals. */
 public final class WindowIcon {
 	/** Вызывать только из игрового потока. */
 	public static void apply() {

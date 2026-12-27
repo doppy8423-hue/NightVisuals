@@ -247,11 +247,11 @@ public final class Hud {
 		String nick = mc.player.getName().getString();
 
 		// под числа сразу берётся место на три цифры, чтобы панель не меняла ширину
-		int brand = Ui.width("NightVisual");
+		int brand = Ui.width("NightMareVisuals");
 		int timeW = 12 + Ui.width(time);
 		int fpsW = 12 + Math.max(Ui.width(fps + "fps"), Ui.width("000fps"));
 		int msW = 12 + Math.max(Ui.width(ms + "ms"), Ui.width("000ms"));
-		int nickW = 20 + Math.max(Ui.width(nick), Ui.smallWidth("Night Team"));
+		int nickW = 20 + Math.max(Ui.width(nick), Ui.smallWidth("NightMare Team"));
 		int w = 30 + brand + timeW + fpsW + msW + nickW + 4 * 13 + 10;
 
 		begin(g, "bar", w, 22, (g.guiWidth() - scaled(w, "bar")) / 2, 5);
@@ -261,7 +261,7 @@ public final class Hud {
 
 		Ui.logo(g, x + 8, y + 4, 14);
 		int cx = x + 30;
-		Ui.flowText(g, "Night", "Visual", cx, y + 7, TEXT);
+		Ui.flowText(g, "NightMare", "Visuals", cx, y + 7, TEXT);
 		cx = separator(g, cx + brand, y);
 
 		// часы
@@ -289,7 +289,7 @@ public final class Hud {
 
 		face(g, mc.player, cx, y + 3, 16);
 		Ui.text(g, nick, cx + 20, y + 3, TEXT);
-		Ui.small(g, "Night Team", cx + 20, y + 15, DIM);
+		Ui.small(g, "NightMare Team", cx + 20, y + 15, DIM);
 		end(g);
 	}
 

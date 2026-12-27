@@ -11,6 +11,6 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 public class MinecraftMixin {
 	@Inject(method = "createTitle", at = @At("HEAD"), cancellable = true, require = 0)
 	private void nightvisual$title(CallbackInfoReturnable<String> cir) {
-		cir.setReturnValue("Night Visual  |  Minecraft 1.21.11");
+		cir.setReturnValue("NightMareVisuals  |  Minecraft 1.21.11");
 	}
 }

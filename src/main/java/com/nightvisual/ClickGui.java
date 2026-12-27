@@ -144,7 +144,7 @@ public class ClickGui extends Screen {
 	private static final int CARD_W = 105, CARD_H = 42, GAP = 5;
 
 	public ClickGui() {
-		super(Component.literal("Night Visual"));
+		super(Component.literal("NightMareVisuals"));
 		Config c = Config.INSTANCE;
 
 		add(INTERFACE, "Ватермарка", "Watermark", () -> c.watermark, () -> c.watermark = !c.watermark);
@@ -225,8 +225,11 @@ public class ClickGui extends Screen {
 		add(INTERFACE, "Свой прицел", "Crosshair", () -> c.crosshair, () -> c.crosshair = !c.crosshair,
 				new Slider("Зазор", "Gap", 0, 10, () -> c.crossGap, v -> c.crossGap = Math.round(v)),
 				new Slider("Длина", "Length", 1, 12, () -> c.crossLength, v -> c.crossLength = Math.round(v)));
-		add(VISUALS, "Обводка блока", "Block outline", () -> c.blockOutline, () -> c.blockOutline = !c.blockOutline,
-				new Slider("Толщина", "Width", 0.003f, 0.04f, () -> c.outlineWidth, v -> c.outlineWidth = v));
+		Module overlay = add(VISUALS, "Обводка блока", "Block outline", () -> c.blockOutline, () -> c.blockOutline = !c.blockOutline,
+				new Slider("Толщина", "Width", 0.003f, 0.04f, () -> c.outlineWidth, v -> c.outlineWidth = v),
+				only(() -> c.outlineStyle >= 1 && c.outlineStyle <= 3, new Slider("Заливка", "Fill", 0.1f, 0.8f, () -> c.outlineFill, v -> c.outlineFill = v)));
+		choice(overlay, "Вид", "Style", new String[]{"Обводка", "Стекло", "Туман", "Волна", "Уголки", "Свечение"},
+				new String[]{"Outline", "Glass", "Clouds", "Wave", "Corners", "Glow"}, () -> c.outlineStyle, v -> c.outlineStyle = v);
 		add(VISUALS, "Положение рук", "Hand position", () -> c.handView, () -> c.handView = !c.handView,
 				new Slider("X", "X", -0.6f, 0.6f, () -> c.handX, v -> c.handX = v),
 				new Slider("Y", "Y", -0.6f, 0.6f, () -> c.handY, v -> c.handY = v),
@@ -450,7 +453,7 @@ public class ClickGui extends Screen {
 		describe("Rainbow", "Цвет переливается", "Cycling color");
 		describe("Custom color (HEX)", "Цвет меню и HUD", "Menu and HUD color");
 		describe("Language: English", "Сменить язык", "Change language");
-		describe("Custom main menu", "Фон и кнопки Night Visual", "Night Visual title screen");
+		describe("Custom main menu", "Фон и кнопки NightMareVisuals", "NightMareVisuals title screen");
 		describe("Join intro", "Заставка на сервере", "Splash on join");
 		describe("Edit HUD", "Двигать элементы", "Move elements");
 		describe("Reset HUD", "Позиции и размеры", "Positions and sizes");
@@ -800,6 +803,7 @@ public class ClickGui extends Screen {
 		} else {
 			cards(g, ox, oy, zoom, mx, my, accent);
 		}
+		if (showPreview()) preview(g, ox, oy, zoom);
 		popup(g, zoom, mouseX, mouseY, delta, accent);
 	}
 
@@ -889,6 +893,26 @@ public class ClickGui extends Screen {
 		unclip(g);
 	}
 
+	// ---------- персонаж в косметике ----------
+
+	private boolean turning;
+
+	private boolean showPreview() {
+		return category == COSMETICS && query.isBlank() && minecraft.player != null;
+	}
+
+	private void preview(GuiGraphics g, float ox, float oy, float zoom) {
+		g.pose().pushMatrix();
+		g.pose().translate(ox, oy);
+		g.pose().scale(zoom);
+		Ui.round(g, DOCK_X, LIST_Y, W - DOCK_X, H - LIST_Y, 10,
+				bg(Ui.mix(0xFF101015, 0xFF000000 | Config.INSTANCE.rgb(), 0.05f)));
+		Preview.draw(g, minecraft.player, (DOCK_X + W) / 2f, H - 34, 75);
+		String hint = Lang.t("Потяни, чтобы осмотреть", "Drag to rotate");
+		small(g, hint, (DOCK_X + W - Ui.smallWidth(hint)) / 2, H - 16, W - DOCK_X - 8, 0xFF77778A);
+		g.pose().popMatrix();
+	}
+
 	// ---------- конфиги ----------
 
 	private List<Module> files() {
@@ -963,8 +987,8 @@ public class ClickGui extends Screen {
 
 	private void sidebar(GuiGraphics g, int mx, int my, int accent) {
 		Ui.logo(g, 9, 7, 16);
-		Ui.title(g, "Night", 30, 11, 0xFFFFFFFF);
-		Ui.titleGradient(g, "Visual", 30 + Ui.titleWidth("Night"), 11, accent, 0xFF000000 | Config.INSTANCE.rgb2());
+		Ui.title(g, "NightMare", 26, 9, 0xFFFFFFFF);
+		small(g, "VISUALS", 27, 19, 60, accent);
 		small(g, Lang.t("Модули", "Modules"), 10, 29, SIDE - 24, 0xFF6F6F82);
 		small(g, Lang.t("Кастомизация", "Customization"), 10, 130, SIDE - 24, 0xFF6F6F82);
 		small(g, Lang.t("Конфиги", "Configs"), 10, 183, SIDE - 24, 0xFF6F6F82);
@@ -986,7 +1010,7 @@ public class ClickGui extends Screen {
 		if (mc.player != null) Hud.face(g, mc.player, 10, H - 28, 18);
 		else Ui.logo(g, 10, H - 28, 18);
 		Ui.title(g, fit(mc.getUser().getName(), SIDE - 48), 33, H - 29, 0xFFF2F2F7);
-		small(g, "Night Visual 3.19", 33, H - 17, SIDE - 48, 0xFF6F6F82);
+		small(g, "NightMare 3.22", 33, H - 17, SIDE - 48, 0xFF6F6F82);
 	}
 
 	private void header(GuiGraphics g, int mouseX, int mouseY, float delta, int accent) {
@@ -1018,7 +1042,8 @@ public class ClickGui extends Screen {
 
 		Config cfg = Config.INSTANCE;
 		if (!cfg.popupMoved) {
-			wantX = originX() + DOCK_X * zoom;
+			// в «Косметике» справа стоит персонаж, поэтому настройки встают слева
+			wantX = originX() + (showPreview() ? 0 : DOCK_X * zoom);
 			wantY = originY() + LIST_Y * zoom;
 			if (Float.isNaN(curX)) {
 				curX = wantX;
@@ -1368,8 +1393,8 @@ public class ClickGui extends Screen {
 		int a = 0xFF000000 | Config.hex(c.customA), b = 0xFF000000 | Config.hex(c.customB), acc = 0xFF000000 | Config.hex(c.customC);
 		Ui.gradient(g, x - 1, AREA_Y - 1, w + 2, AREA_H - 2, 9, a, b);
 		Ui.round(g, x, AREA_Y, w, AREA_H - 4, 8, Ui.mix(0xFF101015, a, 0.06f));
-		Ui.text(g, "Night", x + 10, AREA_Y + 10, 0xFFFFFFFF);
-		Ui.gradientText(g, "Visual", x + 10 + Ui.width("Night"), AREA_Y + 10, a, b);
+		Ui.text(g, "NightMare", x + 10, AREA_Y + 10, 0xFFFFFFFF);
+		Ui.gradientText(g, "Visuals", x + 10 + Ui.width("NightMare"), AREA_Y + 10, a, b);
 		Ui.gradient(g, x + 8, AREA_Y + 28, w - 16, 18, 6, a, b);
 		small(g, "Target ESP", x + 14, AREA_Y + 34, w - 28, 0xFFFFFFFF);
 		Ui.gradient(g, x + 8, AREA_Y + 56, 22, 11, 6, a, b);
@@ -1509,6 +1534,10 @@ public class ClickGui extends Screen {
 		}
 		setFocused(null);
 
+		if (button == 0 && showPreview() && inside(px, py, DOCK_X, LIST_Y, W - DOCK_X, H - LIST_Y)) {
+			turning = true;
+			return true;
+		}
 		for (int i = 0; i < SIDE_TABS.length; i++) {
 			if (button == 0 && inside(px, py, 5, SIDE_Y[i], SIDE - 16, 16)) {
 				open(SIDE_TABS[i]);
@@ -1572,6 +1601,10 @@ public class ClickGui extends Screen {
 			else pick(localX(event.x()), localY(event.y()));
 			return true;
 		}
+		if (turning) {
+			Preview.yaw += (float) dx * 0.04f;
+			return true;
+		}
 		if (dragging != null) {
 			slide((event.x() - popLeft) / zoom());
 			return true;
@@ -1592,6 +1625,7 @@ public class ClickGui extends Screen {
 		popDrag = false;
 		pickDrag = 0;
 		moving = false;
+		turning = false;
 		return true;
 	}
 

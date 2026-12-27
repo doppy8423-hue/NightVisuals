@@ -23,7 +23,7 @@ public class Config {
 	public boolean handView = false;
 	public boolean rainbow = false;
 
-	public String name = "Night Visual";
+	public String name = "NightMareVisuals";
 	public int color = 0x8A5CFF;
 	public String theme = "";
 	public String customA = "#8A5CFF";
@@ -49,6 +49,8 @@ public class Config {
 	public float crossGap = 3;
 	public float crossLength = 4;
 	public float outlineWidth = 0.008f;
+	public int outlineStyle = 0;
+	public float outlineFill = 0.35f;
 	public boolean keys = true;
 	public boolean english = false;
 	public boolean customMenu = true;

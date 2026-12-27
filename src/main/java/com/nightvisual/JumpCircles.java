@@ -7,7 +7,7 @@ import org.joml.Matrix4f;
 /** Круги под прыжком: неон, двойная волна, надпись, снег. */
 public final class JumpCircles {
 	private static final int SEGMENTS = 64;
-	private static final String TEXT = "NIGHT VISUAL * NIGHT VISUAL * ";
+	private static final String TEXT = "NIGHTMARE VISUALS * NIGHTMARE VISUALS * ";
 
 	// поворот круга, который сейчас рисуется
 	private static int spin;
