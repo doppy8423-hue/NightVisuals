@@ -10,6 +10,17 @@ import java.nio.file.Path;
 
 /** Настройки, сохраняются в config/nightvisual.json */
 public class Config {
+	// свободный обзор и просмотр шалкеров
+	public boolean freeLook = true;
+	public int freeLookMode = 0;
+	public int freeLookView = 0;
+	public float freeLookDistance = 4f;
+	public boolean freeLookInvert = false;
+	public boolean freeLookScroll = true;
+	public float freeLookSmooth = 50f;
+	public float freeLookFlyOut = 50f;
+	public float freeLookReturn = 50f;
+	public boolean shulker = true;
 	public boolean watermark = true;
 	public boolean info = true;
 	public boolean armor = true;
@@ -54,6 +65,9 @@ public class Config {
 	public boolean knifeSounds = true, knifeDraw = true, knifeSheath = true, knifeSlash = true, knifeInspect = true;
 	public float knifeVolume = 0.6f;
 	public int inspectKey = 0;
+	// Shulker Preview
+	public boolean shulkerPreview = true;
+	public int shulkerKey = 0;
 	public int outlineStyle = 0;
 	public float outlineFill = 0.35f;
 	public boolean keys = true;
