@@ -133,6 +133,7 @@ final class Extras {
 
 	static void register() {
 		Weapons.register();
+		Shulkers.register();
 		AttackEntityCallback.EVENT.register((player, level, hand, entity, result) -> {
 			Minecraft mc = Minecraft.getInstance();
 			if (level.isClientSide() && player == mc.player && entity instanceof LivingEntity living && living.isAlive()) {
@@ -827,5 +828,207 @@ final class Preview {
 				(c[0] - a[0]) / 64, (c[1] - a[1]) / 64, a[0], a[1]));
 		g.blit(net.minecraft.client.renderer.RenderPipelines.GUI_TEXTURED, SHAPES, 0, 0, 640, 0, 64, 64, 64, 64, 1280, 384, color);
 		g.pose().popMatrix();
+	}
+}
+
+/** Shulker Preview: что лежит в шалкере — сеткой у подсказки и большим окном по клавише. */
+final class Shulkers {
+	/** Шалкер под мышкой в этом кадре. */
+	private static net.minecraft.world.item.ItemStack hovered;
+	/** Шалкер в открытом большом окне (null — окно закрыто). */
+	private static net.minecraft.world.item.ItemStack window;
+	private static boolean keyDown, inHand;
+	private static long opened;
+
+	static void register() {
+		net.fabricmc.fabric.api.client.item.v1.ItemTooltipCallback.EVENT.register((stack, context, type, lines) -> {
+			if (!Config.INSTANCE.shulkerPreview
+					|| !(Minecraft.getInstance().screen instanceof net.minecraft.client.gui.screens.inventory.AbstractContainerScreen<?>)) return;
+			// под большим окном обычные подсказки только мешают
+			if (window != null) {
+				lines.clear();
+				return;
+			}
+			if (color(stack) == 0) return;
+			hovered = stack;
+			// вместо списка первых предметов — своя сетка, в подсказке остаётся название
+			while (lines.size() > 1) lines.remove(lines.size() - 1);
+		});
+		net.fabricmc.fabric.api.client.screen.v1.ScreenEvents.AFTER_INIT.register((client, screen, width, height) -> {
+			if (!(screen instanceof net.minecraft.client.gui.screens.inventory.AbstractContainerScreen<?>)) return;
+			window = null;
+			net.fabricmc.fabric.api.client.screen.v1.ScreenEvents.beforeRender(screen).register((s, g, mouseX, mouseY, delta) -> hovered = null);
+			net.fabricmc.fabric.api.client.screen.v1.ScreenEvents.afterRender(screen).register((s, g, mouseX, mouseY, delta) ->
+					screenDraw(g, mouseX, mouseY));
+			// пока окно открыто, клик закрывает его и не трогает слоты под ним
+			net.fabricmc.fabric.api.client.screen.v1.ScreenMouseEvents.allowMouseClick(screen).register((s, event) -> {
+				if (window == null) return true;
+				window = null;
+				return false;
+			});
+			net.fabricmc.fabric.api.client.screen.v1.ScreenEvents.remove(screen).register(s -> {
+				window = null;
+				hovered = null;
+			});
+		});
+		ClientTickEvents.END_CLIENT_TICK.register(Shulkers::tick);
+	}
+
+	/** Цвет коробки; 0 — это не шалкер. */
+	private static int color(net.minecraft.world.item.ItemStack stack) {
+		if (!(stack.getItem() instanceof net.minecraft.world.item.BlockItem item)
+				|| !(item.getBlock() instanceof net.minecraft.world.level.block.ShulkerBoxBlock box)) return 0;
+		net.minecraft.world.item.DyeColor dye = box.getColor();
+		// некрашеный шалкер фиолетовый
+		return 0xFF000000 | (dye == null ? 0x9B6BD6 : dye.getTextureDiffuseColor() & 0xFFFFFF);
+	}
+
+	private static boolean pressed() {
+		int[] keys = {86, 82, 71, 89};
+		return org.lwjgl.glfw.GLFW.glfwGetKey(org.lwjgl.glfw.GLFW.glfwGetCurrentContext(),
+				keys[Math.floorMod(Config.INSTANCE.shulkerKey, keys.length)]) == org.lwjgl.glfw.GLFW.GLFW_PRESS;
+	}
+
+	private static String keyName() {
+		return new String[]{"V", "R", "G", "Y"}[Math.floorMod(Config.INSTANCE.shulkerKey, 4)];
+	}
+
+	private static void screenDraw(net.minecraft.client.gui.GuiGraphics g, int mouseX, int mouseY) {
+		if (!Config.INSTANCE.shulkerPreview) return;
+		boolean key = pressed();
+		if (key && !keyDown) {
+			if (window != null) window = null;
+			else if (hovered != null) {
+				window = hovered.copy();
+				opened = System.currentTimeMillis();
+			}
+		}
+		keyDown = key;
+		if (window != null) {
+			g.nextStratum();
+			big(g, window, g.guiWidth(), g.guiHeight() / 2);
+		} else if (hovered != null) {
+			// сразу под названием; у края экрана — так же переезжаем, как сама подсказка
+			int w = 172, h = 84;
+			int x = mouseX + 9, y = mouseY + 3;
+			if (x + w > g.guiWidth()) x = Math.max(2, mouseX - 15 - w);
+			if (y + h > g.guiHeight()) y = Math.max(2, mouseY - 18 - h);
+			g.nextStratum();
+			small(g, hovered, x, y, w, h);
+		}
+	}
+
+	private static java.util.List<net.minecraft.world.item.ItemStack> items(net.minecraft.world.item.ItemStack stack) {
+		net.minecraft.core.NonNullList<net.minecraft.world.item.ItemStack> list =
+				net.minecraft.core.NonNullList.withSize(27, net.minecraft.world.item.ItemStack.EMPTY);
+		net.minecraft.world.item.component.ItemContainerContents contents =
+				stack.get(net.minecraft.core.component.DataComponents.CONTAINER);
+		if (contents != null) contents.copyInto(list);
+		return list;
+	}
+
+	private static void grid(net.minecraft.client.gui.GuiGraphics g, java.util.List<net.minecraft.world.item.ItemStack> list,
+			int x, int y) {
+		net.minecraft.client.gui.Font font = Minecraft.getInstance().font;
+		for (int i = 0; i < 27; i++) {
+			int cx = x + i % 9 * 18, cy = y + i / 9 * 18;
+			Ui.round(g, cx, cy, 17, 17, 4, 0x22FFFFFF);
+			net.minecraft.world.item.ItemStack item = list.get(i);
+			if (item.isEmpty()) continue;
+			g.renderItem(item, cx, cy);
+			g.renderItemDecorations(font, item, cx, cy);
+		}
+	}
+
+	private static String summary(java.util.List<net.minecraft.world.item.ItemStack> list) {
+		int used = 0, total = 0;
+		for (net.minecraft.world.item.ItemStack item : list) {
+			if (item.isEmpty()) continue;
+			used++;
+			total += item.getCount();
+		}
+		return used + "/27  ·  " + total + Lang.t(" шт.", " items");
+	}
+
+	private static void bar(net.minecraft.client.gui.GuiGraphics g, java.util.List<net.minecraft.world.item.ItemStack> list,
+			int x, int y, int w, int color) {
+		int used = 0;
+		for (net.minecraft.world.item.ItemStack item : list) if (!item.isEmpty()) used++;
+		Ui.round(g, x, y, w, 2, 1, 0x33FFFFFF);
+		if (used > 0) Ui.round(g, x, y, Math.max(2, w * used / 27), 2, 1, color);
+	}
+
+	/** Маленькая сетка у подсказки. */
+	private static void small(net.minecraft.client.gui.GuiGraphics g, net.minecraft.world.item.ItemStack stack,
+			int x, int y, int w, int h) {
+		int color = color(stack);
+		java.util.List<net.minecraft.world.item.ItemStack> list = items(stack);
+		Ui.round(g, x - 1, y - 1, w + 2, h + 2, 7, color & 0x00FFFFFF | 0x99000000);
+		Ui.round(g, x, y, w, h, 6, Ui.mix(0xFF100E18, color, 0.08f));
+		grid(g, list, x + 5, y + 5);
+		bar(g, list, x + 6, y + 62, w - 12, color);
+		Ui.small(g, summary(list), x + 6, y + 70, 0xFFB4B4C6);
+		String open = "[" + keyName() + "] " + Lang.t("открыть", "open");
+		Ui.small(g, open, x + w - 6 - Ui.smallWidth(open), y + 70, 0xFF77778A);
+	}
+
+	/** Большое окно в цвет коробки, по центру экрана. */
+	private static void big(net.minecraft.client.gui.GuiGraphics g, net.minecraft.world.item.ItemStack stack,
+			int screenWidth, int middleY) {
+		int color = color(stack), w = 180, h = 96;
+		java.util.List<net.minecraft.world.item.ItemStack> list = items(stack);
+		float show = Math.min(1, (System.currentTimeMillis() - opened) / 160f);
+		float zoom = Math.min(1.5f, (screenWidth - 16) / (float) w) * (0.85f + 0.15f * show * (2 - show));
+		g.pose().pushMatrix();
+		g.pose().translate(screenWidth / 2f, middleY);
+		g.pose().scale(zoom);
+		g.pose().translate(-w / 2f, -h / 2f);
+		// свечение вокруг окна
+		for (int i = 5; i >= 1; i--) {
+			Ui.round(g, -i * 2, -i * 2, w + i * 4, h + i * 4, 10 + i * 2, color & 0x00FFFFFF | 0x14000000);
+		}
+		Ui.round(g, -1, -1, w + 2, h + 2, 10, color & 0x00FFFFFF | 0xAA000000);
+		Ui.round(g, 0, 0, w, h, 9, Ui.mix(0xFF101015, color, 0.18f));
+		Ui.round(g, 9, 7, 20, 20, 5, color & 0x00FFFFFF | 0x55000000);
+		g.renderItem(stack, 11, 9);
+		Ui.title(g, stack.getHoverName().getString(), 34, 8, 0xFFF2F2F7);
+		Ui.small(g, summary(list), 34, 19, 0xFFB4B4C6);
+		grid(g, list, 9, 32);
+		bar(g, list, 9, 89, w - 18, color);
+		g.pose().popMatrix();
+	}
+
+	/** Шалкер в основной или второй руке, иначе null. */
+	private static net.minecraft.world.item.ItemStack held(Minecraft mc) {
+		if (color(mc.player.getMainHandItem()) != 0) return mc.player.getMainHandItem();
+		// с мечом в основной руке та же клавиша — осмотр ножа
+		if (Weapons.sword(mc.player.getMainHandItem())) return null;
+		return color(mc.player.getOffhandItem()) != 0 ? mc.player.getOffhandItem() : null;
+	}
+
+	private static void tick(Minecraft mc) {
+		if (mc.screen != null) {
+			inHand = false;
+			return;
+		}
+		if (mc.player == null || !Config.INSTANCE.shulkerPreview) {
+			inHand = false;
+			return;
+		}
+		boolean key = pressed();
+		if (key && !keyDown && held(mc) != null) {
+			inHand = !inHand;
+			opened = System.currentTimeMillis();
+		}
+		keyDown = key;
+		if (held(mc) == null) inHand = false;
+	}
+
+	/** Окно для шалкера в руке, прямо в игре. */
+	static void hud(net.minecraft.client.gui.GuiGraphics g, Minecraft mc) {
+		if (!inHand || mc.screen != null || mc.player == null) return;
+		net.minecraft.world.item.ItemStack stack = held(mc);
+		// чуть выше середины, чтобы прицел и бой под ним оставались видны
+		if (stack != null) big(g, stack, g.guiWidth(), g.guiHeight() / 3);
 	}
 }

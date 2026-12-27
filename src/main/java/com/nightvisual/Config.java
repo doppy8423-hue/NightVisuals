@@ -10,17 +10,6 @@ import java.nio.file.Path;
 
 /** Настройки, сохраняются в config/nightvisual.json */
 public class Config {
-	// свободный обзор и просмотр шалкеров
-	public boolean freeLook = true;
-	public int freeLookMode = 0;
-	public int freeLookView = 0;
-	public float freeLookDistance = 4f;
-	public boolean freeLookInvert = false;
-	public boolean freeLookScroll = true;
-	public float freeLookSmooth = 50f;
-	public float freeLookFlyOut = 50f;
-	public float freeLookReturn = 50f;
-	public boolean shulker = true;
 	public boolean watermark = true;
 	public boolean info = true;
 	public boolean armor = true;
