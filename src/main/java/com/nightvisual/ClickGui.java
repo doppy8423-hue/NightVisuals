@@ -350,6 +350,19 @@ public class ClickGui extends Screen {
 		toggle(zoom, "Плавное приближение", "Smooth zoom", () -> c.zoomSmooth, () -> c.zoomSmooth = !c.zoomSmooth);
 		toggle(zoom, "Плавная камера", "Cinematic camera", () -> c.zoomCinematic, () -> c.zoomCinematic = !c.zoomCinematic);
 
+		Module look = add(UTILITY, "Свободный обзор", "FreeLook", () -> c.freeLook, () -> c.freeLook = !c.freeLook,
+				new Slider("Дистанция", "Distance", 1, 12, () -> c.freeLookDistance, v -> c.freeLookDistance = v),
+				new Slider("Плавность", "Smoothness", 0, 100, () -> c.freeLookSmooth, v -> c.freeLookSmooth = v),
+				new Slider("Скорость возврата", "Return speed", 10, 100, () -> c.freeLookReturn, v -> c.freeLookReturn = v),
+				new Slider("Скорость вылета", "Fly out speed", 10, 100, () -> c.freeLookFlyOut, v -> c.freeLookFlyOut = v));
+		choice(look, "Режим", "Mode", new String[]{"Держать", "Нажать"}, new String[]{"Hold", "Toggle"},
+				() -> c.freeLookMode, v -> c.freeLookMode = v);
+		toggle(look, "Колесо меняет дистанцию", "Scroll distance", () -> c.freeLookScroll, () -> c.freeLookScroll = !c.freeLookScroll);
+		toggle(look, "Инверсия по вертикали", "Invert pitch", () -> c.freeLookInvert, () -> c.freeLookInvert = !c.freeLookInvert);
+		toggle(look, "Вид спереди", "Front view", () -> c.freeLookView == 1, () -> c.freeLookView = 1 - c.freeLookView);
+
+		add(UTILITY, "Просмотр шалкера", "Shulker Preview", () -> c.shulker, () -> c.shulker = !c.shulker);
+
 		creator = add(CONFIGS, "Новый конфиг", "New config", null, () -> {});
 		toggle(creator, "Сохранить текущие настройки", "Save current settings", null, () -> {
 			String name = Configs.clean(newName);
@@ -426,6 +439,8 @@ public class ClickGui extends Screen {
 		describe("Swing animation", "Удар от 1 лица", "First person swing");
 		describe("Wings", "Видны от 3 лица", "Third person only");
 		describe("Zoom", "Держи C, колесо — сила", "Hold C, wheel to adjust");
+		describe("FreeLook", "Держи Alt и осмотрись", "Hold Alt to look around");
+		describe("Shulker Preview", "Что внутри, V — окно", "See inside, V opens");
 		describe("New config", "Имя впиши внизу", "Type a name below");
 		describe("Watermark", "Верхняя панель с FPS", "Top bar with FPS");
 		describe("Coordinates", "Твои координаты XYZ", "Your XYZ position");

@@ -19,5 +19,7 @@
   "nightvisual.off": "ВЫКЛ",
   "nightvisual.done": "Готово",
   "nightvisual.keys": "Клавиши",
-  "key.nightvisual.zoom": "Зум"
+  "key.nightvisual.zoom": "Зум",
+  "key.nightvisual.shulker": "Просмотр шалкера",
+  "key.nightvisual.freelook": "Свободный обзор"
 }

@@ -19,5 +19,7 @@
   "nightvisual.off": "OFF",
   "nightvisual.done": "Done",
   "nightvisual.keys": "Keystrokes",
-  "key.nightvisual.zoom": "Zoom"
+  "key.nightvisual.zoom": "Zoom",
+  "key.nightvisual.shulker": "Shulker Preview",
+  "key.nightvisual.freelook": "FreeLook"
 }

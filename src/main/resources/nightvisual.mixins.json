@@ -13,7 +13,10 @@
     "OptionAccessor",
     "MinecraftMixin",
     "SkyMixin",
-    "MouseScrollMixin"
+    "MouseScrollMixin",
+    "CameraMixin",
+    "EntityTurnMixin",
+    "ContainerScreenMixin"
   ],
   "injectors": {
     "defaultRequire": 1

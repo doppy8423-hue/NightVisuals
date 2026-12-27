@@ -144,6 +144,17 @@ public class Config {
 	public float zoomLevel = 4;
 	public boolean zoomSmooth = true;
 	public boolean zoomCinematic = false;
+	// свободный обзор: режим 0 держать, 1 нажать; вид 0 сзади, 1 спереди
+	public boolean freeLook = true;
+	public int freeLookMode = 0;
+	public int freeLookView = 0;
+	public float freeLookDistance = 4;
+	public float freeLookSmooth = 55;
+	public float freeLookReturn = 45;
+	public float freeLookFlyOut = 45;
+	public boolean freeLookScroll = true;
+	public boolean freeLookInvert = false;
+	public boolean shulker = true;
 	// небо
 	public boolean sky = false;
 	/** 0 фиолетовое, 1 ночь, 2 закат, 3 свой цвет. */
