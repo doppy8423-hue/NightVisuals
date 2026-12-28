@@ -29,7 +29,7 @@ public class ClickGui extends Screen {
 	record Toggle(String ru, String en, BooleanSupplier get, Runnable flip) {}
 
 	/** Поле ввода: цвет HEX или, если text, обычная строка. */
-	private record Hex(Supplier<String> get, Consumer<String> set, boolean text) {
+	record Hex(Supplier<String> get, Consumer<String> set, boolean text) {
 		Hex(Supplier<String> get, Consumer<String> set) {
 			this(get, set, false);
 		}
@@ -149,20 +149,16 @@ public class ClickGui extends Screen {
 
 	/** Открывает основное меню на вкладке крыльев. */
 	static void openWings() {
+		if (Config.INSTANCE.guiStyle != 0) {
+			Minecraft.getInstance().execute(() -> Minecraft.getInstance().setScreen(new CosmeticsGui(1)));
+			return;
+		}
 		category = COSMETICS;
 		cosTab = WINGS;
 		popupKey = null;
 		Minecraft.getInstance().execute(() -> Minecraft.getInstance().setScreen(new ClickGui()));
 	}
 
-	/** Из второго вида меню: страницы и настройки, которые есть только в основном. */
-	static Screen openMain(int tab, Module settings) {
-		category = tab;
-		cosTab = 0;
-		popupKey = settings == null ? null : key(settings);
-		OPENED.clear();
-		return new ClickGui();
-	}
 
 	boolean isVisible(Object item) {
 		BooleanSupplier when = visibleWhen.get(item);
@@ -1186,7 +1182,8 @@ public class ClickGui extends Screen {
 		if (!weaponsOpen()) return false;
 		if (cosTab == WINGS) {
 			wingClick(px, py);
-			return true;
+			// чужие клики (боковая панель, поиск) идут дальше
+			return inside(px, py, LIST_X, LIST_Y, LIST_W, H - LIST_Y) || inside(px, py, DOCK_X, LIST_Y, W - DOCK_X, H - LIST_Y);
 		}
 		List<Weapons.Model> list = weaponList();
 		for (int i = 0; i < list.size(); i++) {
