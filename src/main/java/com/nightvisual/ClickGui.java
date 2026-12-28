@@ -147,6 +147,23 @@ public class ClickGui extends Screen {
 		return Config.INSTANCE.guiStyle == 0 ? new ClickGui() : new AltGui();
 	}
 
+	/** Открывает основное меню на вкладке крыльев. */
+	static void openWings() {
+		category = COSMETICS;
+		cosTab = WINGS;
+		popupKey = null;
+		Minecraft.getInstance().execute(() -> Minecraft.getInstance().setScreen(new ClickGui()));
+	}
+
+	/** Из второго вида меню: страницы и настройки, которые есть только в основном. */
+	static Screen openMain(int tab, Module settings) {
+		category = tab;
+		cosTab = 0;
+		popupKey = settings == null ? null : key(settings);
+		OPENED.clear();
+		return new ClickGui();
+	}
+
 	boolean isVisible(Object item) {
 		BooleanSupplier when = visibleWhen.get(item);
 		return when == null || when.getAsBoolean();
@@ -280,10 +297,10 @@ public class ClickGui extends Screen {
 			c.customMenu = !c.customMenu;
 			NightTitle.useVanilla = false;
 		});
-		add(COSMETICS, "Гардероб крыльев", "Wing wardrobe", null, () -> Minecraft.getInstance().setScreen(new Wardrobe()));
+		add(COSMETICS, "Гардероб крыльев", "Wing wardrobe", null, () -> openWings());
 		Module menus = add(INTERFACE, "Вид меню", "Menu style", null, () -> {});
-		choice(menus, "Вид", "Style", new String[]{"Основное", "Панель слева", "Компактное"}, new String[]{"Main", "Sidebar", "Compact"},
-				() -> c.guiStyle, v -> {
+		choice(menus, "Вид", "Style", new String[]{"Основное", "Две колонки"}, new String[]{"Main", "Two columns"},
+				() -> Math.min(1, c.guiStyle), v -> {
 					c.guiStyle = v;
 					Minecraft.getInstance().execute(() -> Minecraft.getInstance().setScreen(open()));
 				});
@@ -357,8 +374,7 @@ public class ClickGui extends Screen {
 				new Slider("Скорость взмаха", "Flap speed", 0, 2.5f, () -> c.wingSpeed, v -> c.wingSpeed = v),
 				new Slider("Размах", "Flap amount", 0, 1.8f, () -> c.wingFlap, v -> c.wingFlap = v),
 				new Slider("Плотность", "Opacity", 0.2f, 1, () -> c.wingAlpha, v -> c.wingAlpha = v));
-		choice(wings, "Вид", "Type", new String[]{"Демон", "Ангел", "Неон", "Чёрные", "Фиолетовые", "Прозрачные"},
-				new String[]{"Demon", "Angel", "Neon", "Black", "Purple", "Glass"}, () -> c.wingStyle, v -> c.wingStyle = v);
+		toggle(wings, "Выбрать крылья", "Choose wings", null, () -> openWings());
 		toggle(wings, "Свой цвет крыльев", "Own wing color", () -> c.wingOwnColor, () -> c.wingOwnColor = !c.wingOwnColor);
 		wings.hex = new Hex(() -> c.wingColor, v -> c.wingColor = v);
 
@@ -835,7 +851,8 @@ public class ClickGui extends Screen {
 		} else if (category == CONFIGS && query.isBlank()) {
 			configs(g, ox, oy, zoom, mx, my);
 		} else {
-			if (weaponsOpen()) weaponGrid(g, ox, oy, zoom, mx, my, accent);
+			if (weaponsOpen() && cosTab == WINGS) wingGrid(g, ox, oy, zoom, mx, my, accent);
+			else if (weaponsOpen()) weaponGrid(g, ox, oy, zoom, mx, my, accent);
 			else cards(g, ox, oy, zoom, mx, my, accent);
 			if (cosmeticsOpen()) weaponTabs(g, ox, oy, zoom, mx, my, accent);
 		}
@@ -945,7 +962,8 @@ public class ClickGui extends Screen {
 		Ui.round(g, DOCK_X, LIST_Y, W - DOCK_X, H - LIST_Y, 10,
 				bg(Ui.mix(0xFF101015, 0xFF000000 | Config.INSTANCE.rgb(), 0.05f)));
 		if (weaponsOpen()) {
-			weaponPanel(g);
+			if (cosTab == WINGS) wingPanel(g);
+			else weaponPanel(g);
 			g.pose().popMatrix();
 			return;
 		}
@@ -957,8 +975,12 @@ public class ClickGui extends Screen {
 
 	// ---------- мечи и ножи ----------
 
-	/** 0 — прошлая косметика, 1 — мечи, 2 — ножи. */
+	/** 0 — прошлая косметика, 1 — мечи, 2 — ножи, 3 — крылья. */
 	private static int cosTab;
+	private static final int WINGS = 3;
+	/** Порядок вкладок слева направо. */
+	private static final int[] COS_TABS = {0, WINGS, 1, 2};
+	private static int wingScroll, wingLooking = -1;
 	/** Что показано справа в большом окне. */
 	private static String looking = "";
 	private static float weaponYaw = 0.5f, weaponShow = 1;
@@ -1000,13 +1022,15 @@ public class ClickGui extends Screen {
 		g.pose().scale(zoom);
 		int y = LIST_Y + 5;
 		Ui.round(g, LIST_X + 6, y, 178, 15, 6, 0x22FFFFFF);
-		float at = animate("cosTab", cosTab);
-		Ui.round(g, LIST_X + 6 + Math.round(at * 59), y, 60, 15, 6, 0x66000000 | (accent & 0xFFFFFF));
-		String[] names = {Lang.t("Основное", "Main"), "Swords", "Knives"};
-		for (int i = 0; i < 3; i++) {
-			int x = LIST_X + 6 + i * 59;
-			int color = i == cosTab ? 0xFFFFFFFF : inside(mx, my, x, y, 59, 15) ? 0xFFD8D8E4 : 0xFF8B8B9E;
-			small(g, names[i], x + (60 - Ui.smallWidth(names[i])) / 2, y + 5, 58, color);
+		int place = 0;
+		for (int i = 0; i < COS_TABS.length; i++) if (COS_TABS[i] == cosTab) place = i;
+		float at = animate("cosTab", place);
+		Ui.round(g, LIST_X + 6 + Math.round(at * 44.5f), y, 45, 15, 6, 0x66000000 | (accent & 0xFFFFFF));
+		String[] names = {Lang.t("Основное", "Main"), Lang.t("Крылья", "Wings"), "Swords", "Knives"};
+		for (int i = 0; i < names.length; i++) {
+			int x = LIST_X + 6 + Math.round(i * 44.5f);
+			int color = COS_TABS[i] == cosTab ? 0xFFFFFFFF : inside(mx, my, x, y, 44, 15) ? 0xFFD8D8E4 : 0xFF8B8B9E;
+			small(g, names[i], x + Math.max(1, (45 - Ui.smallWidth(names[i])) / 2), y + 5, 43, color);
 		}
 		g.pose().popMatrix();
 	}
@@ -1035,6 +1059,75 @@ public class ClickGui extends Screen {
 			small(g, name, LIST_X + 95 - Ui.smallWidth(name) / 2, H - 15, 170, 0xFFD8D8E4);
 		}
 		g.pose().popMatrix();
+	}
+
+	// ---------- крылья ----------
+
+	private static final int WING_TOP = 47, WING_VIEW = H - WING_TOP - 6, WING_W = 57, WING_H = 60;
+
+	private int wingLooking() {
+		if (wingLooking >= 0 && wingLooking < PackWings.count()) return wingLooking;
+		return Math.max(0, Math.min(Config.INSTANCE.wingStyle, PackWings.count() - 1));
+	}
+
+	private static int wingMaxScroll() {
+		return Math.max(0, (PackWings.count() + 2) / 3 * (WING_H + 3) - WING_VIEW);
+	}
+
+	private void wingGrid(GuiGraphics g, float ox, float oy, float zoom, int mx, int my, int accent) {
+		Config c = Config.INSTANCE;
+		wingScroll = Math.max(0, Math.min(wingScroll, wingMaxScroll()));
+		clip(g, ox, oy, zoom, LIST_X, WING_TOP, LIST_W, WING_VIEW);
+		for (int i = 0; i < PackWings.count(); i++) {
+			int x = LIST_X + 6 + i % 3 * 60, y = WING_TOP + 1 + i / 3 * (WING_H + 3) - wingScroll;
+			if (y + WING_H < WING_TOP || y > H) continue;
+			float hover = animate("wing" + i, inside(mx, my, x, y, WING_W, WING_H) ? 1 : 0);
+			boolean chosen = i == wingLooking(), worn = c.wings && c.wingStyle == i;
+			if (chosen) Ui.round(g, x - 1, y - 1, WING_W + 2, WING_H + 2, 8, 0xFF000000 | (accent & 0xFFFFFF));
+			Ui.round(g, x, y, WING_W, WING_H, 7, Ui.mix(0xFF1B1B25, 0xFF2D2440, chosen ? 1 : hover));
+			g.blit(RenderPipelines.GUI_TEXTURED, PackWings.preview(i), x + 6, y + 2, 0, 0, 45, 45, 45, 45);
+			String name = PackWings.name(i, c.english);
+			small(g, name, x + Math.max(3, (WING_W - Ui.smallWidth(name)) / 2), y + 49, WING_W - 6, chosen ? 0xFFFFFFFF : 0xFFB4B4C6);
+			if (worn) Ui.round(g, x + WING_W - 9, y + 4, 5, 5, 3, 0xFF000000 | (accent & 0xFFFFFF));
+		}
+		scrollbar(g, LIST_X + LIST_W - 4, WING_TOP, WING_VIEW, WING_VIEW + wingMaxScroll(), wingScroll, accent);
+		unclip(g);
+	}
+
+	private void wingPanel(GuiGraphics g) {
+		Config c = Config.INSTANCE;
+		int i = wingLooking(), middle = (DOCK_X + W) / 2, width = W - DOCK_X;
+		String name = fit(PackWings.name(i, c.english), width - 16);
+		Ui.title(g, name, middle - Ui.titleWidth(name) / 2, LIST_Y + 10, 0xFFF2F2F7);
+		String kind = Lang.t("Крылья", "Wings");
+		small(g, kind, middle - Ui.smallWidth(kind) / 2, LIST_Y + 23, width - 16, 0xFF77778A);
+		int size = width - 24;
+		g.blit(RenderPipelines.GUI_TEXTURED, PackWings.preview(i), middle - size / 2, 62, 0, 0, size, size, size, size);
+		boolean worn = c.wings && c.wingStyle == i;
+		Ui.round(g, DOCK_X + 16, H - 48, width - 32, 18, 7, worn ? 0xFF2A2A36 : 0xFF000000 | c.rgb());
+		String button = worn ? Lang.t("Снять", "Unequip") : Lang.t("Надеть", "Equip");
+		Ui.text(g, button, middle - Ui.width(button) / 2, H - 43, 0xFFFFFFFF);
+		Ui.round(g, DOCK_X + 16, H - 26, width - 32, 16, 7, 0xFF1B1B25);
+		String settings = Lang.t("Настройки крыльев", "Wing settings");
+		small(g, settings, middle - Math.min(Ui.smallWidth(settings), width - 36) / 2, H - 21, width - 36, 0xFFD8D8E4);
+	}
+
+	private void wingClick(double px, double py) {
+		Config c = Config.INSTANCE;
+		int width = W - DOCK_X;
+		if (inside(px, py, LIST_X, WING_TOP, LIST_W, WING_VIEW)) {
+			for (int i = 0; i < PackWings.count(); i++) {
+				int x = LIST_X + 6 + i % 3 * 60, y = WING_TOP + 1 + i / 3 * (WING_H + 3) - wingScroll;
+				if (inside(px, py, x, y, WING_W, WING_H)) wingLooking = i;
+			}
+		} else if (inside(px, py, DOCK_X + 16, H - 48, width - 32, 18)) {
+			int i = wingLooking();
+			c.wings = !(c.wings && c.wingStyle == i);
+			c.wingStyle = i;
+			c.save();
+		} else if (inside(px, py, DOCK_X + 16, H - 26, width - 32, 16)) {
+			for (Module m : modules) if (m.category == COSMETICS && m.en.equals("Wings")) openPopup(m);
+		}
 	}
 
 	/** Большой просмотр справа; вызывается уже в координатах окна. */
@@ -1076,10 +1169,10 @@ public class ClickGui extends Screen {
 	/** Клики по переключателю, карточкам и кнопке. true — клик обработан. */
 	private boolean weaponClick(double px, double py) {
 		if (!cosmeticsOpen()) return false;
-		for (int i = 0; i < 3; i++) {
-			if (inside(px, py, LIST_X + 6 + i * 59, LIST_Y + 5, 59, 15)) {
-				if (cosTab != i) {
-					cosTab = i;
+		for (int i = 0; i < COS_TABS.length; i++) {
+			if (inside(px, py, LIST_X + 6 + Math.round(i * 44.5f), LIST_Y + 5, 44, 15)) {
+				if (cosTab != COS_TABS[i]) {
+					cosTab = COS_TABS[i];
 					looking = "";
 					listSlide = 0;
 					weaponShow = 0;
@@ -1091,6 +1184,10 @@ public class ClickGui extends Screen {
 			}
 		}
 		if (!weaponsOpen()) return false;
+		if (cosTab == WINGS) {
+			wingClick(px, py);
+			return true;
+		}
 		List<Weapons.Model> list = weaponList();
 		for (int i = 0; i < list.size(); i++) {
 			if (inside(px, py, LIST_X + 6 + i % 2 * 91, 50 + i / 2 * 65, 87, 61)) {
@@ -1853,6 +1950,10 @@ public class ClickGui extends Screen {
 		}
 		if (category == THEME) {
 			themeScroll = Math.max(0, Math.min(themeScroll - (int) (vertical * 24), themeHeight() - AREA_H));
+			return true;
+		}
+		if (weaponsOpen() && cosTab == WINGS) {
+			wingScroll = Math.max(0, Math.min(wingScroll - (int) (vertical * 24), wingMaxScroll()));
 			return true;
 		}
 		scroll -= (int) (vertical * 24);

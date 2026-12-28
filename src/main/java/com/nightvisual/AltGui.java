@@ -2,22 +2,37 @@ package com.nightvisual;
 
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.client.input.CharacterEvent;
+import net.minecraft.client.input.KeyEvent;
 import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.network.chat.Component;
+import net.minecraft.resources.Identifier;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
+import java.util.function.DoubleConsumer;
 
-/** Другие виды меню: 1 — боковая панель и две колонки, 2 — вкладки сверху и одна колонка. */
+/** Второй вид меню: разделы слева, поиск сверху, функции в две колонки. */
 public final class AltGui extends Screen {
-	private record Hit(int x, int y, int w, int h, java.util.function.DoubleConsumer run) {}
+	private record Hit(int x, int y, int w, int h, boolean slider, DoubleConsumer run) {}
+
+	/** Номера разделов ClickGui.TABS в нужном порядке; 7 — конфиги. */
+	private static final int[] TABS = {0, 2, 6, 3, 5, 1, 4, 7};
+	private static final int[] ICON = {8, 2, 9, 3, 4, 0, 1, 7};
+	private static final int THEMES = 4, CONFIGS = 7;
+	private static final Identifier ICONS = NightVisual.id("textures/icons.png");
+	private static final int W = 440, H = 264, SIDE = 104, HEAD = 30, ROW = 17;
 
 	private static int tab, scroll;
 	private final ClickGui data = new ClickGui();
 	private final List<Hit> hits = new ArrayList<>();
 	private Hit drag;
-	private int content, view;
+	private ClickGui.Module settings;
+	private String query = "";
+	private int content, settingsContent, settingsScroll;
+	private float zoom = 1, ox, oy;
 
 	AltGui() {
 		super(Component.literal("NightMareVisuals"));
@@ -26,106 +41,196 @@ public final class AltGui extends Screen {
 	@Override
 	public void render(GuiGraphics g, int mouseX, int mouseY, float delta) {
 		Config c = Config.INSTANCE;
-		boolean side = c.guiStyle == 1;
-		int w = Math.min(side ? 420 : 260, width - 10), h = Math.min(250, height - 10);
-		int x = (width - w) / 2, y = (height - h) / 2;
+		zoom = Math.min(1, Math.min((width - 8f) / W, (height - 8f) / H));
+		ox = (width - W * zoom) / 2;
+		oy = (height - H * zoom) / 2;
+		int mx = (int) ((mouseX - ox) / zoom), my = (int) ((mouseY - oy) / zoom);
 		int accent = 0xFF000000 | c.rgb();
 		hits.clear();
-		g.fill(x, y, x + w, y + h, 0xF0100E18);
-		g.blit(RenderPipelines.GUI_TEXTURED, NightVisual.id("textures/font/badge.png"), x + 8, y + 6, 0, 0, 24, 24, 24, 24);
-		int left = x + 8, top = y + 36;
-		int tx = x + 8, ty = y + 40;
-		for (int i = 0; i < ClickGui.TABS.length; i++) {
-			if (i == 4) continue; // темы с палитрой есть только в основном меню
-			int index = i;
-			String name = ClickGui.TABS[i];
-			int bw = side ? 86 : Ui.smallWidth(name) + 6;
-			if (tab == i) g.fill(tx, ty - 3, tx + bw, ty + 12, 0xFF2D2742);
-			Ui.small(g, name, tx + 3, ty, tab == i ? accent : 0xFFB9B4CC);
-			hits.add(new Hit(tx, ty - 3, bw, 15, p -> { tab = index; scroll = 0; }));
-			if (side) ty += 18;
-			else tx += bw + 1;
-		}
-		if (side) { left = x + 102; top = y + 30; } else top = y + 56;
-		button(g, x + w - 62, y + 8, 54, c.english ? "Style" : "Вид меню", accent, () -> {
-			c.guiStyle = (c.guiStyle + 1) % 3;
-			minecraft.setScreen(ClickGui.open());
-		});
-		button(g, x + w - 120, y + 8, 54, c.english ? "Wings" : "Крылья", accent, () -> minecraft.setScreen(new Wardrobe()));
 
-		int columns = side ? 2 : 1;
-		int cw = (x + w - 8 - left - (columns - 1) * 6) / columns;
-		int[] heights = new int[columns];
-		view = y + h - 6 - top;
-		g.enableScissor(left, top, x + w - 6, top + view);
-		for (ClickGui.Module m : data.modules) {
-			if (m.category != tab || m.ru.isEmpty()) continue;
-			int col = columns == 2 && heights[1] < heights[0] ? 1 : 0;
-			List<ClickGui.Slider> sliders = m.sliders.stream().filter(data::isVisible).toList();
-			List<ClickGui.Toggle> toggles = m.toggles.stream().filter(data::isVisible).toList();
-			int ch = 18 + sliders.size() * 20 + toggles.size() * 13 + (m.choices.isEmpty() ? 0 : 14);
-			int cx = left + col * (cw + 6), cy = top + heights[col] - scroll;
-			heights[col] += ch + 6;
-			g.fill(cx, cy, cx + cw, cy + ch, 0xFF1A1726);
-			Ui.small(g, c.english ? m.en : m.ru, cx + 6, cy + 5, 0xFFFFFFFF);
-			if (m.on != null) g.fill(cx + cw - 18, cy + 5, cx + cw - 6, cy + 13, m.on.getAsBoolean() ? accent : 0xFF3A3650);
-			add(cx, cy, cw, 18, top, p -> m.click.run());
-			int row = cy + 18;
-			if (!m.choices.isEmpty()) {
-				int now = 0;
-				for (int i = 0; i < m.choices.size(); i++) if (m.choices.get(i).get().getAsBoolean()) now = i;
-				ClickGui.Toggle t = m.choices.get(now), next = m.choices.get((now + 1) % m.choices.size());
-				Ui.small(g, "< " + (c.english ? t.en() : t.ru()) + " >", cx + 6, row, accent);
-				add(cx, row - 2, cw, 13, top, p -> next.flip().run());
-				row += 14;
-			}
-			for (ClickGui.Toggle t : toggles) {
-				boolean on = t.get() != null && t.get().getAsBoolean();
-				Ui.small(g, c.english ? t.en() : t.ru(), cx + 6, row, on ? accent : 0xFF9A95AE);
-				add(cx, row - 2, cw, 13, top, p -> t.flip().run());
-				row += 13;
-			}
-			for (ClickGui.Slider s : sliders) {
-				float value = s.get().get();
-				float k = Math.max(0, Math.min(1, (value - s.min()) / (s.max() - s.min())));
-				Ui.small(g, (c.english ? s.en() : s.ru()) + ": " + Math.round(value * 100) / 100f, cx + 6, row, 0xFFB9B4CC);
-				int bar = cw - 12;
-				g.fill(cx + 6, row + 12, cx + 6 + bar, row + 15, 0xFF3A3650);
-				g.fill(cx + 6, row + 12, cx + 6 + (int) (bar * k), row + 15, accent);
-				add(cx + 6, row + 8, bar, 11, top, mx -> s.set().accept(
-						s.min() + (s.max() - s.min()) * (float) Math.max(0, Math.min(1, (mx - cx - 6) / bar))));
-				row += 20;
-			}
+		g.pose().pushMatrix();
+		g.pose().translate(ox, oy);
+		g.pose().scale(zoom);
+		Ui.round(g, 0, 0, W, H, 10, 0xF2131119);
+		Ui.round(g, 0, 0, SIDE, H, 10, 0xFF191622);
+
+		Ui.logo(g, 10, 8, 20);
+		Ui.small(g, "NightMare", 34, 11, 0xFFFFFFFF);
+		Ui.small(g, "VISUALS", 34, 20, accent);
+		int y = 40;
+		for (int index : TABS) {
+			boolean active = index == tab && query.isEmpty();
+			if (active) Ui.round(g, 6, y, SIDE - 12, 19, 6, 0x40000000 | c.rgb());
+			else if (inside(mx, my, 6, y, SIDE - 12, 19)) Ui.round(g, 6, y, SIDE - 12, 19, 6, 0x18FFFFFF);
+			int color = active ? accent : 0xFFB4B4C6;
+			icon(g, ICON[index], 13, y + 5, color);
+			Ui.small(g, index == CONFIGS ? "Configs" : ClickGui.TABS[index], 28, y + 6, color);
+			hits.add(new Hit(6, y, SIDE - 12, 19, false, p -> open(index)));
+			y += 22;
 		}
+
+		Ui.round(g, SIDE + 8, 7, W - SIDE - 90, 17, 6, 0xFF1D1A28);
+		boolean caret = System.currentTimeMillis() / 500 % 2 == 0;
+		String typed = query.isEmpty() ? (c.english ? "Search..." : "Поиск...") : query + (caret ? "_" : "");
+		Ui.small(g, typed, SIDE + 15, 12, query.isEmpty() ? 0xFF77778A : 0xFFFFFFFF);
+		String user = minecraft.getUser().getName();
+		Ui.small(g, user, W - 10 - Ui.smallWidth(user), 12, 0xFFD8D8E4);
+		g.pose().popMatrix();
+
+		g.enableScissor((int) (ox + SIDE * zoom), (int) (oy + HEAD * zoom), (int) (ox + W * zoom), (int) (oy + (H - 6) * zoom));
+		g.pose().pushMatrix();
+		g.pose().translate(ox, oy);
+		g.pose().scale(zoom);
+		if (settings == null) modules(g, mx, my, accent);
+		else settings(g, accent);
+		g.pose().popMatrix();
 		g.disableScissor();
-		content = Math.max(heights[0], heights[columns - 1]);
 	}
 
-	private void add(int x, int y, int w, int h, int top, java.util.function.DoubleConsumer run) {
-		if (y >= top && y + h <= top + view + 4) hits.add(new Hit(x, y, w, h, run));
+	/** Список функций раздела (или найденных поиском) в две колонки. */
+	private void modules(GuiGraphics g, int mx, int my, int accent) {
+		Config c = Config.INSTANCE;
+		String find = query.toLowerCase(Locale.ROOT);
+		List<ClickGui.Module> list = new ArrayList<>();
+		for (ClickGui.Module m : data.modules) {
+			if (m.ru.isEmpty()) continue;
+			if (find.isEmpty() ? m.category == tab
+					: (m.ru + " " + m.en).toLowerCase(Locale.ROOT).contains(find) && m.category != THEMES) list.add(m);
+		}
+		int cw = (W - SIDE - 24) / 2, rows = (list.size() + 1) / 2;
+		content = rows * ROW + 16;
+		scroll = Math.max(0, Math.min(scroll, content - (H - 6 - HEAD)));
+		for (int col = 0; col < 2; col++) {
+			int x = SIDE + 8 + col * (cw + 8);
+			String head = !find.isEmpty() ? (c.english ? "FOUND" : "НАЙДЕНО") : ClickGui.TABS[tab].toUpperCase(Locale.ROOT);
+			if (col == 0) Ui.small(g, head, x + 2, HEAD + 4 - scroll, accent);
+		}
+		for (int i = 0; i < list.size(); i++) {
+			ClickGui.Module m = list.get(i);
+			int x = SIDE + 8 + (i < rows ? 0 : cw + 8), y = HEAD + 16 + (i < rows ? i : i - rows) * ROW - scroll;
+			boolean on = m.on != null && m.on.getAsBoolean();
+			boolean more = !m.sliders.isEmpty() || !m.toggles.isEmpty() || !m.choices.isEmpty() || !m.modes.isEmpty()
+					|| m.hex != null || m.picker || m.swatches;
+			if (inside(mx, my, x, y, cw, ROW - 1)) Ui.round(g, x, y, cw, ROW - 1, 5, 0x18FFFFFF);
+			String name = c.english ? m.en : m.ru;
+			while (name.length() > 1 && Ui.smallWidth(name) > cw - 42) name = name.substring(0, name.length() - 1);
+			Ui.small(g, name, x + 4, y + 5, on ? 0xFFFFFFFF : 0xFFAAA8BC);
+			click(x, y, cw, ROW - 1, p -> {
+				if (m.on == null && more) show(m);
+				else m.click.run();
+			});
+			// шестерёнка и переключатель добавляются позже: клик по ним важнее клика по строке
+			if (more) {
+				icon(g, 5, x + cw - 32, y + 4, 0xFF9A95AE);
+				click(x + cw - 35, y, 14, ROW - 1, p -> show(m));
+			}
+			if (m.on != null) {
+				Ui.round(g, x + cw - 18, y + 4, 16, 8, 4, on ? accent : 0xFF3A3650);
+				Ui.round(g, x + cw - (on ? 9 : 17), y + 5, 6, 6, 3, 0xFFFFFFFF);
+			}
+		}
 	}
 
-	private void button(GuiGraphics g, int x, int y, int w, String text, int color, Runnable run) {
-		g.fill(x, y, x + w, y + 16, 0xFF2D2742);
-		Ui.small(g, text, x + 5, y + 3, color);
-		hits.add(new Hit(x, y, w, 16, p -> run.run()));
+	/** Настройки одной функции поверх списка. */
+	private void settings(GuiGraphics g, int accent) {
+		Config c = Config.INSTANCE;
+		ClickGui.Module m = settings;
+		int x = SIDE + 10, w = W - SIDE - 20, y = HEAD + 6 - settingsScroll;
+		Ui.small(g, "< " + (c.english ? m.en : m.ru), x, y, accent);
+		click(x - 4, y - 4, w, 15, p -> settings = null);
+		y += 18;
+		for (List<ClickGui.Toggle> group : List.of(m.choices, m.modes)) {
+			int cx = x;
+			for (ClickGui.Toggle t : group) {
+				String name = c.english ? t.en() : t.ru();
+				int bw = Ui.smallWidth(name) + 10;
+				if (cx + bw > x + w) { cx = x; y += 17; }
+				Ui.round(g, cx, y, bw, 14, 5, t.get().getAsBoolean() ? accent : 0xFF25212F);
+				Ui.small(g, name, cx + 5, y + 4, 0xFFFFFFFF);
+				click(cx, y, bw, 14, p -> t.flip().run());
+				cx += bw + 4;
+			}
+			if (!group.isEmpty()) y += 20;
+		}
+		for (ClickGui.Toggle t : m.toggles) {
+			if (!data.isVisible(t)) continue;
+			boolean on = t.get() != null && t.get().getAsBoolean();
+			Ui.small(g, c.english ? t.en() : t.ru(), x, y + 3, 0xFFD8D8E4);
+			if (t.get() == null) Ui.small(g, ">", x + w - 8, y + 3, 0xFF9A95AE);
+			else {
+				Ui.round(g, x + w - 18, y + 2, 16, 8, 4, on ? accent : 0xFF3A3650);
+				Ui.round(g, x + w - (on ? 9 : 17), y + 3, 6, 6, 3, 0xFFFFFFFF);
+			}
+			click(x, y, w, 14, p -> t.flip().run());
+			y += 15;
+		}
+		for (ClickGui.Slider s : m.sliders) {
+			if (!data.isVisible(s)) continue;
+			float value = s.get().get();
+			float k = Math.max(0, Math.min(1, (value - s.min()) / (s.max() - s.min())));
+			Ui.small(g, c.english ? s.en() : s.ru(), x, y + 2, 0xFFD8D8E4);
+			String number = String.valueOf(Math.round(value * 100) / 100f);
+			Ui.small(g, number, x + w - Ui.smallWidth(number), y + 2, 0xFF9A95AE);
+			Ui.round(g, x, y + 13, w, 3, 1, 0xFF3A3650);
+			Ui.round(g, x, y + 13, Math.max(3, (int) (w * k)), 3, 1, accent);
+			if (y + 9 >= HEAD && y + 19 <= H - 4) hits.add(new Hit(x, y + 9, w, 11, true, px -> s.set().accept(
+					s.min() + (s.max() - s.min()) * (float) Math.max(0, Math.min(1, (px - x) / w)))));
+			y += 22;
+		}
+		if (m.hex != null || m.picker || m.swatches) {
+			Ui.round(g, x, y + 2, w, 16, 6, 0xFF25212F);
+			Ui.small(g, c.english ? "Colors and text (main menu)" : "Цвета и текст (в основном меню)", x + 6, y + 7, accent);
+			click(x, y + 2, w, 16, p -> minecraft.setScreen(ClickGui.openMain(m.category, m)));
+			y += 22;
+		}
+		settingsContent = y + settingsScroll - HEAD;
+	}
+
+	private void show(ClickGui.Module m) {
+		settings = m;
+		settingsScroll = 0;
+	}
+
+	private void open(int index) {
+		// темы и конфиги — это отдельные страницы основного меню
+		if (index == THEMES || index == CONFIGS) {
+			minecraft.setScreen(ClickGui.openMain(index, null));
+			return;
+		}
+		tab = index;
+		scroll = 0;
+		settings = null;
+		query = "";
+	}
+
+	private void click(int x, int y, int w, int h, DoubleConsumer run) {
+		if (y + h > HEAD && y < H - 6) hits.add(new Hit(x, y, w, h, false, run));
+	}
+
+	private static void icon(GuiGraphics g, int index, int x, int y, int color) {
+		g.blit(RenderPipelines.GUI_TEXTURED, ICONS, x, y, index * 64, 0, 9, 9, 64, 64, 1280, 384, color);
+	}
+
+	private static boolean inside(double px, double py, int x, int y, int w, int h) {
+		return px >= x && px < x + w && py >= y && py < y + h;
 	}
 
 	@Override
 	public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
-		for (Hit hit : hits) {
-			if (event.x() >= hit.x && event.x() < hit.x + hit.w && event.y() >= hit.y && event.y() < hit.y + hit.h) {
-				hit.run.accept(event.x());
-				drag = hit.h == 11 ? hit : null;
-				return true;
-			}
+		double px = (event.x() - ox) / zoom, py = (event.y() - oy) / zoom;
+		for (int i = hits.size() - 1; i >= 0; i--) {
+			Hit hit = hits.get(i);
+			if (!inside(px, py, hit.x, hit.y, hit.w, hit.h)) continue;
+			drag = hit.slider ? hit : null;
+			hit.run.accept(px);
+			return true;
 		}
 		return false;
 	}
 
 	@Override
 	public boolean mouseDragged(MouseButtonEvent event, double dx, double dy) {
-		if (drag != null) drag.run.accept(event.x());
+		if (drag != null) drag.run.accept((event.x() - ox) / zoom);
 		return drag != null;
 	}
 
@@ -137,8 +242,33 @@ public final class AltGui extends Screen {
 
 	@Override
 	public boolean mouseScrolled(double mouseX, double mouseY, double horizontal, double vertical) {
-		scroll = Math.max(0, Math.min((int) (scroll - vertical * 20), Math.max(0, content - view)));
+		int view = H - 6 - HEAD;
+		if (settings == null) scroll = Math.max(0, Math.min((int) (scroll - vertical * 20), content - view));
+		else settingsScroll = Math.max(0, Math.min((int) (settingsScroll - vertical * 20), settingsContent - view));
 		return true;
+	}
+
+	@Override
+	public boolean charTyped(CharacterEvent event) {
+		if (query.length() < 24 && event.isAllowedChatCharacter()) {
+			query += event.codepointAsString();
+			settings = null;
+			scroll = 0;
+		}
+		return true;
+	}
+
+	@Override
+	public boolean keyPressed(KeyEvent event) {
+		if (event.key() == 259 && !query.isEmpty()) { // Backspace
+			query = query.substring(0, query.length() - 1);
+			return true;
+		}
+		if (event.key() == 256 && settings != null) { // Esc: сначала закрываются настройки
+			settings = null;
+			return true;
+		}
+		return super.keyPressed(event);
 	}
 
 	@Override

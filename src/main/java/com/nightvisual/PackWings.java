@@ -27,7 +27,17 @@ public final class PackWings {
 
 	record Wing(String id, String ru, String en) {}
 
-	private record Model(Map<String, JsonObject> bones, JsonObject anim, float length, float texW, float texH) {}
+	private record Model(Map<String, JsonObject> bones, JsonObject idle, JsonObject moving, float texW, float texH) {}
+
+	/** Поправка посадки в пикселях модели: {вверх, назад}. Без неё эти модели висят у ног или внутри тела. */
+	private static final Map<String, float[]> FIT = Map.of(
+			"068_spider_wings", new float[]{16, 0},
+			"069_vulcano_wings", new float[]{14, 0},
+			"072_aurum", new float[]{14, 0},
+			"070_ghoul", new float[]{4, 0},
+			"077_trident", new float[]{0, 3},
+			"061_black_hole", new float[]{0, 2},
+			"082_techno", new float[]{0, 1.5f});
 
 	private static List<Wing> list;
 	private static final Map<String, Model> MODELS = new HashMap<>();
@@ -44,6 +54,25 @@ public final class PackWings {
 			System.err.println("[nightvisual] no wing list: " + e);
 		}
 		return list;
+	}
+
+	/** Картинка крыльев по номеру из Config.wingStyle: 0..5 старые, дальше из пака. */
+	static Identifier preview(int style) {
+		return style < FIRST ? NightVisual.id("textures/wings/preview/old_" + style + ".png") : preview(list().get(style - FIRST));
+	}
+
+	private static final String[] OLD_RU = {"Демон", "Ангел (старый)", "Неон", "Чёрные", "Фиолетовые", "Прозрачные"};
+	private static final String[] OLD_EN = {"Demon", "Angel (old)", "Neon", "Black", "Purple", "Glass"};
+
+	static int count() {
+		return FIRST + list().size();
+	}
+
+	static String name(int style, boolean english) {
+		if (style < 0 || style >= count()) return "";
+		if (style < FIRST) return (english ? OLD_EN : OLD_RU)[style];
+		Wing w = list().get(style - FIRST);
+		return english ? w.en() : w.ru();
 	}
 
 	static Identifier preview(Wing w) {
@@ -63,14 +92,33 @@ public final class PackWings {
 			Map<String, JsonObject> bones = new LinkedHashMap<>();
 			for (JsonElement b : geo.getAsJsonArray("bones")) bones.put(b.getAsJsonObject().get("name").getAsString(), b.getAsJsonObject());
 			JsonObject anims = read("wings/" + id + "/animation.json").getAsJsonObject("animations");
-			JsonObject anim = anims.entrySet().isEmpty() ? new JsonObject() : anims.entrySet().iterator().next().getValue().getAsJsonObject();
+			JsonObject idle = animation(anims, "idle", "main");
+			if (idle == null) idle = fallback(anims);
+			JsonObject moving = animation(anims, "moving", "walking", "walk");
 			JsonObject d = geo.getAsJsonObject("description");
-			return new Model(bones, anim, anim.has("animation_length") ? anim.get("animation_length").getAsFloat() : 1,
+			return new Model(bones, idle, moving == null ? idle : moving,
 					d.get("texture_width").getAsFloat(), d.get("texture_height").getAsFloat());
 		} catch (Exception e) {
 			System.err.println("[nightvisual] bad wing " + id + ": " + e);
-			return new Model(Map.of(), new JsonObject(), 1, 64, 64);
+			return new Model(Map.of(), new JsonObject(), new JsonObject(), 64, 64);
 		}
+	}
+
+	/** Анимация по слову в имени; варианты для воды и приседа пропускаются. */
+	private static JsonObject animation(JsonObject anims, String... words) {
+		for (String word : words) {
+			for (var e : anims.entrySet()) {
+				List<String> parts = Arrays.asList(e.getKey().toLowerCase(Locale.ROOT).split("\\."));
+				if (parts.contains(word) && !parts.contains("water") && !parts.contains("sneak")) return e.getValue().getAsJsonObject();
+			}
+		}
+		return null;
+	}
+
+	/** Первая анимация, кроме «gui»: та уменьшает модель и сдвигает её для окна в паке. */
+	private static JsonObject fallback(JsonObject anims) {
+		for (var e : anims.entrySet()) if (!e.getKey().contains("gui")) return e.getValue().getAsJsonObject();
+		return new JsonObject();
 	}
 
 	static void draw(MultiBufferSource buffers, PoseStack.Pose pose, AbstractClientPlayer player, Config c, float partial) {
@@ -80,36 +128,44 @@ public final class PackWings {
 				|| player.getItemBySlot(EquipmentSlot.CHEST).is(Items.ELYTRA)) return;
 		String id = list().get(index).id();
 		Model model = MODELS.computeIfAbsent(id, PackWings::load);
-		float length = Math.max(0.05f, model.length());
+		boolean walks = Math.hypot(player.getX() - player.xo, player.getZ() - player.zo) > 0.05;
+		JsonObject anim = walks ? model.moving() : model.idle();
+		float length = anim.has("animation_length") ? Math.max(0.05f, anim.get("animation_length").getAsFloat()) : 1;
 		float time = (float) ((System.nanoTime() / 1.0e9 * c.wingSpeed) % length);
 
 		float yaw = Mth.rotLerp(partial, player.yBodyRotO, player.yBodyRot);
 		Vec3 pos = player.getPosition(partial);
+		float[] fit = FIT.getOrDefault(id, new float[]{0, 0});
 		// модель смотрит на -Z, крылья за спиной на +Z; X уже отражён
 		Matrix4f root = new Matrix4f(pose.pose())
-				.translate((float) pos.x, (float) pos.y - (player.isCrouching() ? 0.25f : 0), (float) pos.z)
+				.translate((float) pos.x, (float) pos.y, (float) pos.z)
 				.rotateY((float) Math.toRadians(180 - yaw))
-				.scale(c.wingSize * 0.9375f / 16f);
+				.scale(0.9375f / 16f);
+		// присед: крылья наклоняются вместе со спиной
+		if (player.isCrouching()) root.translate(0, 18.8f, 0).rotateX(-0.5f).translate(0, -24, 0);
+		// размер растёт от точки крепления на спине, а не от ног
+		root.translate(0, 21, 2).scale(c.wingSize).translate(0, -21, -2).translate(0, fit[0], fit[1]);
 		VertexConsumer buffer = buffers.getBuffer(RenderTypes.entityTranslucent(NightVisual.id("textures/wings/" + id + ".png")));
 		int color = ((int) (255 * c.wingAlpha) << 24) | 0xFFFFFF;
 
 		Map<String, Matrix4f> cache = new HashMap<>();
 		for (var bone : model.bones().entrySet()) {
 			if (!bone.getValue().has("cubes")) continue;
-			Matrix4f m = new Matrix4f(root).mul(matrix(model, bone.getKey(), time, cache, 0));
-			for (JsonElement e : bone.getValue().getAsJsonArray("cubes")) cube(buffer, pose, m, e.getAsJsonObject(), model, color);
+			Matrix4f m = new Matrix4f(root).mul(matrix(model, anim, bone.getKey(), time, cache, 0));
+			for (JsonElement e : bone.getValue().getAsJsonArray("cubes")) cube(buffer, pose, m, e.getAsJsonObject(), model, color,
+					bone.getValue().has("mirror") && bone.getValue().get("mirror").getAsBoolean());
 		}
 	}
 
-	private static Matrix4f matrix(Model model, String name, float time, Map<String, Matrix4f> cache, int depth) {
+	private static Matrix4f matrix(Model model, JsonObject anim, String name, float time, Map<String, Matrix4f> cache, int depth) {
 		JsonObject bone = model.bones().get(name);
 		if (bone == null || depth > 16) return new Matrix4f();
 		Matrix4f done = cache.get(name);
 		if (done != null) return done;
 		Matrix4f m = new Matrix4f();
-		if (bone.has("parent")) m.set(matrix(model, bone.get("parent").getAsString(), time, cache, depth + 1));
+		if (bone.has("parent")) m.set(matrix(model, anim, bone.get("parent").getAsString(), time, cache, depth + 1));
 		float[] rot = vec(bone.get("rotation"), 0), move = {0, 0, 0}, size = {1, 1, 1};
-		JsonObject bones = model.anim().getAsJsonObject("bones");
+		JsonObject bones = anim.getAsJsonObject("bones");
 		if (bones != null && bones.has(name)) {
 			JsonObject a = bones.getAsJsonObject(name);
 			float[] extra = sample(a.get("rotation"), time, 0);
@@ -136,7 +192,8 @@ public final class PackWings {
 		if (e == null) return v;
 		if (e.isJsonObject()) {
 			JsonObject o = e.getAsJsonObject();
-			e = o.has("post") ? o.get("post") : o.get("pre");
+			// «vector» — формат GeckoLib, «post»/«pre» — Bedrock
+			e = o.has("vector") ? o.get("vector") : o.has("post") ? o.get("post") : o.get("pre");
 			return vec(e, def);
 		}
 		for (int i = 0; i < 3; i++) {
@@ -148,7 +205,8 @@ public final class PackWings {
 
 	/** Значение в момент time: линейно между соседними кадрами. */
 	private static float[] sample(JsonElement e, float time, float def) {
-		if (e == null || !e.isJsonObject() || e.getAsJsonObject().has("post")) return vec(e, def);
+		if (e == null || !e.isJsonObject() || e.getAsJsonObject().has("post")
+				|| e.getAsJsonObject().has("vector")) return vec(e, def);
 		float before = -1, after = Float.MAX_VALUE;
 		JsonElement a = null, b = null;
 		for (var key : e.getAsJsonObject().entrySet()) {
@@ -164,7 +222,7 @@ public final class PackWings {
 		return x;
 	}
 
-	private static void cube(VertexConsumer out, PoseStack.Pose pose, Matrix4f boneMatrix, JsonObject q, Model model, int color) {
+	private static void cube(VertexConsumer out, PoseStack.Pose pose, Matrix4f boneMatrix, JsonObject q, Model model, int color, boolean mirrored) {
 		float[] o = vec(q.get("origin"), 0), s = vec(q.get("size"), 0);
 		float grow = q.has("inflate") ? q.get("inflate").getAsFloat() : 0;
 		float x1 = -(o[0] + s[0]) - grow, x2 = -o[0] + grow, y1 = o[1] - grow, y2 = o[1] + s[1] + grow;
@@ -185,6 +243,7 @@ public final class PackWings {
 				{{x1, y2, z1}, {x2, y2, z1}, {x2, y2, z2}, {x1, y2, z2}},
 				{{x1, y1, z2}, {x2, y1, z2}, {x2, y1, z1}, {x1, y1, z1}}};
 		float w = (float) Math.floor(s[0]), h = (float) Math.floor(s[1]), d = (float) Math.floor(s[2]);
+		boolean mirror = !uv.isJsonObject() && (q.has("mirror") ? q.get("mirror").getAsBoolean() : mirrored);
 		for (int f = 0; f < 6; f++) {
 			float u, v, du, dv;
 			if (uv.isJsonObject()) {
@@ -197,7 +256,10 @@ public final class PackWings {
 			} else {
 				float bu = uv.getAsJsonArray().get(0).getAsFloat(), bv = uv.getAsJsonArray().get(1).getAsFloat();
 				float[][] box = {{d, d, w, h}, {d * 2 + w, d, w, h}, {0, d, d, h}, {d + w, d, d, h}, {d, 0, w, d}, {d + w, 0, w, d}};
-				u = bu + box[f][0]; v = bv + box[f][1]; du = box[f][2]; dv = box[f][3];
+				// зеркальный куб: боковые грани меняются местами, каждая отражается по горизонтали
+				int from = mirror && (f == 2 || f == 3) ? 5 - f : f;
+				u = bu + box[from][0]; v = bv + box[from][1]; du = box[from][2]; dv = box[from][3];
+				if (mirror) { u += du; du = -du; }
 			}
 			if (du == 0 || dv == 0) continue;
 			float[][] tex = {{u, v}, {u + du, v}, {u + du, v + dv}, {u, v + dv}};
