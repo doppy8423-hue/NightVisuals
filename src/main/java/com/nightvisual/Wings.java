@@ -30,6 +30,7 @@ public final class Wings {
 	private static final java.util.Map<net.minecraft.world.entity.Entity, State> STATES = new java.util.WeakHashMap<>();
 
 	public static void draw(Sink b, Matrix4f m, net.minecraft.client.player.AbstractClientPlayer player, float partial) {
+		if (Config.INSTANCE.wingStyle >= PackWings.FIRST) return;
 		State s = STATES.computeIfAbsent(player, key -> new State());
 		long now = System.nanoTime();
 		float frame = Math.min(0.1f, (now - s.last) / 1.0e9f);
@@ -57,6 +58,7 @@ public final class Wings {
 	static void shape(Sink b, Matrix4f m, Vec3 back, Vec3 forward, Vec3 right, double angle) {
 		Config c = Config.INSTANCE;
 		float size = c.wingSize;
+		if (c.wingStyle >= PackWings.FIRST) return;
 		int accent = c.wingOwnColor ? Config.hex(c.wingColor) : c.rgb();
 
 		for (int side = -1; side <= 1; side += 2) {

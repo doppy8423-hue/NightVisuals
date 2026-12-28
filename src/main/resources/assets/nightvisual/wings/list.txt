@@ -1,0 +1,25 @@
+058_angel|Ангел|Angel
+059_archangel|Архангел|Archangel
+060_balloons|Шарики|Balloons
+061_black_hole|Чёрная дыра|Black Hole
+062_butterfly|Бабочка|Butterfly
+063_draco|Драко|Draco
+064_frost|Фрост|Frost
+065_baby_dragon_wings|Крылья малыша дракона|Baby Dragon Wings
+066_blue_dragon_wings|Синие драконьи крылья|Blue Dragon Wings
+067_rocker_wings|Rocker Wings|Rocker Wings
+068_spider_wings|Паучьи крылья|Spider Wings
+069_vulcano_wings|Вулканические крылья|Vulcano Wings
+070_ghoul|Вурдалак|Ghoul
+071_jaguar|Ягуар|Jaguar
+072_aurum|Аурум|Aurum
+073_dragon|Дракон|Dragon
+074_diamond|Алмазные|Diamond
+075_easter|Пасхальные|Easter
+076_fluger|Fluger|Fluger
+077_trident|Трезубец|Trident
+078_dark|Тёмные|Dark
+079_wota_wings|Wota Wings|Wota Wings
+080_rocket|Ракета|Rocket
+081_steampunk|Стимпанк|Steampunk
+082_techno|Техно|Techno

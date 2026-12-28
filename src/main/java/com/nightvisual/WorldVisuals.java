@@ -80,6 +80,17 @@ public final class WorldVisuals {
 		matrices.popPose();
 		Perf.run("Обводка блока", Config.INSTANCE.blockOutline, () -> drawOutline(context));
 		Perf.run("Kill Effect", Config.INSTANCE.killEffect, () -> KillEffect.drawBodies(context.consumers(), matrices.last().pose(), camera));
+		// крылья из пака рисуются последними: у них своя текстура и свой буфер
+		matrices.pushPose();
+		matrices.translate(-camera.x, -camera.y, -camera.z);
+		float pt = mc.getDeltaTracker().getGameTimeDeltaPartialTick(false);
+		for (var p : mc.level.players()) {
+			boolean self = p == mc.player;
+			Config look = self ? Config.INSTANCE : CosmeticSync.look(p.getUUID());
+			if (look == null || !look.wings || (self && !third) || p.isSpectator() || p.distanceToSqr(mc.player) > 64 * 64) continue;
+			PackWings.draw(context.consumers(), matrices.last(), p, look, pt);
+		}
+		matrices.popPose();
 	}
 
 	/** Косметика других игроков с модом: на время отрисовки подставляем их настройки. */

@@ -14,7 +14,8 @@
     "MinecraftMixin",
     "SkyMixin",
     "MouseScrollMixin",
-    "PlayerTabMixin"
+    "PlayerTabMixin",
+    "NameTagMixin"
   ],
   "injectors": {
     "defaultRequire": 1

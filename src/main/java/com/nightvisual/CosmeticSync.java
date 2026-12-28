@@ -43,6 +43,12 @@ public final class CosmeticSync {
 		return (mc.player != null && mc.player.getUUID().equals(id)) || look(id) != null;
 	}
 
+	public static net.minecraft.network.chat.Component withBadge(net.minecraft.network.chat.Component name) {
+		var badge = net.minecraft.network.chat.Component.literal("\uE000").withStyle(net.minecraft.network.chat.Style.EMPTY
+				.withFont(new net.minecraft.network.chat.FontDescription.Resource(NightVisual.id("badge"))).withColor(0xFFFFFF));
+		return net.minecraft.network.chat.Component.empty().append(badge).append(" ").append(name);
+	}
+
 	private static void tick(Minecraft mc) {
 		if (mc.player == null || mc.level == null || mc.getConnection() == null) {
 			others = Map.of();

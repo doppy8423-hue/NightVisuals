@@ -23,7 +23,7 @@ public class NightVisual implements ClientModInitializer {
 				client.updateTitle();
 			}
 			while (menuKey.consumeClick()) {
-				client.setScreen(new ClickGui());
+				client.setScreen(ClickGui.open());
 			}
 			// подменяем ванильное главное меню своим
 			if (Config.INSTANCE.customMenu && !NightTitle.useVanilla && client.screen != null

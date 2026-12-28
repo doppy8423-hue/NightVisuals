@@ -20,6 +20,8 @@ public class Config {
 	public boolean chinaHat = true;
 	/** Обмен косметикой с другими игроками. */
 	public boolean sync = true;
+	/** Вид меню: 0 основное, 1 панель слева, 2 компактное. */
+	public int guiStyle = 0;
 	public boolean crosshair = true;
 	public boolean blockOutline = true;
 	public boolean handView = false;

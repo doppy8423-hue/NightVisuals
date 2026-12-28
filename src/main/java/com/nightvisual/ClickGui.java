@@ -23,10 +23,10 @@ import java.util.function.Supplier;
 
 /** ClickGUI: категории слева, список функций по центру, настройки выбранной справа. */
 public class ClickGui extends Screen {
-	private record Slider(String ru, String en, float min, float max, Supplier<Float> get, Consumer<Float> set) {}
+	record Slider(String ru, String en, float min, float max, Supplier<Float> get, Consumer<Float> set) {}
 
 	/** Переключатель внутри настроек; get == null — просто кнопка. */
-	private record Toggle(String ru, String en, BooleanSupplier get, Runnable flip) {}
+	record Toggle(String ru, String en, BooleanSupplier get, Runnable flip) {}
 
 	/** Поле ввода: цвет HEX или, если text, обычная строка. */
 	private record Hex(Supplier<String> get, Consumer<String> set, boolean text) {
@@ -36,7 +36,7 @@ public class ClickGui extends Screen {
 	}
 
 	/** Одна функция. on == null: это кнопка или блок настроек, а не переключатель. */
-	private static final class Module {
+	static final class Module {
 		final int category;
 		final String ru, en;
 		final BooleanSupplier on;
@@ -69,7 +69,7 @@ public class ClickGui extends Screen {
 		}
 	}
 
-	private static final String[] TABS = {"Visuals", "Cosmetics", "World", "Utility", "Themes", "Interface", "Effects"};
+	static final String[] TABS = {"Visuals", "Cosmetics", "World", "Utility", "Themes", "Interface", "Effects"};
 	/** Номер значка каждого раздела в icons.png. */
 	private static final int[] TAB_ICONS = {8, 2, 9, 3, 4, 0, 1};
 	private static final int VISUALS = 0, COSMETICS = 1, WORLD = 2, UTILITY = 3, THEME = 4, INTERFACE = 5, EFFECTS = 6;
@@ -99,7 +99,7 @@ public class ClickGui extends Screen {
 	/** Какая функция была открыта в каждой вкладке и какие списки раскрыты. */
 	private static final Set<String> OPENED = new HashSet<>();
 	
-	private final List<Module> modules = new ArrayList<>();
+	final List<Module> modules = new ArrayList<>();
 	private final Map<String, Float> animations = new HashMap<>();
 	private long lastFrame = System.currentTimeMillis();
 	private float frame;
@@ -142,6 +142,15 @@ public class ClickGui extends Screen {
 	private static int slot, themeScroll;
 	private static final int AREA_X = SIDE + 7, AREA_W = W - SIDE - 14, AREA_Y = HEAD + 24, AREA_H = H - HEAD - 30;
 	private static final int CARD_W = 105, CARD_H = 42, GAP = 5;
+
+	static Screen open() {
+		return Config.INSTANCE.guiStyle == 0 ? new ClickGui() : new AltGui();
+	}
+
+	boolean isVisible(Object item) {
+		BooleanSupplier when = visibleWhen.get(item);
+		return when == null || when.getAsBoolean();
+	}
 
 	public ClickGui() {
 		super(Component.literal("NightMareVisuals"));
@@ -271,6 +280,13 @@ public class ClickGui extends Screen {
 			c.customMenu = !c.customMenu;
 			NightTitle.useVanilla = false;
 		});
+		add(COSMETICS, "Гардероб крыльев", "Wing wardrobe", null, () -> Minecraft.getInstance().setScreen(new Wardrobe()));
+		Module menus = add(INTERFACE, "Вид меню", "Menu style", null, () -> {});
+		choice(menus, "Вид", "Style", new String[]{"Основное", "Панель слева", "Компактное"}, new String[]{"Main", "Sidebar", "Compact"},
+				() -> c.guiStyle, v -> {
+					c.guiStyle = v;
+					Minecraft.getInstance().execute(() -> Minecraft.getInstance().setScreen(open()));
+				});
 		add(INTERFACE, "Общая косметика", "Shared cosmetics", () -> c.sync, () -> c.sync = !c.sync);
 		add(INTERFACE, "Интро при входе", "Join intro", () -> c.intro, () -> c.intro = !c.intro);
 		add(INTERFACE, "Свой шрифт на HUD", "Custom HUD font", () -> c.hudFont, () -> c.hudFont = !c.hudFont);
