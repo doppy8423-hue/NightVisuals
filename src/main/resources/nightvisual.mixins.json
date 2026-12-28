@@ -13,7 +13,8 @@
     "OptionAccessor",
     "MinecraftMixin",
     "SkyMixin",
-    "MouseScrollMixin"
+    "MouseScrollMixin",
+    "PlayerTabMixin"
   ],
   "injectors": {
     "defaultRequire": 1

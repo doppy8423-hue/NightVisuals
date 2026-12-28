@@ -1,6 +1,5 @@
 package com.nightvisual;
 
-import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.item.Items;
@@ -21,32 +20,37 @@ public final class Wings {
 			{0.76f, -0.22f}, {0.52f, -0.14f}, {0.54f, -0.42f}, {0.32f, -0.24f}, {0.24f, -0.48f},
 			{0.12f, -0.22f}, {0.02f, -0.20f}};
 
-	private static double phase;
-	private static double rate = 2.4;
-	private static float crouch;
-	private static long last = System.nanoTime();
+	/** Анимация своя у каждого игрока. */
+	private static final class State {
+		double phase, rate = 2.4;
+		float crouch;
+		long last = System.nanoTime();
+	}
 
-	public static void draw(Sink b, Matrix4f m, LocalPlayer player, float partial) {
+	private static final java.util.Map<net.minecraft.world.entity.Entity, State> STATES = new java.util.WeakHashMap<>();
+
+	public static void draw(Sink b, Matrix4f m, net.minecraft.client.player.AbstractClientPlayer player, float partial) {
+		State s = STATES.computeIfAbsent(player, key -> new State());
 		long now = System.nanoTime();
-		float frame = Math.min(0.1f, (now - last) / 1.0e9f);
-		last = now;
+		float frame = Math.min(0.1f, (now - s.last) / 1.0e9f);
+		s.last = now;
 		if (player.isInvisible() || player.isFallFlying() || player.isVisuallySwimming() || player.isSleeping()
 				|| player.getItemBySlot(EquipmentSlot.CHEST).is(Items.ELYTRA)) return;
 
 		Config c = Config.INSTANCE;
 		// фаза копится по кадрам, а скорость меняется плавно: так крылья не дёргаются
 		double target = !player.onGround() ? 7.0 : player.isSprinting() ? 4.5 : 2.4;
-		rate += (target - rate) * Math.min(1, frame * 3);
-		phase = (phase + frame * rate * c.wingSpeed) % (Math.PI * 2);
-		crouch += ((player.isCrouching() ? 1 : 0) - crouch) * Math.min(1, frame * 12);
+		s.rate += (target - s.rate) * Math.min(1, frame * 3);
+		s.phase = (s.phase + frame * s.rate * c.wingSpeed) % (Math.PI * 2);
+		s.crouch += ((player.isCrouching() ? 1 : 0) - s.crouch) * Math.min(1, frame * 12);
 
 		double yaw = Math.toRadians(Mth.rotLerp(partial, player.yBodyRotO, player.yBodyRot));
 		Vec3 forward = new Vec3(-Math.sin(yaw), 0, Math.cos(yaw));
 		Vec3 right = new Vec3(-Math.cos(yaw), 0, -Math.sin(yaw));
-		Vec3 back = player.getPosition(partial).add(0, 1.28 - 0.26 * crouch, 0)
-				.subtract(forward.scale(0.17 + 0.13 * crouch));
+		Vec3 back = player.getPosition(partial).add(0, 1.28 - 0.26 * s.crouch, 0)
+				.subtract(forward.scale(0.17 + 0.13 * s.crouch));
 
-		shape(b, m, back, forward, right, 0.55 + 0.28 * c.wingFlap * Math.sin(phase));
+		shape(b, m, back, forward, right, 0.55 + 0.28 * c.wingFlap * Math.sin(s.phase));
 	}
 
 	/** Оба крыла у заданной точки спины: так же рисуется и окно в «Косметике». */

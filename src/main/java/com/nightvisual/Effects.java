@@ -234,8 +234,8 @@ final class Tools {
 	private static final java.util.ArrayDeque<Long> LEFT = new java.util.ArrayDeque<>(), RIGHT = new java.util.ArrayDeque<>();
 	private static boolean leftDown, rightDown;
 	private static long marker;
-	private static float capeSwing;
-	private static long capeTime;
+	/** {наклон, время} для каждого игрока. */
+	private static final java.util.Map<net.minecraft.world.entity.Entity, double[]> CAPES = new java.util.WeakHashMap<>();
 
 	static void register() {
 		ClientTickEvents.END_CLIENT_TICK.register(Tools::binds);
@@ -371,21 +371,22 @@ final class Tools {
 	}
 
 	/** Плащ из полосок: на бегу отлетает назад. Матрица уже сдвинута на камеру. */
-	static void cape(Sink b, org.joml.Matrix4f m, LocalPlayer p, float partial) {
+	static void cape(Sink b, org.joml.Matrix4f m, net.minecraft.client.player.AbstractClientPlayer p, float partial) {
 		if (p.isInvisible() || p.isFallFlying() || p.isVisuallySwimming() || p.isSleeping()
 				|| p.getItemBySlot(net.minecraft.world.entity.EquipmentSlot.CHEST).is(net.minecraft.world.item.Items.ELYTRA)) return;
 		long now = System.nanoTime();
-		float frame = Math.min(0.1f, (now - capeTime) / 1.0e9f);
-		capeTime = now;
-		double speed = Math.hypot(p.getDeltaMovement().x, p.getDeltaMovement().z);
+		double[] state = CAPES.computeIfAbsent(p, key -> new double[]{0, now});
+		float frame = (float) Math.min(0.1, (now - state[1]) / 1.0e9);
+		state[1] = now;
+		double speed = Math.hypot(p.getX() - p.xo, p.getZ() - p.zo);
 		float target = (float) Math.min(1.1, 0.1 + speed * 4) + (p.isCrouching() ? 0.45f : 0);
-		capeSwing += (target - capeSwing) * Math.min(1, frame * 6);
+		state[0] += (target - state[0]) * Math.min(1, frame * 6);
 		double yaw = Math.toRadians(net.minecraft.util.Mth.rotLerp(partial, p.yBodyRotO, p.yBodyRot));
 		Vec3 forward = new Vec3(-Math.sin(yaw), 0, Math.cos(yaw));
 		Vec3 right = new Vec3(-Math.cos(yaw), 0, -Math.sin(yaw));
 		double drop = p.isCrouching() ? 0.2 : 0;
 		Vec3 top = p.getPosition(partial).add(0, 1.38 - drop, 0).subtract(forward.scale(0.16 + drop * 0.7));
-		capeShape(b, m, top, forward, right, capeSwing, now);
+		capeShape(b, m, top, forward, right, (float) state[0], now);
 	}
 
 	static void capeShape(Sink b, org.joml.Matrix4f m, Vec3 top, Vec3 forward, Vec3 right, float capeSwing, long now) {

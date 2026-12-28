@@ -271,6 +271,7 @@ public class ClickGui extends Screen {
 			c.customMenu = !c.customMenu;
 			NightTitle.useVanilla = false;
 		});
+		add(INTERFACE, "Общая косметика", "Shared cosmetics", () -> c.sync, () -> c.sync = !c.sync);
 		add(INTERFACE, "Интро при входе", "Join intro", () -> c.intro, () -> c.intro = !c.intro);
 		add(INTERFACE, "Свой шрифт на HUD", "Custom HUD font", () -> c.hudFont, () -> c.hudFont = !c.hudFont);
 		add(INTERFACE, "Производительность", "Performance", null, () -> Minecraft.getInstance().setScreen(new Perf.Panel()));

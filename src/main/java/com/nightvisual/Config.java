@@ -18,6 +18,8 @@ public class Config {
 	public boolean jumpCircle = true;
 	public boolean trail = false;
 	public boolean chinaHat = true;
+	/** Обмен косметикой с другими игроками. */
+	public boolean sync = true;
 	public boolean crosshair = true;
 	public boolean blockOutline = true;
 	public boolean handView = false;

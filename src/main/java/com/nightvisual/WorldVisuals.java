@@ -76,9 +76,30 @@ public final class WorldVisuals {
 			// конус: от вершины (радиус 0) к краю
 			Perf.run("Шляпа", true, () -> halves(sink, m, head, 0f, Config.INSTANCE.hatHeight, Config.INSTANCE.hatRadius, 0f, 200, 110));
 		}
+		others(sink, m, mc);
 		matrices.popPose();
 		Perf.run("Обводка блока", Config.INSTANCE.blockOutline, () -> drawOutline(context));
 		Perf.run("Kill Effect", Config.INSTANCE.killEffect, () -> KillEffect.drawBodies(context.consumers(), matrices.last().pose(), camera));
+	}
+
+	/** Косметика других игроков с модом: на время отрисовки подставляем их настройки. */
+	private static void others(Sink sink, Matrix4f m, Minecraft mc) {
+		float pt = mc.getDeltaTracker().getGameTimeDeltaPartialTick(false);
+		Config own = Config.INSTANCE;
+		for (var p : mc.level.players()) {
+			Config look = CosmeticSync.look(p.getUUID());
+			if (p == mc.player || look == null || p.isInvisible() || p.isSpectator() || p.distanceToSqr(mc.player) > 64 * 64) continue;
+			try {
+				Config.INSTANCE = look;
+				if (look.cape) Tools.cape(sink, m, p, pt);
+				if (look.wings) Wings.draw(sink, m, p, pt);
+				if (look.halo) halves(sink, m, p.getPosition(pt).add(0, p.getBbHeight() + 0.45, 0), 0.24f, 0f, 0.34f, 0f, 230, 230);
+				if (look.chinaHat) halves(sink, m, p.getPosition(pt).add(0, p.getBbHeight() + 0.02, 0),
+						0f, look.hatHeight, look.hatRadius, 0f, 200, 110);
+			} finally {
+				Config.INSTANCE = own;
+			}
+		}
 	}
 
 	private static void trail(VertexConsumer buffer, Matrix4f m, long now) {

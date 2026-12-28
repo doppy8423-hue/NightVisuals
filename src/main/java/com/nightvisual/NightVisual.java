@@ -45,6 +45,7 @@ public class NightVisual implements ClientModInitializer {
 		Intro.register();
 		ChatDrag.register();
 		DiscordRpc.register();
+		CosmeticSync.register();
 	}
 
 	public static Identifier id(String path) {
