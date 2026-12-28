@@ -459,6 +459,8 @@ public class ClickGui extends Screen {
 		describe("Reset HUD", "Позиции и размеры", "Positions and sizes");
 		describe("Appearance", "Размеры и прозрачность", "Sizes and opacity");
 
+		add(UTILITY, "Discord Activity", "Discord Activity", () -> c.discord, () -> c.discord = !c.discord);
+		describe("Discord Activity", "Статус игры в Discord", "Show your game in Discord");
 		Module shulker = add(UTILITY, "Shulker Preview", "Shulker Preview", () -> c.shulkerPreview,
 				() -> c.shulkerPreview = !c.shulkerPreview);
 		choice(shulker, "Клавиша окна", "Window key", new String[]{"V", "R", "G", "Y"},

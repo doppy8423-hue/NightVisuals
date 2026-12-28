@@ -196,6 +196,8 @@ public class Config {
 	public float wingAlpha = 1;
 	public boolean wingOwnColor = false;
 	public String wingColor = "#8A5CFF";
+	/** Статус в Discord. */
+	public boolean discord = false;
 	public java.util.Map<String, Float> sizes = new java.util.HashMap<>();
 	// убрать
 	public boolean noFire, noWater, noOverlays, noScoreboard, noBossbar, noEffectIcons, noHurtCam;

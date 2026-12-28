@@ -44,6 +44,7 @@ public class NightVisual implements ClientModInitializer {
 		WorldVisuals.register();
 		Intro.register();
 		ChatDrag.register();
+		DiscordRpc.register();
 	}
 
 	public static Identifier id(String path) {
