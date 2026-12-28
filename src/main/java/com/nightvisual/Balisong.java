@@ -61,7 +61,7 @@ final class Balisong {
 	private static final float DEPTH = 0.75f, TAN = 0.7002f, UNIT = TAN * DEPTH / 161.5f, WIDTH = 200 * UNIT;
 	private static final float PIVOT_Y = 0.25f;
 	/** Концы клинка и рукоятей в модели: куски 2, 3, 4. */
-	private static final float[][] END = {{0.048f, 0.732f}, {-0.055f, -0.255f}, {0.055f, -0.255f}};
+	private static final float[][] END = {{0.048f, 0.732f}, {0.053f, -0.240f}, {0.053f, -0.240f}};
 
 	// каналы: 0,1 ось; 2..4 углы; 5..7 длины; 8,9 запястье; 10,11 локоть; 12 поворот
 	private static final int N = 13;
@@ -195,26 +195,27 @@ final class Balisong {
 		float rollCos = (float) Math.cos(roll), rollSin = (float) Math.sin(roll);
 		collector.submitCustomGeometry(pose, RenderTypes.entityTranslucent(Weapons.KNIVES), (p, buffer) -> {
 			for (int part = 0; part < 3; part++) {
-				// клинок, рукоять в кулаке, вторая рукоять; у левой руки изгибы меняются местами
-				int cell = part == 0 ? 2 : (part == 1) == (side > 0) ? 4 : 3;
+				// клинок, рукоять в кулаке, вторая рукоять; для левой руки модель отражается
+				int cell = part == 0 ? 2 : part == 1 ? 4 : 3;
 				float[] end = END[cell - 2];
 				float length = (float) Math.hypot(end[0], end[1] - PIVOT_Y);
-				float ex = end[0] / length, ey = (end[1] - PIVOT_Y) / length;
+				float endX = end[0] * side;
+				float ex = endX / length, ey = (end[1] - PIVOT_Y) / length;
 				double angle = Math.toRadians(side > 0 ? f[2 + part] : 180 - f[2 + part]);
 				float cos = (float) Math.cos(angle), sin = (float) Math.sin(angle);
 				float stretch = f[5 + part] * UNIT / length;
-				float layer = part == 1 ? 0.007f : part == 2 ? -0.007f : 0;
+				float layer = part == 1 ? 0.004f : part == 2 ? -0.004f : 0;
 				for (float[] q : mesh[cell]) {
 					for (int face = 1; face >= -1; face -= 2) {
 						for (int k = 0; k < 4; k++) {
-							int o = (face > 0 ? k : 3 - k) * 8;
-							float x = q[o], y = q[o + 1] - PIVOT_Y, z = q[o + 2] * face;
+							int o = (face * side > 0 ? k : 3 - k) * 8;
+							float x = q[o] * side, y = q[o + 1] - PIVOT_Y, z = q[o + 2] * face;
 							float along = x * ex + y * ey, across = -x * ey + y * ex;
 							float b = across * rollCos + z * rollSin, depth = -across * rollSin + z * rollCos;
 							float wx = pivot[0] + cos * along * stretch - sin * b * WIDTH;
 							float wy = pivot[1] + sin * along * stretch + cos * b * WIDTH;
 							float nz0 = q[o + 7] * face;
-							float na = q[o + 5] * ex + q[o + 6] * ey, nc = -q[o + 5] * ey + q[o + 6] * ex;
+							float na = q[o + 5] * side * ex + q[o + 6] * ey, nc = -q[o + 5] * side * ey + q[o + 6] * ex;
 							float nb = nc * rollCos + nz0 * rollSin, nz = -nc * rollSin + nz0 * rollCos;
 							float nx = cos * na - sin * nb, ny = sin * na + cos * nb;
 							float lit = 0.62f + 0.38f * Math.max(0, -0.4f * nx + 0.3f * ny + 0.87f * Math.abs(nz));

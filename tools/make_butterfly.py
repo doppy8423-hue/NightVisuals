@@ -2,7 +2,7 @@
 # Запуск из корня проекта: python3 tools/make_butterfly.py
 import struct, math
 import numpy as np
-from PIL import Image, ImageDraw, ImageFilter
+from PIL import Image, ImageDraw
 ROOT = 'src/main/resources/assets/nightvisual/'
 PY, PX = 0.25, 0.024
 
@@ -15,22 +15,46 @@ def smooth(p, n):
             out.append(0.5*((2*b)+(-a+c)*t+(2*a-5*b+4*c-d)*t*t+(-a+3*b-3*c+d)*t**3))
     out.append(p[-1]); return np.array(out)
 
-# ---------- форма ----------
-blade = smooth([(0.225,-0.030,0.030),(0.262,-0.043,0.043),(0.305,-0.028,0.028),(0.370,-0.033,0.036),
-                (0.450,-0.038,0.043),(0.520,-0.040,0.046),(0.565,-0.038,0.047),(0.590,-0.034,0.068),
-                (0.625,-0.026,0.064),(0.675,-0.006,0.062),(0.710,0.018,0.060),(0.732,0.048,0.052)], 3)
+# ---------- форма: обводка ножа с кадра ролика (пиксели увеличенного кадра) ----------
+O = np.array((609.0, 490.0))                      # середина между винтами
+HEAD = [(590,578),(545,547),(530,500),(550,456),(600,436),(626,418),(655,368),(690,303),(720,250),
+        (750,190),(776,134),(810,95),(858,68),(900,52),(942,44),(915,82),(884,118),(866,160),
+        (856,195),(863,224),(855,250),(820,282),(786,325),(756,372),(736,420),(720,466),(692,488),
+        (683,522),(686,553),(660,590),(625,602)]
+GRIP = [(566,466),(540,478),(470,524),(390,576),(300,620),(200,648),(90,662),(52,668),(38,690),
+        (44,714),(66,730),(120,736),(230,718),(320,690),(400,646),(470,596),(535,550),(574,542)]
+TIP = (0.048, 0.732)                              # конец клинка в модели
+GEND = (0.053, -0.240)                            # конец рукояти в модели
 
-def handle(sign):
-    rows = []
-    for s in np.linspace(0, 1, 30):
-        y = PY + 0.022 - s * 0.527
-        c = sign * (PX + 0.031 * s + 0.036 * math.sin(math.pi * s))
-        w = 0.040 - 0.009 * math.sin(math.pi * min(1, s * 1.15))
-        if s > 0.90: w = 0.035
-        if s < 0.04: w *= 0.75
-        if s > 0.975: w *= 0.7
-        rows.append((y, c - w, c + w))
-    return np.array(rows[::-1])          # по возрастанию y
+def to_model(points, screen_end, model_end):
+    e = np.array(screen_end, float) - O; L = np.linalg.norm(e); e /= L
+    m = np.array(model_end, float) - (0, PY); M = np.linalg.norm(m); m /= M
+    side_s, side_m = np.array((e[1], -e[0])), np.array((-m[1], m[0]))
+    if side_m[0] < 0: side_m = -side_m
+    if model_end[1] > PY: side_s = -side_s        # у клинка +x — это правая сторона при взгляде вверх
+    out = []
+    for p in points:
+        d = np.array(p, float) - O
+        out.append((0, PY) + m*(d @ e)*M/L + side_m*(d @ side_s)*0.000872)
+    return np.array(out)
+
+def slices(poly, n):
+    """Многоугольник -> строки (y, левый край, правый край)."""
+    lo, hi = poly[:,1].min(), poly[:,1].max(); rows = []
+    for y in np.linspace(lo + 1e-4, hi - 1e-4, n):
+        xs = [a[0] + (b[0]-a[0])*(y-a[1])/(b[1]-a[1])
+              for a, b in zip(poly, np.roll(poly, -1, axis=0)) if (a[1]-y)*(b[1]-y) < 0]
+        rows.append((y, min(xs), max(xs)))
+    return np.array(rows)
+
+blade_poly = to_model(HEAD, (942,44), TIP)
+grip_poly = to_model(GRIP, (55,700), GEND)        # винт рукояти уже смещён к -x
+blade = slices(blade_poly, 48)
+hl = slices(grip_poly, 36)
+hr = hl + (0, 0.062, 0.062)                       # вторая рукоять такая же, у своего винта
+PINS = to_model([(580,463),(638,517)], (942,44), TIP)
+HOOK = to_model([(548,452),(528,442),(508,446),(498,460),(505,470)], (942,44), TIP)
+END_PIN = to_model([(56,690)], (55,700), GEND)[0]
 
 def quads(rows, t, bevel):
     """Передняя половина: середина плоская, края со скосом, боковые стенки и торцы."""
@@ -68,14 +92,20 @@ def screw(x, y, r, z):
         out.append(sum(([px,py,z,2*px+0.5,0.74-py,0,0,1] for px,py in pts), []))
     return out
 
-def centre(rows, y): return (np.interp(y, rows[:,0], rows[:,1]) + np.interp(y, rows[:,0], rows[:,2])) / 2
+def hook(z):
+    """Маленький крючок у головы клинка."""
+    rows = []
+    for a, b in zip(HOOK[:-1], HOOK[1:]):
+        t = b - a; n = np.array((-t[1], t[0])) / np.linalg.norm(t) * 0.0045
+        pts = [a+n, b+n, b-n, a-n]
+        if (pts[1]-pts[0])[0]*(pts[2]-pts[0])[1] - (pts[1]-pts[0])[1]*(pts[2]-pts[0])[0] < 0: pts = pts[::-1]
+        rows.append(sum(([x,y,z,2*x+0.5,0.74-y,0,0,1] for x,y in pts), []))
+    return rows
 
-hl, hr = handle(-1), handle(1)
-END = PY + 0.022 - 0.527 + 0.04
-cells = {2: quads(blade, 0.010, 0.55)}
-for cell, rows, sg in ((3, hl, -1), (4, hr, 1)):
-    cells[cell] = (quads(rows, 0.017, 0.38) + screw(sg*PX, PY, 0.014, 0.022)
-                   + screw(centre(rows, END), END, 0.012, 0.021))
+cells = {2: quads(blade, 0.018, 0.22) + hook(0.012)}
+for x, y in PINS: cells[2] += screw(x, y, 0.0095, 0.021)
+for cell, rows, dx in ((3, hl, 0.0), (4, hr, 0.062)):
+    cells[cell] = quads(rows, 0.012, 0.22) + screw(END_PIN[0] + dx, END_PIN[1], 0.0095, 0.0145)
 
 # ---------- сетка ----------
 f = open(ROOT + 'knives.mesh', 'rb'); old = []
@@ -91,54 +121,38 @@ with open(ROOT + 'knives.mesh', 'wb') as f:
 S = 4
 def rgb(h): return np.array([(h>>16)&255, (h>>8)&255, h&255], float)
 # тень, основной, блик; второй цвет градиента вдоль ножа
-SKINS = [(0x6a55b8,0xb7a2ff,0xeee8ff,0xb7a2ff), (0x8a3f8f,0xff6fa8,0xffe3b0,0xffc04a),
+SKINS = [(0x6248b8,0xa98cf5,0xd8ccff,0xb49bff), (0x8a3f8f,0xff6fa8,0xffe3b0,0xffc04a),
          (0x14104a,0x4a36d0,0xb9a8ff,0x8a2ad0), (0x6a3b00,0xf0a018,0xffe28a,0xffc830),
          (0x3a0008,0xc0182a,0xff8a8a,0x7a0814), (0x4f8fbf,0xa8e4ff,0xffffff,0xdaf6ff)]
 W, H = 160*S, 320*S
 yy, xx = np.mgrid[0:H, 0:W]
 mx = ((xx+0.5)/W - 0.5)/2; my = 0.74 - (yy+0.5)/H
 
-def paint(rows, skin, is_blade, sg):
+def paint(rows, skin, is_blade):
+    """Ровный мягкий цвет, как в ролике: лёгкий свет по одному краю, без обводки и полос."""
     dark, base, light, other = map(rgb, SKINS[skin])
     y = np.clip(my, rows[0,0], rows[-1,0])
     l = np.interp(y, rows[:,0], rows[:,1]); r = np.interp(y, rows[:,0], rows[:,2])
-    across = np.clip((mx - l)/np.maximum(r - l, 1e-4), 0, 1)          # 0 левый край, 1 правый
+    across = np.clip((mx - l)/np.maximum(r - l, 1e-4), 0, 1)
     along = np.clip((my + 0.26)/0.99, 0, 1)
     col = base + (other - base)*along[...,None]
     def mix(mask, c, k):
         nonlocal col
         col = col + (c - col)*(np.clip(mask,0,1)*k)[...,None]
-    if skin == 2: mix(np.sin(38*my + 70*mx + 2*np.sin(23*my))**2, dark, 0.75)
+    if skin == 2: mix(np.sin(38*my + 70*mx + 2*np.sin(23*my))**2, dark, 0.7)
     if skin == 3: mix((np.sin(75*my - 40*mx + 3*np.sin(19*my)) > 0.72)*1.0, rgb(0x241200), 0.85)
     if skin == 4: mix((np.abs(np.sin(55*my+90*mx) + np.sin(37*my-60*mx)) < 0.13)*1.0, rgb(0x120003), 0.9)
-    mix((0.5 - across)*2, light, 0.45)                                 # свет слева
-    mix((across - 0.55)*2.2, dark, 0.60)                               # тень справа
-    edge = np.minimum(across, 1-across)*(r-l)
-    mix((edge < 0.006)*1.0, light, 0.80)                               # кромка
-    if is_blade:
-        ground = (across > 0.68) & (edge >= 0.006) & (my > 0.31)
-        mix(ground*1.0, light, 0.40)                                   # скос лезвия
-        mix(((np.abs(across-0.38) < 0.07) & (my > 0.33) & (my < 0.62))*1.0, dark, 0.45)  # дол
-        mix(np.exp(-((my + 0.9*mx - 0.52)/0.022)**2), light, 0.55)     # отсвет
-        for py in (PY,):
-            for s in (-1, 1): mix((np.hypot(mx-s*PX, my-py) < 0.011)*1.0, rgb(0x1a1230), 0.9)
-    else:
-        groove = (np.abs(across-0.5) < 0.10) & (my < PY-0.07) & (my > END+0.05)
-        mix(groove*1.0, dark, 0.55)
-        for hy in (PY, END):
-            cx = sg*PX if hy == PY else centre(rows, END)
-            d = np.hypot(mx-cx, my-hy)
-            mix((d < 0.017)*1.0, light, 0.85); mix((d < 0.0105)*1.0, rgb(0x1a1230), 0.95)
-    mask = Image.new('L', (W, H), 0)
-    pts = [((2*x+0.5)*W, (0.74-y)*H) for y,x,_ in rows] + [((2*x+0.5)*W, (0.74-y)*H) for y,_,x in rows[::-1]]
-    ImageDraw.Draw(mask).polygon(pts, fill=255)
-    wide = mask.filter(ImageFilter.MaxFilter(2*S+1))          # запас, чтобы края не просвечивали
-    img = Image.fromarray(np.clip(col,0,255).astype(np.uint8), 'RGB').convert('RGBA'); img.putalpha(wide)
+    mix((0.5 - across)*2, light, 0.22)
+    mix((across - 0.5)*2, dark, 0.28)
+    if is_blade: mix(((across > 0.62) & (my > 0.34))*1.0, light, 0.16)      # еле заметный скос
+    for x, py in (PINS if is_blade else [END_PIN, END_PIN + (0.062, 0)]):
+        mix((np.hypot(mx-x, my-py) < 0.011)*1.0, rgb(0x1d1450), 0.95)
+    img = Image.fromarray(np.clip(col,0,255).astype(np.uint8), 'RGB').convert('RGBA')
     return img.resize((160, 320), Image.LANCZOS)
 
 tex = Image.open(ROOT + 'textures/knives.png').convert('RGBA')
 for skin in range(6):
-    for cell, rows, sg in ((2, blade, 0), (3, hl, -1), (4, hr, 1)):
-        tex.paste(paint(rows, skin, cell == 2, sg), (cell*160, skin*320))
+    for cell, rows in ((2, blade), (3, hl), (4, hr)):
+        tex.paste(paint(rows, skin, cell == 2), (cell*160, skin*320))
 tex.save(ROOT + 'textures/knives.png', optimize=True)
 print({k: len(v) for k, v in cells.items()})
