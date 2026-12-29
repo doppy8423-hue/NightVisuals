@@ -45,6 +45,7 @@ public final class WorldVisuals {
 		Perf.run("Jump Circle New", Config.INSTANCE.jcNew, () -> JumpCircleNew.draw(buffer, base, camera));
 		Perf.run("Kill Effect", Config.INSTANCE.killEffect, () -> KillEffect.draw(buffer, base, camera));
 		Perf.run("Ghost", Config.INSTANCE.trailNew || Config.INSTANCE.totemEffect, () -> TrailNew.draw(buffer, base, camera));
+		Perf.run("Hit Particles", Config.INSTANCE.hitParticles, () -> HitSparks.draw(buffer, base, camera));
 		matrices.pushPose();
 		matrices.translate(-camera.x, -camera.y, -camera.z);
 		Matrix4f m = matrices.last().pose();

@@ -39,18 +39,7 @@ public final class Effects {
 				target = living;
 				targetTime = System.currentTimeMillis();
 			}
-			if (level.isClientSide() && Config.INSTANCE.hitParticles) {
-				DustParticleOptions dust = new DustParticleOptions(Themes.blend((float) Math.random()), Config.INSTANCE.hitSize);
-				own = true;
-				for (int i = 0; i < (int) Config.INSTANCE.hitCount; i++) {
-					level.addParticle(dust, true, true,
-							entity.getX() + (Math.random() - 0.5) * 1.2,
-							entity.getY() + Math.random() * entity.getBbHeight(),
-							entity.getZ() + (Math.random() - 0.5) * 1.2,
-							0, 0, 0);
-				}
-				own = false;
-			}
+			if (level.isClientSide() && player == Minecraft.getInstance().player) HitSparks.spawn(entity);
 			return InteractionResult.PASS; // сам удар не меняем
 		});
 
@@ -84,6 +73,8 @@ public final class Effects {
 			TRAIL.clear();
 			return;
 		}
+		// запасной способ заметить удар: взмах рукой по цели под прицелом
+		if (p.swinging && p.swingTime == 0 && mc.crosshairPickEntity != null) HitSparks.spawn(mc.crosshairPickEntity);
 		long now = System.currentTimeMillis();
 		CIRCLES.removeIf(c -> now - c.start() > JumpCircles.lifeMillis());
 
