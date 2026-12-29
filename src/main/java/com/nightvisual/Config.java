@@ -106,7 +106,6 @@ public class Config {
 	public boolean freeLookScroll = true;
 	public float freeLookSmooth = 50f;
 	public float freeLookFlyOut = 50f;
-	public float freeLookReturn = 50f;
 	// общие выключатели блоков Misc
 	public boolean optimization = true;
 	public boolean removals = true;

@@ -404,8 +404,7 @@ public class ClickGui extends Screen {
 		Module freeCam = add(UTILITY, "Free Look", "Free Look", () -> c.freeLook, () -> c.freeLook = !c.freeLook,
 				new Slider("Дистанция", "Distance", 1, 12, () -> c.freeLookDistance, v -> c.freeLookDistance = v),
 				new Slider("Плавность", "Smoothness", 0, 100, () -> c.freeLookSmooth, v -> c.freeLookSmooth = v),
-				new Slider("Скорость отлёта", "Fly-out speed", 10, 100, () -> c.freeLookFlyOut, v -> c.freeLookFlyOut = v),
-				new Slider("Скорость возврата", "Return speed", 10, 100, () -> c.freeLookReturn, v -> c.freeLookReturn = v));
+				new Slider("Скорость отлёта", "Fly-out speed", 10, 100, () -> c.freeLookFlyOut, v -> c.freeLookFlyOut = v));
 		choice(freeCam, "Режим", "Mode", new String[]{"Удерживать", "Переключать"}, new String[]{"Hold", "Toggle"},
 				() -> c.freeLookMode, v -> c.freeLookMode = v);
 		toggle(freeCam, "Смотреть спереди", "Start in front", () -> c.freeLookView == 1, () -> c.freeLookView = 1 - c.freeLookView);

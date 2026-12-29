@@ -12,7 +12,7 @@ import net.minecraft.util.Mth;
 /** Свободный обзор: камера крутится вокруг, персонаж смотрит и идёт как раньше. Сквозь блоки не проходит. */
 public final class FreeLook {
 	private static KeyMapping key;
-	/** running: камера наша (включая плавный возврат); looking: мышь крутит камеру. */
+	/** running: камера наша; looking: мышь крутит камеру. */
 	private static boolean running, looking;
 	private static CameraType before;
 	private static float targetYaw, targetPitch, yaw, pitch, distance, wheel;
@@ -35,8 +35,12 @@ public final class FreeLook {
 				if (clicked) want = !want;
 			} else want = key.isDown() && client.screen == null;
 
-			if (want && !looking) start(client);
-			looking = want;
+			if (!want) {
+				stop(); // отпустили клавишу: сразу обычный вид
+				return;
+			}
+			if (!looking) start(client);
+			looking = true;
 		});
 	}
 
@@ -101,26 +105,11 @@ public final class FreeLook {
 		last = now;
 		Config c = Config.INSTANCE;
 
-		float home = before == CameraType.FIRST_PERSON ? 0 : 4;
-		float turnRate, moveRate;
-		if (looking) {
-			turnRate = 40 - c.freeLookSmooth * 0.35f;
-			moveRate = c.freeLookFlyOut * 0.2f;
-		} else {
-			targetYaw = player.getYRot();
-			targetPitch = player.getXRot();
-			turnRate = moveRate = c.freeLookReturn * 0.2f;
-		}
-		float turn = 1 - (float) Math.exp(-turnRate * dt);
+		// плавность 0: камера идёт за мышью без задержки
+		float turn = c.freeLookSmooth <= 0 ? 1 : 1 - (float) Math.exp(-(40 - c.freeLookSmooth * 0.35f) * dt);
 		yaw += Mth.wrapDegrees(targetYaw - yaw) * turn;
 		pitch += (targetPitch - pitch) * turn;
-		distance += ((looking ? wheel : home) - distance) * (1 - (float) Math.exp(-moveRate * dt));
-
-		if (!looking && Math.abs(distance - home) < 0.08f && Math.abs(Mth.wrapDegrees(targetYaw - yaw)) < 1
-				&& Math.abs(targetPitch - pitch) < 1) {
-			stop();
-			return false;
-		}
+		distance += (wheel - distance) * (1 - (float) Math.exp(-c.freeLookFlyOut * 0.2f * dt));
 		return true;
 	}
 
