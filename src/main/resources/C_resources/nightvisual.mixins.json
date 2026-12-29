@@ -1,0 +1,24 @@
+{
+  "required": true,
+  "package": "com.nightvisual.mixin",
+  "compatibilityLevel": "JAVA_21",
+  "client": [
+    "ItemInHandRendererMixin",
+    "ScreenEffectMixin",
+    "GameRendererMixin",
+    "LevelRendererMixin",
+    "ParticleEngineMixin",
+    "ClientLevelMixin",
+    "EntityRenderMixin",
+    "OptionAccessor",
+    "MinecraftMixin",
+    "SkyMixin",
+    "FogMixin",
+    "MouseScrollMixin",
+    "PlayerTabMixin",
+    "NameTagMixin"
+  ],
+  "injectors": {
+    "defaultRequire": 1
+  }
+}
