@@ -626,7 +626,7 @@ final class Perf {
 		private void look(net.minecraft.client.gui.GuiGraphics g) {
 			Config c = Config.INSTANCE;
 			int accent = c.argb(0xFF);
-			Ui.text(g, Lang.t("Интерфейс", "Interface"), 12, 30, 0xFF807B90);
+			Ui.text(g, Lang.t("Интерфейс", "Interface"), 12, 30, 0xFFA7A2B8);
 			Ui.text(g, Lang.t("Прозрачность меню", "Menu opacity"), 12, 46, 0xFFE6E2F2);
 			String percent = Math.round(c.menuAlpha * 100) + "%";
 			Ui.text(g, percent, 140 - Ui.width(percent), 46, 0xFFB9B4C8);
@@ -662,13 +662,13 @@ final class Perf {
 		}
 
 		private void check(net.minecraft.client.gui.GuiGraphics g, int y, String name, boolean on, java.util.function.DoubleConsumer flip) {
-			Ui.text(g, name, 12, y, on ? 0xFFFFFFFF : 0xFF9C97AC);
+			Ui.text(g, name, 12, y, on ? 0xFFFFFFFF : 0xFFBDB9CC);
 			Ui.round(g, 130, y - 1, 10, 10, 3, on ? Config.INSTANCE.argb(0xFF) : 0xFF2A2636);
 			zones.add(new Zone(12, y - 4, 128, 16, flip));
 		}
 
 		private void graph(net.minecraft.client.gui.GuiGraphics g) {
-			Ui.text(g, Lang.t("Производительность", "Performance"), 160, 30, 0xFF807B90);
+			Ui.text(g, Lang.t("Производительность", "Performance"), 160, 30, 0xFFA7A2B8);
 			String head = Math.round(fps) + " FPS · 1% " + Math.round(low) + " · "
 					+ String.format(java.util.Locale.ROOT, "%.1f ms", frameMs);
 			Ui.text(g, head, 354 - Ui.width(head), 41, 0xFFE6E2F2);
@@ -688,9 +688,9 @@ final class Perf {
 			for (int i = 0; i <= 4; i++) {
 				g.fill(gx, gy + gh * i / 4, gx + gw, gy + gh * i / 4 + 1, 0x1CFFFFFF);
 				String label = (60 - 15 * i) + Lang.t("с", "s");
-				Ui.small(g, label, gx + gw * i / 4 - Ui.smallWidth(label) / 2, gy + gh + 4, 0xFF807B90);
+				Ui.small(g, label, gx + gw * i / 4 - Ui.smallWidth(label) / 2, gy + gh + 4, 0xFFA7A2B8);
 			}
-			Ui.small(g, Math.round(top) + " FPS", gx + 2, gy + 2, 0xFF807B90);
+			Ui.small(g, Math.round(top) + " FPS", gx + 2, gy + 2, 0xFFA7A2B8);
 			for (int k = COLORS.length - 1; k >= 0; k--) {
 				int i = order.get(k);
 				if (!active(i)) continue;
@@ -718,12 +718,12 @@ final class Perf {
 				if (step < 0) startTest();
 			}));
 			String hint = step >= 0 ? step + "/" + queue.size() : tested ? Lang.t("точные цифры", "exact") : Lang.t("только CPU", "CPU only");
-			Ui.small(g, hint, 252, H - 21, 0xFF9C97AC);
+			Ui.small(g, hint, 252, H - 21, 0xFFBDB9CC);
 		}
 
 		private void system(net.minecraft.client.gui.GuiGraphics g) {
 			Config c = Config.INSTANCE;
-			Ui.text(g, Lang.t("Система", "System"), 372, 30, 0xFF807B90);
+			Ui.text(g, Lang.t("Система", "System"), 372, 30, 0xFFA7A2B8);
 			Ui.text(g, Lang.t("Язык", "Language"), 372, 46, 0xFFE6E2F2);
 			button(g, 372, 59, "English", c.english, p -> c.english = true);
 			button(g, 372, 79, "Русский", !c.english, p -> c.english = false);
@@ -1050,7 +1050,7 @@ final class Shulkers {
 		bar(g, list, x + 6, y + 62, w - 12, color);
 		Ui.small(g, summary(list), x + 6, y + 70, 0xFFB4B4C6);
 		String open = "[" + keyName() + "] " + Lang.t("открыть", "open");
-		Ui.small(g, open, x + w - 6 - Ui.smallWidth(open), y + 70, 0xFF77778A);
+		Ui.small(g, open, x + w - 6 - Ui.smallWidth(open), y + 70, 0xFF9C9CB2);
 	}
 
 	/** Большое окно в цвет коробки, по центру экрана. */

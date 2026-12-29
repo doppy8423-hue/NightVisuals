@@ -32,7 +32,7 @@ public final class Hud {
 	/** true, пока открыт редактор HUD: показываем примеры пустых элементов. */
 	public static boolean editing;
 	static final int TEXT = 0xFFF2F2F7;
-	private static final int DIM = 0xFF9A9AAE;
+	private static final int DIM = 0xFFC2C2D4;
 	private static final Identifier RING = NightVisual.id("textures/ring.png");
 
 	/** Где сейчас нарисованы элементы {x, y, w, h} — нужно для перетаскивания. */

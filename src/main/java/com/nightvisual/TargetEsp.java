@@ -11,12 +11,12 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Эффекты на текущей цели (в кого целишься или кого ударил), девять стилей.
+ * Эффекты на текущей цели (в кого целишься или кого ударил), десять стилей.
  * Рисуется с проверкой глубины: сквозь стены и на невидимых не видно.
  * Все точки считаются относительно камеры, чтобы линии не дрожали на больших координатах.
  */
 public final class TargetEsp {
-	public static final int CIRCLE = 0, GHOST = 1, NEXOR = 2, HOLOGRAM = 3, LIGHTNING = 4, CHAINS = 5, SHARDS = 6, HALO = 7, SEAL = 8;
+	public static final int CIRCLE = 0, GHOST = 1, NEXOR = 2, HOLOGRAM = 3, LIGHTNING = 4, CHAINS = 5, SHARDS = 6, HALO = 7, SEAL = 8, SCAN = 9;
 
 	/** Общие буферы точек ленты: новые массивы каждый кадр не создаются. */
 	private static final int MAX = 96;
@@ -38,7 +38,7 @@ public final class TargetEsp {
 	/** Старые настройки (квадрат, призраки, кольцо) переносятся в новый список стилей. */
 	public static int style() {
 		Config c = Config.INSTANCE;
-		if (c.espStyle < 0 || c.espStyle > SEAL) c.espStyle = c.espMode == 0 ? NEXOR : c.espMode == 2 ? CIRCLE : GHOST;
+		if (c.espStyle < 0 || c.espStyle > SCAN) c.espStyle = c.espMode == 0 ? NEXOR : c.espMode == 2 ? CIRCLE : GHOST;
 		return c.espStyle;
 	}
 
@@ -89,6 +89,7 @@ public final class TargetEsp {
 			case SHARDS -> shards(x, y, z, w, h, a, time);
 			case HALO -> halo(x, y, z, w, h, a, time);
 			case SEAL -> seals(x, y, z, w, h, a, time);
+			case SCAN -> scan(x, y, z, w, h, partial, a, time);
 			default -> frame(base, a, time);
 		}
 		buffer = null;
@@ -441,6 +442,101 @@ public final class TargetEsp {
 		tone = 1;
 		strip(parts, true, first, light(color(a), 0.2f), Math.max(0.2f, c.espGlow) * (1.2f + 0.3f * pulse));
 		circleLine(x, level, z, r * 0.78f, width() * 0.35f, 0.5f * a, c.espGlow * 0.5f);
+	}
+
+	// ---------- Scan ----------
+
+	/** Высоты внутри полосы: мягкие края и яркая линия посередине. */
+	private static final float[] SCAN_AT = {-1, -0.55f, -0.16f, 0, 0.16f, 0.55f, 1};
+	private static final float[] SCAN_ALPHA = {0, 0.5f, 0.7f, 1, 0.7f, 0.5f, 0};
+	/** Цвета с ролика: розовый, фиолетовый, золотой. */
+	private static final int[] SCAN_COLORS = {0xFF6FC8, 0x9A6CFF, 0xFFC45E};
+
+	/** Переливающаяся полоса обхватывает тело и ходит от головы до ног и обратно. */
+	private static void scan(float x, float y, float z, float w, float h, float partial, float a, double time) {
+		Config c = Config.INSTANCE;
+		boolean human = shown instanceof net.minecraft.world.entity.player.Player;
+		// у игрока голова модели чуть выше хитбокса
+		float top = human ? h * 1.04f : h;
+		float half = 0.11f * c.espSize;
+		float level = (float) (top * (0.5 + 0.5 * Math.cos(time * Math.PI / 1.4)));
+		float yaw = shown.yBodyRotO + wrap(shown.yBodyRot - shown.yBodyRotO) * partial;
+		double turn = Math.toRadians(yaw);
+		float cos = (float) Math.cos(turn), sin = (float) Math.sin(turn);
+		float grow = 0.025f + 0.03f * (1 - a);
+		if (human) {
+			// ноги, корпус с руками, голова: размеры частей модели игрока
+			float legs = top * 0.375f, neck = top * 0.75f;
+			wrapBand(x, y, z, cos, sin, 0.235f + grow, 0.118f + grow, 0, legs, level, half, a, time);
+			wrapBand(x, y, z, cos, sin, 0.47f + grow, 0.125f + grow, legs, neck, level, half, a, time);
+			wrapBand(x, y, z, cos, sin, 0.25f + grow, 0.25f + grow, neck, top, level, half, a, time);
+		} else {
+			wrapBand(x, y, z, cos, sin, w * 0.5f + grow, w * 0.5f + grow, 0, top, level, half, a, time);
+		}
+		tone = 0;
+	}
+
+	private static float wrap(float degrees) {
+		return degrees - 360 * Math.round(degrees / 360);
+	}
+
+	/** Кусок полосы вокруг одной коробки тела: от low до high по высоте. */
+	private static void wrapBand(float x, float y, float z, float cos, float sin, float wide, float deep,
+			float low, float high, float level, float half, float a, double time) {
+		// полоса чуть выступает за край части тела, чтобы не пропадать на макушке и у ступней
+		float from = Math.max(low - 0.02f, level - half), to = Math.min(high + 0.02f, level + half);
+		if (to <= from) return;
+		float glow = Config.INSTANCE.espGlow;
+		for (int side = 0; side < 4; side++) {
+			for (int part = 0; part < 3; part++) {
+				double p = (side + part / 3.0) / 4, q = (side + (part + 1) / 3.0) / 4;
+				band(x, y, z, cos, sin, wide, deep, side, part / 3f, (part + 1) / 3f, p, q, from, to, level, half, 0.8f * a, time);
+				if (glow > 0) band(x, y, z, cos, sin, wide + 0.035f, deep + 0.035f, side, part / 3f, (part + 1) / 3f,
+						p, q, from, to, level, half, 0.28f * glow * a, time);
+			}
+		}
+	}
+
+	private static void band(float x, float y, float z, float cos, float sin, float wide, float deep, int side,
+			float s1, float s2, double p, double q, float from, float to, float level, float half, float a, double time) {
+		// два угла стенки в осях тела, затем поворот вместе с телом
+		float ax = side == 0 || side == 3 ? -wide : wide, az = side < 2 ? -deep : deep;
+		int next = (side + 1) % 4;
+		float bx = next == 0 || next == 3 ? -wide : wide, bz = next < 2 ? -deep : deep;
+		float lx1 = ax + (bx - ax) * s1, lz1 = az + (bz - az) * s1, lx2 = ax + (bx - ax) * s2, lz2 = az + (bz - az) * s2;
+		float x1 = x + lx1 * cos - lz1 * sin, z1 = z + lx1 * sin + lz1 * cos;
+		float x2 = x + lx2 * cos - lz2 * sin, z2 = z + lx2 * sin + lz2 * cos;
+		for (int i = 0; i + 1 < SCAN_AT.length; i++) {
+			float y1 = Math.max(from, level + SCAN_AT[i] * half), y2 = Math.min(to, level + SCAN_AT[i + 1] * half);
+			if (y2 <= y1) continue;
+			float t1 = (y1 - level) / half, t2 = (y2 - level) / half;
+			face(x1, y + y1, z1, scanColor(p, t1, a, time), x2, y + y1, z2, scanColor(q, t1, a, time),
+					x2, y + y2, z2, scanColor(q, t2, a, time), x1, y + y2, z1, scanColor(p, t2, a, time));
+		}
+	}
+
+	/** Цвет точки полосы: around — место по кругу 0..1, t — высота внутри полосы от -1 до 1. */
+	private static int scanColor(double around, float t, float a, double time) {
+		Config c = Config.INSTANCE;
+		int i = 0;
+		while (i < SCAN_AT.length - 2 && t > SCAN_AT[i + 1]) i++;
+		float k = Math.max(0, Math.min(1, (t - SCAN_AT[i]) / (SCAN_AT[i + 1] - SCAN_AT[i])));
+		float alpha = (SCAN_ALPHA[i] + (SCAN_ALPHA[i + 1] - SCAN_ALPHA[i]) * k) * a;
+		// перелив: цвет плывёт по кругу, по высоте и со временем
+		double shift = around * 2 + t * 0.22 + time * 0.35;
+		int color;
+		if (c.espThemeSync || c.espRainbow) {
+			tone = (float) (0.5 - 0.5 * Math.cos(shift * Math.PI * 2));
+			color = color(alpha);
+		} else {
+			double at = (shift - Math.floor(shift)) * SCAN_COLORS.length;
+			int first = (int) at % SCAN_COLORS.length;
+			int alphaBits = (int) (255 * Math.max(0, Math.min(1, alpha * c.espAlpha))) << 24;
+			color = Ui.mix(alphaBits | SCAN_COLORS[first], alphaBits | SCAN_COLORS[(first + 1) % SCAN_COLORS.length],
+					(float) (at - Math.floor(at)));
+		}
+		// металлический блик посередине
+		return light(color, Math.max(0, 1 - Math.abs(t) / 0.3f) * 0.75f);
 	}
 
 	// ---------- примитивы ----------

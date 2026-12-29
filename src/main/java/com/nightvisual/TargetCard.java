@@ -334,7 +334,7 @@ final class TargetCard {
 
 				int bx = width - 214, by = height - 42;
 				Ui.round(g, bx - 4, by - 13, 214, 52, 6, 0xE6100E18);
-				Ui.text(g, "Подсказка выезжает", bx, by - 10, 0xFF9C97AC);
+				Ui.text(g, "Подсказка выезжает", bx, by - 10, 0xFFBDB9CC);
 				for (int i = 0; i < SIDES.length; i++) {
 					int n = i;
 					button(g, bx + i * 41, by, 40, SIDES[i], l.tip == i, () -> {
@@ -399,7 +399,7 @@ final class TargetCard {
 		private void partsTab(GuiGraphics g, Layout l) {
 			Config c = Config.INSTANCE;
 			Ui.round(g, 4, 20, 92, height - 24, 6, 0xE6100E18);
-			Ui.text(g, "Части", 9, 23, 0xFF9C97AC);
+			Ui.text(g, "Части", 9, 23, 0xFFBDB9CC);
 			for (int i = 0; i < PARTS; i++) {
 				int n = i, y = 33 + i * 11;
 				boolean on = l.parts[i][4] > 0;
@@ -414,12 +414,12 @@ final class TargetCard {
 				}, null));
 				buttons.add(new Button(6, y - 1, 72, 11, () -> selected = n, null));
 			}
-			Ui.text(g, "Заводские", 9, 113, 0xFF9C97AC);
+			Ui.text(g, "Заводские", 9, 113, 0xFFBDB9CC);
 			for (int i = 0; i < PRESETS.length; i++) {
 				int n = i;
 				button(g, 8, 123 + i * 13, 84, PRESETS[i], false, () -> apply(preset(n)));
 			}
-			Ui.text(g, "Свои (ПКМ — удалить)", 9, 177, 0xFF9C97AC);
+			Ui.text(g, "Свои (ПКМ — удалить)", 9, 177, 0xFFBDB9CC);
 			int y = 187;
 			for (int i = 0; i < c.thSaved.size(); i++) {
 				int n = i;
@@ -445,7 +445,7 @@ final class TargetCard {
 				slider(g, px, py + 12, 70, "Толщина", r[3], 4, 16, v -> resize(layout().parts[HEALTH][2], v));
 			} else {
 				slider(g, px, py, 70, "Размер", r[3], 6, 24, v -> resize(layout().parts[selected][2], v));
-				Ui.text(g, "Тащи мышкой по карточке", px, py + 12, 0xFF9C97AC);
+				Ui.text(g, "Тащи мышкой по карточке", px, py + 12, 0xFFBDB9CC);
 			}
 		}
 
@@ -453,7 +453,7 @@ final class TargetCard {
 			Config c = Config.INSTANCE;
 			int x = width - 150;
 			Ui.round(g, x - 4, 20, 150, 92, 6, 0xE6100E18);
-			Ui.text(g, "Карточка в мире", x, 23, 0xFF9C97AC);
+			Ui.text(g, "Карточка в мире", x, 23, 0xFFBDB9CC);
 			button(g, x, 34, 68, "На экране", !c.thFollow, () -> c.thFollow = false);
 			button(g, x + 72, 34, 68, "У цели", c.thFollow, () -> c.thFollow = true);
 			if (c.thFollow) {
@@ -463,7 +463,7 @@ final class TargetCard {
 				Ui.text(g, "Место: «Редактировать HUD»", x, 56, 0xFFB9B4C8);
 			}
 			slider(g, x, 80, 66, "Размер", c.sizes.getOrDefault("target", 1f), 0.5f, 2, v -> c.sizes.put("target", v));
-			if (c.thFollow) Ui.text(g, "Карточку можно тащить", x, 96, 0xFF9C97AC);
+			if (c.thFollow) Ui.text(g, "Карточку можно тащить", x, 96, 0xFFBDB9CC);
 		}
 
 		/** Меняет размер выбранной части и не даёт ей вылезти за карточку. */

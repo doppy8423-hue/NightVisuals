@@ -104,7 +104,7 @@ public final class AltGui extends Screen {
 		Ui.round(g, SIDE + 8, 7, W - SIDE - 70, 18, 6, 0xFF1D1A28);
 		boolean caret = System.currentTimeMillis() / 500 % 2 == 0;
 		String typed = query.isEmpty() ? (c.english ? "Search..." : "Поиск...") : query + (caret ? "_" : "");
-		Ui.small(g, typed, SIDE + 15, 12, query.isEmpty() ? 0xFF77778A : 0xFFFFFFFF);
+		Ui.small(g, typed, SIDE + 15, 12, query.isEmpty() ? 0xFF9C9CB2 : 0xFFFFFFFF);
 		// переключатель языка
 		Ui.round(g, W - 56, 7, 49, 18, 6, 0xFF1D1A28);
 		Ui.gradient(g, c.english ? W - 31 : W - 54, 9, 22, 14, 5, accent, second);
@@ -145,7 +145,7 @@ public final class AltGui extends Screen {
 		String head = !find.isEmpty() ? (c.english ? "Found" : "Найдено") : (c.english ? NAMES_EN : NAMES_RU)[tab];
 		Ui.small(g, head, SIDE + 10, HEAD + 4 - scroll, 0xFFFFFFFF);
 		String count = (c.english ? "enabled " : "включено ") + enabled + " / " + list.size();
-		Ui.small(g, count, W - 10 - Ui.smallWidth(count), HEAD + 4 - scroll, 0xFF77778A);
+		Ui.small(g, count, W - 10 - Ui.smallWidth(count), HEAD + 4 - scroll, 0xFF9C9CB2);
 
 		for (int i = 0; i < list.size(); i++) {
 			ClickGui.Module m = list.get(i);
@@ -245,7 +245,7 @@ public final class AltGui extends Screen {
 		String value = get.get();
 		Ui.round(g, x, y, w, 16, 6, active ? 0xFF2D2742 : 0xFF25212F);
 		String shown = value.isEmpty() && !active ? hint : value + (active && System.currentTimeMillis() / 500 % 2 == 0 ? "_" : "");
-		Ui.small(g, shown, x + 6, y + 5, value.isEmpty() && !active ? 0xFF77778A : 0xFFFFFFFF);
+		Ui.small(g, shown, x + 6, y + 5, value.isEmpty() && !active ? 0xFF9C9CB2 : 0xFFFFFFFF);
 		click(x, y, w, 16, p -> {
 			focus = id;
 			typedGet = get;
