@@ -8,7 +8,7 @@ import org.joml.Matrix4fc;
 import java.util.HashMap;
 import java.util.Map;
 
-/** Новые секции чанков плавно поднимаются снизу. Только картинка: блоки и хитбоксы на месте. */
+/** Новые секции чанков плавно опускаются сверху (без Sodium). Только картинка: блоки и хитбоксы на месте. */
 public final class ChunkAnimator {
 	/** секция -> когда впервые нарисована */
 	private static final Map<Long, Long> SEEN = new HashMap<>();
@@ -28,6 +28,6 @@ public final class ChunkAnimator {
 		// под ногами не анимируем, чтобы не казалось, что пол пропал
 		if (t >= 1 || Math.abs(x + 8 - mc.player.getX()) < 24 && Math.abs(z + 8 - mc.player.getZ()) < 24) return view;
 		float left = (1 - t) * (1 - t) * (1 - t);
-		return new Matrix4f(view).translate(0, -left * c.chunkHeight, 0);
+		return new Matrix4f(view).translate(0, left * c.chunkHeight, 0);
 	}
 }

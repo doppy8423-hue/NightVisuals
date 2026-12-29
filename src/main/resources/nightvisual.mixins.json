@@ -21,6 +21,8 @@
     "CameraMixin",
     "EntityTurnMixin",
     "ChunkAnimatorMixin",
+    "SodiumShaderMixin",
+    "SodiumUniformMixin",
     "ItemStateMixin",
     "ItemEntityRendererMixin"
   ],

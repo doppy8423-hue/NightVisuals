@@ -8,11 +8,13 @@ import org.spongepowered.asm.mixin.extensibility.IMixinInfo;
 import java.util.List;
 import java.util.Set;
 
-/** Sodium переписывает отрисовку чанков, поэтому вместе с ним миксин Chunk Animator не подключается. */
+/** Sodium переписывает отрисовку чанков: вместе с ним у Chunk Animator свои миксины. */
 public class MixinPlugin implements IMixinConfigPlugin {
 	@Override
 	public boolean shouldApplyMixin(String target, String mixin) {
-		return !mixin.endsWith("ChunkAnimatorMixin") || !FabricLoader.getInstance().isModLoaded("sodium");
+		boolean sodium = FabricLoader.getInstance().isModLoaded("sodium");
+		if (mixin.endsWith("ChunkAnimatorMixin")) return !sodium;
+		return sodium || !mixin.contains(".Sodium");
 	}
 
 	@Override public void onLoad(String mixinPackage) {}
