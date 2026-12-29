@@ -400,18 +400,18 @@ public class ClickGui extends Screen {
 		physics.aboutRu = "Предметы лежат на полу";
 		physics.aboutEn = "Items lie on the ground";
 
-		Module look = add(UTILITY, "Free Look", "Free Look", () -> c.freeLook, () -> c.freeLook = !c.freeLook,
+		Module freeCam = add(UTILITY, "Free Look", "Free Look", () -> c.freeLook, () -> c.freeLook = !c.freeLook,
 				new Slider("Дистанция", "Distance", 1, 12, () -> c.freeLookDistance, v -> c.freeLookDistance = v),
 				new Slider("Плавность", "Smoothness", 0, 100, () -> c.freeLookSmooth, v -> c.freeLookSmooth = v),
 				new Slider("Скорость отлёта", "Fly-out speed", 10, 100, () -> c.freeLookFlyOut, v -> c.freeLookFlyOut = v),
 				new Slider("Скорость возврата", "Return speed", 10, 100, () -> c.freeLookReturn, v -> c.freeLookReturn = v));
-		choice(look, "Режим", "Mode", new String[]{"Удерживать", "Переключать"}, new String[]{"Hold", "Toggle"},
+		choice(freeCam, "Режим", "Mode", new String[]{"Удерживать", "Переключать"}, new String[]{"Hold", "Toggle"},
 				() -> c.freeLookMode, v -> c.freeLookMode = v);
-		toggle(look, "Смотреть спереди", "Start in front", () -> c.freeLookView == 1, () -> c.freeLookView = 1 - c.freeLookView);
-		toggle(look, "Инвертировать Y", "Invert Y", () -> c.freeLookInvert, () -> c.freeLookInvert = !c.freeLookInvert);
-		toggle(look, "Колесо меняет дистанцию", "Wheel zoom", () -> c.freeLookScroll, () -> c.freeLookScroll = !c.freeLookScroll);
-		look.aboutRu = "Левый Alt — осмотреться";
-		look.aboutEn = "Left Alt to look around";
+		toggle(freeCam, "Смотреть спереди", "Start in front", () -> c.freeLookView == 1, () -> c.freeLookView = 1 - c.freeLookView);
+		toggle(freeCam, "Инвертировать Y", "Invert Y", () -> c.freeLookInvert, () -> c.freeLookInvert = !c.freeLookInvert);
+		toggle(freeCam, "Колесо меняет дистанцию", "Wheel zoom", () -> c.freeLookScroll, () -> c.freeLookScroll = !c.freeLookScroll);
+		freeCam.aboutRu = "Левый Alt — осмотреться";
+		freeCam.aboutEn = "Left Alt to look around";
 
 		Module noDamage = add(UTILITY, "No Friend Damage", "No Friend Damage", () -> c.noFriendDamage,
 				() -> c.noFriendDamage = !c.noFriendDamage);
