@@ -415,7 +415,8 @@ final class Perf {
 	private static final String[] NAMES = {"Шейдерное небо", "Target ESP", "Jump Circle New", "Jump Circle Old",
 			"Kill Effect", "Ghost", "Trails", "Плащ", "Крылья", "Хитбоксы", "Нимб", "Шляпа", "Обводка блока",
 			"Свой шрифт HUD", "Ватермарка", "Координаты", "Эффекты зелий", "Броня", "Клавиши", "Target HUD",
-			"Низкое HP", "Кулдауны", "Мелочи HUD", "Список функций"};
+			"Низкое HP", "Кулдауны", "Мелочи HUD", "Список функций",
+			"Hit Particles"};
 	private static final int COUNT = NAMES.length, SECONDS = 60;
 	private static final int[] COLORS = {0xFFFF6B8B, 0xFF7CF5A0, 0xFFB98CFF, 0xFFFFD36B, 0xFF6BD8FF};
 
