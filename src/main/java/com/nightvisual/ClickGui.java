@@ -222,10 +222,14 @@ public class ClickGui extends Screen {
 		mode(jump, "Rotation Mode", new String[]{"OFF", "RIGHT", "LEFT"},
 				() -> c.circleSpin == 0 ? 0 : c.circleSpin > 0 ? 1 : 2,
 				v -> c.circleSpin = v == 0 ? 0 : v == 1 ? 1 : -1);
-		add(VISUALS, "Трейл", "Trail", () -> c.trail, () -> c.trail = !c.trail,
+		// клавиши, назначенные на старые названия, переезжают на новые
+		Integer oldTrail = c.binds.remove("Trail"), oldCopies = c.binds.remove("Trails New");
+		if (oldTrail != null) c.binds.put("Trails", oldTrail);
+		if (oldCopies != null) c.binds.put("Ghost", oldCopies);
+		add(VISUALS, "Trails", "Trails", () -> c.trail, () -> c.trail = !c.trail,
 				new Slider("Высота", "Height", 0.2f, 1.5f, () -> c.trailHeight, v -> c.trailHeight = v),
 				new Slider("Время", "Time", 0.2f, 2, () -> c.trailTime, v -> c.trailTime = v));
-		Module copies = add(VISUALS, "Trails New", "Trails New", () -> c.trailNew, () -> c.trailNew = !c.trailNew,
+		Module copies = add(VISUALS, "Ghost", "Ghost", () -> c.trailNew, () -> c.trailNew = !c.trailNew,
 				new Slider("Расстояние", "Spacing", 0.6f, 3, () -> c.tnSpace, v -> c.tnSpace = v),
 				new Slider("Время", "Time", 0.5f, 3, () -> c.tnTime, v -> c.tnTime = v),
 				new Slider("Прозрачность", "Opacity", 0.2f, 1, () -> c.tnAlpha, v -> c.tnAlpha = v));
@@ -261,6 +265,10 @@ public class ClickGui extends Screen {
 		Module opt = add(UTILITY, "Оптимизация", "Optimization", () -> c.optimization, () -> c.optimization = !c.optimization,
 				new Slider("Дальность мобов", "Mob range", 16, 96, () -> c.mobDistance, v -> c.mobDistance = Math.round(v)));
 		toggle(opt, "Режим «Слабый ПК»", "Low-end PC preset", null, ClickGui::lowPreset);
+		toggle(opt, "Буст настроек игры", "Boost game settings", null, Boost::apply);
+		toggle(opt, "Вернуть настройки игры", "Restore game settings", null, Boost::restore);
+		toggle(opt, "Скрыть дальний лут и опыт", "Hide far items and XP", () -> c.noFarItems, () -> c.noFarItems = !c.noFarItems);
+		toggle(opt, "Скрыть картины", "Hide paintings", () -> c.noPaintings, () -> c.noPaintings = !c.noPaintings);
 		toggle(opt, "Убрать частицы", "No particles", () -> c.noParticles, () -> c.noParticles = !c.noParticles);
 		toggle(opt, "Без частиц ломания", "No break particles", () -> c.noBreakParticles, () -> c.noBreakParticles = !c.noBreakParticles);
 		toggle(opt, "Без дождя и снега", "No rain and snow", () -> c.noWeather, () -> c.noWeather = !c.noWeather);
@@ -303,7 +311,7 @@ public class ClickGui extends Screen {
 		add(INTERFACE, "Общая косметика", "Shared cosmetics", () -> c.sync, () -> c.sync = !c.sync);
 		add(INTERFACE, "Интро при входе", "Join intro", () -> c.intro, () -> c.intro = !c.intro);
 		add(INTERFACE, "Свой шрифт на HUD", "Custom HUD font", () -> c.hudFont, () -> c.hudFont = !c.hudFont);
-		add(INTERFACE, "Производительность", "Performance", null, () -> Minecraft.getInstance().setScreen(new Perf.Panel()));
+		add(INTERFACE, "Производительность", "Performance", null, () -> Minecraft.getInstance().setScreen(new Perf.Panel(false)));
 		add(INTERFACE, "Редактировать HUD", "Edit HUD", null, () -> Minecraft.getInstance().setScreen(new HudEditor()));
 		add(INTERFACE, "Сбросить HUD", "Reset HUD", null, () -> {
 			c.positions.clear();
@@ -467,8 +475,8 @@ public class ClickGui extends Screen {
 		describe("Shader Sky", "Своё живое небо", "Animated shader sky");
 		describe("Jump Circle New", "Круг по блокам", "Ring that follows blocks");
 		describe("Jump Circle Old", "Круг под прыжком", "Ring under a jump");
-		describe("Trail", "Виден от 3 лица", "Third person only");
-		describe("Trails New", "Копии позади, от 3 лица", "Afterimages, third person");
+		describe("Trails", "Виден от 3 лица", "Third person only");
+		describe("Ghost", "Копии позади, от 3 лица", "Afterimages, third person");
 		describe("Fireflies", "Огоньки вокруг тебя", "Glowing dots around");
 		describe("Gamma", "Светло в темноте", "Fullbright");
 		describe("Hitboxes", "Свой вид хитбоксов", "Custom hitbox look");
@@ -504,6 +512,24 @@ public class ClickGui extends Screen {
 		toggle(knifeSound, "Осмотр", "Inspect Sound", () -> c.knifeInspect, () -> c.knifeInspect = !c.knifeInspect);
 		choice(knifeSound, "Клавиша осмотра", "Inspect key", new String[]{"V", "R", "G", "Y"},
 				new String[]{"V", "R", "G", "Y"}, () -> c.inspectKey, v -> c.inspectKey = v);
+		// описания для остальных функций
+		describe("Low health", "Предупреждает о низком HP", "Warns when health is low");
+		describe("Cooldowns", "Перезарядка предметов", "Item cooldowns");
+		describe("Totem effect", "Эффект при сносе тотема", "Effect on totem pop");
+		describe("Hit sound", "Свой звук попадания", "Custom hit sound");
+		describe("Kill sound", "Свой звук убийства", "Custom kill sound");
+		describe("Notifications", "Сообщения о событиях", "Event pop-ups");
+		describe("Item counter", "Сколько важных предметов", "Counts key items");
+		describe("Armor warning", "Броня скоро сломается", "Armor is about to break");
+		describe("CPS", "Клики в секунду", "Clicks per second");
+		describe("Hit Marker", "Отметка попадания", "Marks your hits");
+		describe("Cape", "Плащ за спиной", "Cape on your back");
+		describe("Wing wardrobe", "Выбор крыльев", "Pick your wings");
+		describe("Menu style", "Два вида меню", "Two menu layouts");
+		describe("Shared cosmetics", "Видно косметику друг друга", "See each other's cosmetics");
+		describe("Custom HUD font", "Свой шрифт на экране", "Own HUD font");
+		describe("Performance", "Что и сколько тратит FPS", "What costs FPS");
+		describe("Knife sounds", "Звуки при взмахе и осмотре", "Swing and inspect sounds");
 	}
 
 	private Module add(int cat, String ru, String en, BooleanSupplier on, Runnable click, Slider... sliders) {
@@ -626,6 +652,8 @@ public class ClickGui extends Screen {
 		Config c = Config.INSTANCE;
 		c.optimization = true;
 		c.noParticles = c.noBreakParticles = c.noWeather = c.noClouds = c.noStands = true;
+		c.noFarItems = c.noPaintings = c.noFarMobs = true;
+		c.shaderSky = false;
 		c.trail = c.trailNew = c.fireflies = c.hitParticles = false;
 		Minecraft mc = Minecraft.getInstance();
 		mc.options.entityShadows().set(false);
@@ -1313,7 +1341,7 @@ public class ClickGui extends Screen {
 
 		// профиль внизу
 		Minecraft mc = Minecraft.getInstance();
-		Ui.round(g, 5, H - 33, SIDE - 16, 28, 7, 0x14FFFFFF);
+		Ui.round(g, 5, H - 33, SIDE - 16, 28, 7, inside(mx, my, 5, H - 33, SIDE - 16, 28) ? 0x2EFFFFFF : 0x14FFFFFF);
 		if (mc.player != null) Hud.face(g, mc.player, 10, H - 28, 18);
 		else Ui.logo(g, 10, H - 28, 18);
 		Ui.title(g, fit(mc.getUser().getName(), SIDE - 48), 33, H - 29, 0xFFF2F2F7);
@@ -1844,6 +1872,10 @@ public class ClickGui extends Screen {
 		if (button == 0 && weaponClick(px, py)) return true;
 		if (button == 0 && showPreview() && inside(px, py, DOCK_X, LIST_Y, W - DOCK_X, H - LIST_Y)) {
 			turning = true;
+			return true;
+		}
+		if (button == 0 && inside(px, py, 5, H - 33, SIDE - 16, 28)) {
+			Minecraft.getInstance().setScreen(new Perf.Panel(true));
 			return true;
 		}
 		for (int i = 0; i < SIDE_TABS.length; i++) {

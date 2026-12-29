@@ -44,7 +44,7 @@ public final class WorldVisuals {
 		Perf.run("Target ESP", Config.INSTANCE.targetEsp, () -> TargetEsp.draw(buffer, base, camera, mc.getDeltaTracker().getGameTimeDeltaPartialTick(false)));
 		Perf.run("Jump Circle New", Config.INSTANCE.jcNew, () -> JumpCircleNew.draw(buffer, base, camera));
 		Perf.run("Kill Effect", Config.INSTANCE.killEffect, () -> KillEffect.draw(buffer, base, camera));
-		Perf.run("Trails New", Config.INSTANCE.trailNew || Config.INSTANCE.totemEffect, () -> TrailNew.draw(buffer, base, camera));
+		Perf.run("Ghost", Config.INSTANCE.trailNew || Config.INSTANCE.totemEffect, () -> TrailNew.draw(buffer, base, camera));
 		matrices.pushPose();
 		matrices.translate(-camera.x, -camera.y, -camera.z);
 		Matrix4f m = matrices.last().pose();
@@ -56,7 +56,7 @@ public final class WorldVisuals {
 			}
 		});
 
-		if (third) Perf.run("Трейл", Config.INSTANCE.trail, () -> trail(buffer, m, now));
+		if (third) Perf.run("Trails", Config.INSTANCE.trail, () -> trail(buffer, m, now));
 		if (Config.INSTANCE.cape && third) {
 			Perf.run("Плащ", true, () -> Tools.cape(sink, m, player, mc.getDeltaTracker().getGameTimeDeltaPartialTick(false)));
 		}

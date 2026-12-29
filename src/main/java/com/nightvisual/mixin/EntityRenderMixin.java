@@ -27,7 +27,16 @@ public class EntityRenderMixin {
 				|| entity.getType() == EntityType.GLOW_ITEM_FRAME)) {
 			cir.setReturnValue(false);
 		}
+		if (c.optimization && c.noPaintings && entity.getType() == EntityType.PAINTING) {
+			cir.setReturnValue(false);
+		}
 		Minecraft mc = Minecraft.getInstance();
+		// кучи лута и опыта вдали почти не видно, а рисовать их дорого
+		if (c.optimization && c.noFarItems && mc.player != null
+				&& (entity.getType() == EntityType.ITEM || entity.getType() == EntityType.EXPERIENCE_ORB)
+				&& entity.distanceToSqr(mc.player) > 24 * 24) {
+			cir.setReturnValue(false);
+		}
 		if (c.optimization && c.noFarMobs && entity instanceof Mob && mc.player != null
 				&& entity.distanceToSqr(mc.player) > c.mobDistance * c.mobDistance) {
 			cir.setReturnValue(false);

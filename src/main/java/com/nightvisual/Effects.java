@@ -422,7 +422,7 @@ final class Tools {
  */
 final class Perf {
 	private static final String[] NAMES = {"Шейдерное небо", "Target ESP", "Jump Circle New", "Jump Circle Old",
-			"Kill Effect", "Trails New", "Трейл", "Плащ", "Крылья", "Хитбоксы", "Нимб", "Шляпа", "Обводка блока",
+			"Kill Effect", "Ghost", "Trails", "Плащ", "Крылья", "Хитбоксы", "Нимб", "Шляпа", "Обводка блока",
 			"Свой шрифт HUD", "Ватермарка", "Координаты", "Эффекты зелий", "Броня", "Клавиши", "Target HUD",
 			"Низкое HP", "Кулдауны", "Мелочи HUD", "Список функций"};
 	private static final int COUNT = NAMES.length, SECONDS = 60;
@@ -561,12 +561,20 @@ final class Perf {
 		}
 	}
 
-	/** Окно «Производительность». */
+	/** Окно настроек: интерфейс, производительность и язык. Открывается кликом по своей голове. */
 	static final class Panel extends net.minecraft.client.gui.screens.Screen {
-		private static final int W = 360, H = 262;
+		private static final int W = 468, H = 260;
+		private static final String[] THEMES = {"purple_night", "ruby", "peach", "emerald", "cyber_blue", "lavender"};
 
-		Panel() {
-			super(net.minecraft.network.chat.Component.literal("Performance"));
+		private record Zone(int x, int y, int w, int h, java.util.function.DoubleConsumer run) {}
+
+		private final List<Zone> zones = new ArrayList<>();
+		private final boolean back;
+
+		/** back: закрытие возвращает в ClickGUI. */
+		Panel(boolean back) {
+			super(net.minecraft.network.chat.Component.literal("Settings"));
+			this.back = back;
 		}
 
 		private float size() {
@@ -580,7 +588,14 @@ final class Perf {
 
 		@Override
 		public void renderBackground(net.minecraft.client.gui.GuiGraphics g, int mouseX, int mouseY, float delta) {
-			g.fill(0, 0, width, height, 0x66000000);
+			g.fill(0, 0, width, height, 0x88000000);
+		}
+
+		@Override
+		public void onClose() {
+			Config.INSTANCE.save();
+			if (back) minecraft.setScreen(ClickGui.open());
+			else super.onClose();
 		}
 
 		@Override
@@ -591,20 +606,72 @@ final class Perf {
 			g.pose().scale(s);
 			Ui.plain = !Config.INSTANCE.hudFont;
 			try {
-				panel(g);
+				zones.clear();
+				Ui.round(g, 0, 0, W, H, 10, 0xF60C0A12);
+				String title = "NightMare Settings";
+				Ui.text(g, title, (W - Ui.width(title)) / 2, 9, 0xFFFFFFFF);
+				Ui.text(g, "×", W - 18, 9, 0xFFFFFFFF);
+				zones.add(new Zone(W - 26, 0, 26, 24, p -> onClose()));
+				g.fill(150, 28, 151, H - 10, 0x1CFFFFFF);
+				g.fill(362, 28, 363, H - 10, 0x1CFFFFFF);
+				look(g);
+				graph(g);
+				system(g);
 			} finally {
 				Ui.plain = false;
 				g.pose().popMatrix();
 			}
 		}
 
-		private void panel(net.minecraft.client.gui.GuiGraphics g) {
-			Ui.round(g, 0, 0, W, H, 10, 0xF20E0C15);
-			Ui.text(g, Lang.t("Производительность", "Performance"), 12, 10, 0xFFFFFFFF);
-			String head = Math.round(fps) + " FPS  ·  1% " + Math.round(low) + "  ·  "
+		private void look(net.minecraft.client.gui.GuiGraphics g) {
+			Config c = Config.INSTANCE;
+			int accent = c.argb(0xFF);
+			Ui.text(g, Lang.t("Интерфейс", "Interface"), 12, 30, 0xFF807B90);
+			Ui.text(g, Lang.t("Прозрачность меню", "Menu opacity"), 12, 46, 0xFFE6E2F2);
+			String percent = Math.round(c.menuAlpha * 100) + "%";
+			Ui.text(g, percent, 140 - Ui.width(percent), 46, 0xFFB9B4C8);
+			Ui.round(g, 12, 59, 128, 4, 2, 0xFF2A2636);
+			int fill = Math.round(128 * Math.max(0, Math.min(1, (c.menuAlpha - 0.3f) / 0.7f)));
+			Ui.round(g, 12, 59, fill, 4, 2, accent);
+			Ui.dot(g, 8 + fill, 57, 8, 0xFFFFFFFF);
+			zones.add(new Zone(12, 54, 128, 14, p -> c.menuAlpha = 0.3f + 0.7f * (float) Math.max(0, Math.min(1, (p - 12) / 128))));
+
+			check(g, 74, Lang.t("Своё главное меню", "Custom main menu"), c.customMenu, p -> c.customMenu = !c.customMenu);
+			check(g, 91, Lang.t("Заставка при входе", "Join intro"), c.intro, p -> c.intro = !c.intro);
+			check(g, 108, Lang.t("Свой шрифт HUD", "Custom HUD font"), c.hudFont, p -> c.hudFont = !c.hudFont);
+			check(g, 125, Lang.t("Меню в две колонки", "Two-column menu"), c.guiStyle != 0, p -> c.guiStyle = c.guiStyle == 0 ? 1 : 0);
+
+			Ui.text(g, Lang.t("Тема", "Theme"), 12, 146, 0xFFE6E2F2);
+			for (int i = 0; i < THEMES.length; i++) {
+				Themes.Theme theme = null;
+				for (Themes.Theme t : Themes.LIST) {
+					if (t.id().equals(THEMES[i])) theme = t;
+				}
+				if (theme == null) continue;
+				int x = 12 + (i % 2) * 66, y = 159 + (i / 2) * 30;
+				boolean chosen = c.theme.equals(theme.id()) && !c.rainbow;
+				Ui.round(g, x, y, 62, 26, 6, chosen ? 0xFF2C2440 : 0xFF17141F);
+				Ui.gradient(g, x + 5, y + 4, 52, 6, 3, 0xFF000000 | theme.a(), 0xFF000000 | theme.b());
+				Ui.small(g, Lang.t(theme.ru(), theme.en()).split(" ")[0], x + 5, y + 15, chosen ? 0xFFFFFFFF : 0xFFB9B4C8);
+				String id = theme.id();
+				zones.add(new Zone(x, y, 62, 26, p -> {
+					c.theme = id;
+					c.rainbow = false;
+				}));
+			}
+		}
+
+		private void check(net.minecraft.client.gui.GuiGraphics g, int y, String name, boolean on, java.util.function.DoubleConsumer flip) {
+			Ui.text(g, name, 12, y, on ? 0xFFFFFFFF : 0xFF9C97AC);
+			Ui.round(g, 130, y - 1, 10, 10, 3, on ? Config.INSTANCE.argb(0xFF) : 0xFF2A2636);
+			zones.add(new Zone(12, y - 4, 128, 16, flip));
+		}
+
+		private void graph(net.minecraft.client.gui.GuiGraphics g) {
+			Ui.text(g, Lang.t("Производительность", "Performance"), 160, 30, 0xFF807B90);
+			String head = Math.round(fps) + " FPS · 1% " + Math.round(low) + " · "
 					+ String.format(java.util.Locale.ROOT, "%.1f ms", frameMs);
-			Ui.text(g, head, W - 30 - Ui.width(head), 10, 0xFFB9B4C8);
-			Ui.text(g, "×", W - 18, 10, 0xFFFFFFFF);
+			Ui.text(g, head, 354 - Ui.width(head), 41, 0xFFE6E2F2);
 
 			// чем дороже функция, тем выше в списке
 			List<Integer> order = new ArrayList<>();
@@ -613,19 +680,17 @@ final class Perf {
 				int byActive = Boolean.compare(active(b), active(a));
 				return byActive != 0 ? byActive : Float.compare(value(b), value(a));
 			});
-
-			int gx = 14, gy = 28, gw = W - 28, gh = 72;
+			int gx = 162, gy = 54, gw = 190, gh = 70;
 			float top = 2;
 			for (int k = 0; k < COLORS.length; k++) {
 				for (float v : history[order.get(k)]) top = Math.max(top, v);
 			}
 			for (int i = 0; i <= 4; i++) {
-				g.fill(gx, gy + gh * i / 4, gx + gw, gy + gh * i / 4 + 1, 0x22FFFFFF);
-				g.fill(gx + gw * i / 4, gy, gx + gw * i / 4 + 1, gy + gh, 0x22FFFFFF);
+				g.fill(gx, gy + gh * i / 4, gx + gw, gy + gh * i / 4 + 1, 0x1CFFFFFF);
 				String label = (60 - 15 * i) + Lang.t("с", "s");
-				Ui.text(g, label, gx + gw * i / 4 - Ui.width(label) / 2, gy + gh + 4, 0xFF807B90);
+				Ui.small(g, label, gx + gw * i / 4 - Ui.smallWidth(label) / 2, gy + gh + 4, 0xFF807B90);
 			}
-			Ui.text(g, Math.round(top) + " FPS", gx + 2, gy + 2, 0xFF807B90);
+			Ui.small(g, Math.round(top) + " FPS", gx + 2, gy + 2, 0xFF807B90);
 			for (int k = COLORS.length - 1; k >= 0; k--) {
 				int i = order.get(k);
 				if (!active(i)) continue;
@@ -634,32 +699,43 @@ final class Perf {
 					float x = gx + gw * t / (SECONDS - 1f);
 					float y = gy + gh - gh * history[i][t] / top;
 					if (t > SECONDS - samples) line(g, px, py, x, y, COLORS[k]);
-					if (t % 5 == 4) Ui.dot(g, Math.round(x) - 2, Math.round(y) - 2, 4, COLORS[k]);
 					px = x;
 					py = y;
 				}
 			}
-
-			int rows = (COUNT + 1) / 2;
-			for (int n = 0; n < COUNT; n++) {
+			for (int n = 0; n < 8; n++) {
 				int i = order.get(n);
-				int x = 14 + (n / rows) * 172, y = 118 + (n % rows) * 10;
+				int y = 142 + n * 11;
 				boolean on = active(i);
-				int color = !on ? 0xFF5E5A6C : n == 0 && value(i) >= 1 ? 0xFFFF6B7D : 0xFFE6E2F2;
-				Ui.dot(g, x, y + 2, 4, on && n < COLORS.length ? COLORS[n] : 0xFF4A4658);
-				Ui.text(g, NAMES[i], x + 8, y, color);
-				String value = !on ? "0" : step >= 0 || !tested && NAMES[i].equals("Свой шрифт HUD") ? "…"
-						: "~" + String.format(java.util.Locale.ROOT, "%.1f", value(i)) + " FPS";
-				Ui.text(g, value, x + 160 - Ui.width(value), y, color);
+				Ui.dot(g, 162, y + 2, 4, on && n < COLORS.length ? COLORS[n] : 0xFF4A4658);
+				Ui.text(g, NAMES[i], 171, y, on ? 0xFFE6E2F2 : 0xFF5E5A6C);
+				String value = !on ? "0" : step >= 0 ? "…" : "~" + String.format(java.util.Locale.ROOT, "%.1f", value(i)) + " FPS";
+				Ui.text(g, value, 352 - Ui.width(value), y, on ? 0xFFB9B4C8 : 0xFF5E5A6C);
 			}
+			Ui.round(g, 162, H - 26, 84, 16, 6, Config.INSTANCE.argb(0xD0));
+			Ui.text(g, Lang.t("Точный замер", "Exact test"), 170, H - 22, 0xFFFFFFFF);
+			zones.add(new Zone(162, H - 26, 84, 16, p -> {
+				if (step < 0) startTest();
+			}));
+			String hint = step >= 0 ? step + "/" + queue.size() : tested ? Lang.t("точные цифры", "exact") : Lang.t("только CPU", "CPU only");
+			Ui.small(g, hint, 252, H - 21, 0xFF9C97AC);
+		}
 
-			Ui.round(g, 12, H - 22, 96, 16, 6, Config.INSTANCE.argb(0xD0));
-			Ui.text(g, Lang.t("Точный замер", "Exact test"), 22, H - 18, 0xFFFFFFFF);
-			String hint = step >= 0 ? Lang.t("Замер ", "Testing ") + step + "/" + queue.size()
-					+ Lang.t(" · стой и не крути камерой", " · stand still")
-					: tested ? Lang.t("Показан точный замер", "Exact results shown")
-					: Lang.t("Сейчас: только нагрузка на процессор", "Now: CPU load only");
-			Ui.text(g, hint, 116, H - 18, 0xFF9C97AC);
+		private void system(net.minecraft.client.gui.GuiGraphics g) {
+			Config c = Config.INSTANCE;
+			Ui.text(g, Lang.t("Система", "System"), 372, 30, 0xFF807B90);
+			Ui.text(g, Lang.t("Язык", "Language"), 372, 46, 0xFFE6E2F2);
+			button(g, 372, 59, "English", c.english, p -> c.english = true);
+			button(g, 372, 79, "Русский", !c.english, p -> c.english = false);
+			Ui.text(g, "FPS", 372, 108, 0xFFE6E2F2);
+			button(g, 372, 121, Lang.t("Буст", "Boost"), c.sizes.containsKey("boost.render"), p -> Boost.apply());
+			button(g, 372, 141, Lang.t("Вернуть", "Restore"), false, p -> Boost.restore());
+		}
+
+		private void button(net.minecraft.client.gui.GuiGraphics g, int x, int y, String name, boolean on, java.util.function.DoubleConsumer run) {
+			Ui.round(g, x, y, 84, 16, 7, on ? Config.INSTANCE.argb(0x90) : 0xFF1B1824);
+			Ui.text(g, name, x + (84 - Ui.width(name)) / 2, y + 4, on ? 0xFFFFFFFF : 0xFFB9B4C8);
+			zones.add(new Zone(x, y, 84, 16, run));
 		}
 
 		private static float value(int i) {
@@ -679,8 +755,12 @@ final class Perf {
 		public boolean mouseClicked(net.minecraft.client.input.MouseButtonEvent event, boolean doubleClick) {
 			float s = size();
 			double x = (event.x() - (width - W * s) / 2) / s, y = (event.y() - (height - H * s) / 2) / s;
-			if (x >= W - 26 && x <= W && y >= 0 && y <= 24) onClose();
-			else if (x >= 12 && x <= 108 && y >= H - 22 && y <= H - 6 && step < 0) startTest();
+			for (Zone z : zones) {
+				if (x >= z.x && x < z.x + z.w && y >= z.y && y < z.y + z.h) {
+					z.run.accept(x);
+					break;
+				}
+			}
 			return true;
 		}
 	}

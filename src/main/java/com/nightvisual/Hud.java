@@ -487,8 +487,8 @@ public final class Hud {
 		List<String> on = new ArrayList<>();
 		if (c.gamma) on.add("Gamma");
 		if (c.hitbox) on.add("Hitboxes");
-		if (c.trail) on.add("Trail");
-		if (c.trailNew) on.add("Trails New");
+		if (c.trail) on.add("Trails");
+		if (c.trailNew) on.add("Ghost");
 		if (c.chinaHat) on.add("China Hat");
 		if (c.halo) on.add("Halo");
 		if (c.jumpCircle) on.add("Jump Circle Old");

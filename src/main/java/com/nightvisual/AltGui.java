@@ -96,6 +96,7 @@ public final class AltGui extends Screen {
 		// карточка игрока
 		String user = minecraft.getUser().getName();
 		Ui.round(g, 6, H - 30, SIDE - 12, 24, 7, 0xFF221E2E);
+		hits.add(new Hit(6, H - 30, SIDE - 12, 24, false, p -> minecraft.setScreen(new Perf.Panel(true))));
 		Ui.gradient(g, 11, H - 25, 14, 14, 7, accent, second);
 		Ui.small(g, user.substring(0, 1).toUpperCase(Locale.ROOT), 16, H - 21, 0xFFFFFFFF);
 		Ui.small(g, fit(user, SIDE - 44), 29, H - 22, 0xFFE8E8F0);

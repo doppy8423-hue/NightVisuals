@@ -208,6 +208,7 @@ public class Config {
 	// оптимизация
 	public boolean noParticles, noBreakParticles, noWeather, noClouds, noStands, noFarMobs;
 	public float mobDistance = 40;
+	public boolean noFarItems, noPaintings;
 	public float trailHeight = 0.5f;
 	public float trailTime = 0.8f;
 	public java.util.Map<String, Integer> binds = new java.util.HashMap<>();
