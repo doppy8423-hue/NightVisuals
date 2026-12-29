@@ -393,8 +393,9 @@ public class ClickGui extends Screen {
 		Module chunks = add(WORLD, "Chunk Animator", "Chunk Animator", () -> c.chunkAnimator, () -> c.chunkAnimator = !c.chunkAnimator,
 				new Slider("Длительность (сек)", "Duration (s)", 0.3f, 3, () -> c.chunkTime, v -> c.chunkTime = v),
 				new Slider("Высота подъёма", "Rise height", 8, 64, () -> c.chunkHeight, v -> c.chunkHeight = Math.round(v)));
-		chunks.aboutRu = "Чанки плавно поднимаются";
-		chunks.aboutEn = "Chunks rise smoothly";
+		boolean sodium = net.fabricmc.loader.api.FabricLoader.getInstance().isModLoaded("sodium");
+		chunks.aboutRu = sodium ? "Не работает с Sodium" : "Чанки плавно поднимаются";
+		chunks.aboutEn = sodium ? "Not supported with Sodium" : "Chunks rise smoothly";
 		Module physics = add(WORLD, "Item Physics", "Item Physics", () -> c.itemPhysics, () -> c.itemPhysics = !c.itemPhysics,
 				new Slider("Скорость кувырка", "Tumble speed", 0, 3, () -> c.itemSpin, v -> c.itemSpin = v));
 		physics.aboutRu = "Предметы лежат на полу";
