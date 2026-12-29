@@ -208,6 +208,11 @@ public class Config {
 	// оптимизация
 	public boolean noParticles, noBreakParticles, noWeather, noClouds, noStands, noFarMobs;
 	public float mobDistance = 40;
+	// свой цвет вспышки при уроне
+	public boolean hitColor = false;
+	public boolean hitColorTheme = true;
+	public String hitColorHex = "#8A5CFF";
+	public float hitColorPower = 0.5f;
 	public boolean noFarItems, noPaintings;
 	public float trailHeight = 0.5f;
 	public float trailTime = 0.8f;

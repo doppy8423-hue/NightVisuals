@@ -43,7 +43,7 @@ public final class Effects {
 				DustParticleOptions dust = new DustParticleOptions(Themes.blend((float) Math.random()), Config.INSTANCE.hitSize);
 				own = true;
 				for (int i = 0; i < (int) Config.INSTANCE.hitCount; i++) {
-					level.addParticle(dust,
+					level.addParticle(dust, true, true,
 							entity.getX() + (Math.random() - 0.5) * 1.2,
 							entity.getY() + Math.random() * entity.getBbHeight(),
 							entity.getZ() + (Math.random() - 0.5) * 1.2,
@@ -112,7 +112,7 @@ public final class Effects {
 
 		if (Config.INSTANCE.fireflies) {
 			own = true;
-			mc.level.addParticle(new DustParticleOptions(Themes.blend((float) Math.random()), 0.5f),
+			mc.level.addParticle(new DustParticleOptions(Themes.blend((float) Math.random()), 0.5f), true, true,
 					p.getX() + (Math.random() - 0.5) * 16, p.getY() + Math.random() * 5,
 					p.getZ() + (Math.random() - 0.5) * 16, 0, 0, 0);
 			own = false;
@@ -564,7 +564,7 @@ final class Perf {
 	/** Окно настроек: интерфейс, производительность и язык. Открывается кликом по своей голове. */
 	static final class Panel extends net.minecraft.client.gui.screens.Screen {
 		private static final int W = 468, H = 260;
-		private static final String[] THEMES = {"purple_night", "ruby", "peach", "emerald", "cyber_blue", "lavender"};
+		private static final String[] THEMES = {"purple_night", "neon_dusk", "frozen_night", "nightmare", "forest_spirit", "molten"};
 
 		private record Zone(int x, int y, int w, int h, java.util.function.DoubleConsumer run) {}
 

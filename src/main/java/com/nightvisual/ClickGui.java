@@ -435,6 +435,11 @@ public class ClickGui extends Screen {
 		toggle(fresh, "Ровный круг (не лезть на блоки)", "Flat ring", () -> c.jcnFlatRing, () -> c.jcnFlatRing = !c.jcnFlatRing);
 		toggle(fresh, "Лёд голубой (Frost, Ice Rose)", "Blue ice", () -> c.jcnIce, () -> c.jcnIce = !c.jcnIce);
 		fresh.hex = only(() -> !c.jcnThemeSync, new Hex(() -> c.jcnColor, v -> c.jcnColor = v));
+		Module hitTint = add(VISUALS, "Hit Color", "Hit Color", () -> c.hitColor, () -> c.hitColor = !c.hitColor,
+				new Slider("Сила цвета", "Strength", 0.1f, 0.9f, () -> c.hitColorPower, v -> c.hitColorPower = v));
+		toggle(hitTint, "Цвет темы", "Theme color", () -> c.hitColorTheme, () -> c.hitColorTheme = !c.hitColorTheme);
+		hitTint.hex = only(() -> !c.hitColorTheme, new Hex(() -> c.hitColorHex, v -> c.hitColorHex = v));
+		describe("Hit Color", "Цвет вспышки при уроне", "Color of the damage flash");
 		Module kill = add(VISUALS, "Kill Effect", "Kill Effect", () -> c.killEffect, () -> c.killEffect = !c.killEffect,
 				new Slider("Размер", "Size", 0.5f, 2, () -> c.keSize, v -> c.keSize = v),
 				new Slider("Скорость", "Speed", 0.3f, 2.5f, () -> c.keSpeed, v -> c.keSpeed = v),

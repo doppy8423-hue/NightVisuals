@@ -13,6 +13,7 @@
     "OptionAccessor",
     "MinecraftMixin",
     "SkyMixin",
+    "FogMixin",
     "MouseScrollMixin",
     "PlayerTabMixin",
     "NameTagMixin"
