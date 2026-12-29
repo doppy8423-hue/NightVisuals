@@ -69,12 +69,13 @@ public class ClickGui extends Screen {
 		}
 	}
 
-	static final String[] TABS = {"Visuals", "Cosmetics", "World", "Utility", "Themes", "Interface", "Effects"};
+	static final String[] TABS = {"Visuals", "Cosmetics", "World", "Utility", "Themes", "Interface", "Effects", "Configs", "Friends"};
 	/** Номер значка каждого раздела в icons.png. */
-	private static final int[] TAB_ICONS = {8, 2, 9, 3, 4, 0, 1};
+	private static final int[] TAB_ICONS = {8, 2, 9, 3, 4, 0, 1, 7, 2};
 	private static final int VISUALS = 0, COSMETICS = 1, WORLD = 2, UTILITY = 3, THEME = 4, INTERFACE = 5, EFFECTS = 6;
 	/** Конфиги открываются кнопкой с папкой рядом с поиском. */
 	private static final int CONFIGS = 7;
+	private static final int FRIENDS = 8;
 	private record Hit(int x, int y, int w, int h, java.util.function.DoubleConsumer run) {}
 
 	private static final int[] COLORS = {0x8A5CFF, 0x5B7CFF, 0x33B5FF, 0x3DDC97, 0xFFC233, 0xFF4D6D, 0xFF7AD9, 0xFFFFFF};
@@ -136,6 +137,8 @@ public class ClickGui extends Screen {
 	private String query = "";
 	private String newName = "";
 	private Module creator;
+	private String newFriend = "";
+	private Module friendAdder;
 	// галерея тем
 	private Module editor;
 	private static boolean customPage;
@@ -387,6 +390,50 @@ public class ClickGui extends Screen {
 		toggle(zoom, "Плавное приближение", "Smooth zoom", () -> c.zoomSmooth, () -> c.zoomSmooth = !c.zoomSmooth);
 		toggle(zoom, "Плавная камера", "Cinematic camera", () -> c.zoomCinematic, () -> c.zoomCinematic = !c.zoomCinematic);
 
+		Module chunks = add(WORLD, "Chunk Animator", "Chunk Animator", () -> c.chunkAnimator, () -> c.chunkAnimator = !c.chunkAnimator,
+				new Slider("Длительность (сек)", "Duration (s)", 0.3f, 3, () -> c.chunkTime, v -> c.chunkTime = v),
+				new Slider("Высота подъёма", "Rise height", 8, 64, () -> c.chunkHeight, v -> c.chunkHeight = Math.round(v)));
+		chunks.aboutRu = "Чанки плавно поднимаются";
+		chunks.aboutEn = "Chunks rise smoothly";
+		Module physics = add(WORLD, "Item Physics", "Item Physics", () -> c.itemPhysics, () -> c.itemPhysics = !c.itemPhysics,
+				new Slider("Скорость кувырка", "Tumble speed", 0, 3, () -> c.itemSpin, v -> c.itemSpin = v));
+		physics.aboutRu = "Предметы лежат на полу";
+		physics.aboutEn = "Items lie on the ground";
+
+		Module look = add(UTILITY, "Free Look", "Free Look", () -> c.freeLook, () -> c.freeLook = !c.freeLook,
+				new Slider("Дистанция", "Distance", 1, 12, () -> c.freeLookDistance, v -> c.freeLookDistance = v),
+				new Slider("Плавность", "Smoothness", 0, 100, () -> c.freeLookSmooth, v -> c.freeLookSmooth = v),
+				new Slider("Скорость отлёта", "Fly-out speed", 10, 100, () -> c.freeLookFlyOut, v -> c.freeLookFlyOut = v),
+				new Slider("Скорость возврата", "Return speed", 10, 100, () -> c.freeLookReturn, v -> c.freeLookReturn = v));
+		choice(look, "Режим", "Mode", new String[]{"Удерживать", "Переключать"}, new String[]{"Hold", "Toggle"},
+				() -> c.freeLookMode, v -> c.freeLookMode = v);
+		toggle(look, "Смотреть спереди", "Start in front", () -> c.freeLookView == 1, () -> c.freeLookView = 1 - c.freeLookView);
+		toggle(look, "Инвертировать Y", "Invert Y", () -> c.freeLookInvert, () -> c.freeLookInvert = !c.freeLookInvert);
+		toggle(look, "Колесо меняет дистанцию", "Wheel zoom", () -> c.freeLookScroll, () -> c.freeLookScroll = !c.freeLookScroll);
+		look.aboutRu = "Левый Alt — осмотреться";
+		look.aboutEn = "Left Alt to look around";
+
+		Module noDamage = add(UTILITY, "No Friend Damage", "No Friend Damage", () -> c.noFriendDamage,
+				() -> c.noFriendDamage = !c.noFriendDamage);
+		noDamage.aboutRu = "Нельзя ударить друга";
+		noDamage.aboutEn = "Can't hit friends";
+
+		friendAdder = add(FRIENDS, "Добавить друга", "Add friend", null, () -> {});
+		friendAdder.aboutRu = "Впиши ник и нажми кнопку";
+		friendAdder.aboutEn = "Type a nick, press the button";
+		friendAdder.hex = new Hex(() -> newFriend, v -> newFriend = v, true);
+		toggle(friendAdder, "Добавить", "Add", null, () -> {
+			if (Friends.add(newFriend)) {
+				Tools.note(Lang.t("Друг добавлен: ", "Friend added: ") + newFriend.trim(), true);
+				newFriend = "";
+				if (friendAdder.box != null) friendAdder.box.setValue("");
+				refreshFriends();
+			} else {
+				Tools.note(Lang.t("Пустой ник или уже в друзьях", "Empty nick or already a friend"), false);
+			}
+		});
+		refreshFriends();
+
 		creator = add(CONFIGS, "Новый конфиг", "New config", null, () -> {});
 		toggle(creator, "Сохранить текущие настройки", "Save current settings", null, () -> {
 			String name = Configs.clean(newName);
@@ -545,6 +592,19 @@ public class ClickGui extends Screen {
 
 	private void toggle(Module m, String ru, String en, BooleanSupplier get, Runnable flip) {
 		m.toggles.add(new Toggle(ru, en, get, flip));
+	}
+
+	private void refreshFriends() {
+		modules.removeIf(m -> m.category == FRIENDS && m != friendAdder);
+		for (String name : Friends.list()) {
+			Module friend = add(FRIENDS, name, name, null, () -> {});
+			friend.aboutRu = "Друг";
+			friend.aboutEn = "Friend";
+			toggle(friend, "Удалить из друзей", "Remove friend", null, () -> {
+				Friends.remove(name);
+				refreshFriends();
+			});
+		}
 	}
 
 	/** Заново строит список файлов на вкладке «Конфиги». */
@@ -1312,8 +1372,8 @@ public class ClickGui extends Screen {
 	}
 
 	/** Разделы боковой панели: заголовки и где стоит каждый пункт. */
-	private static final int[] SIDE_TABS = {VISUALS, WORLD, EFFECTS, UTILITY, INTERFACE, COSMETICS, THEME, CONFIGS};
-	private static final int[] SIDE_Y = {40, 57, 74, 91, 108, 142, 159, 195};
+	private static final int[] SIDE_TABS = {VISUALS, WORLD, EFFECTS, UTILITY, INTERFACE, COSMETICS, THEME, CONFIGS, FRIENDS};
+	private static final int[] SIDE_Y = {40, 57, 74, 91, 108, 142, 159, 195, 212};
 
 	private void sidebar(GuiGraphics g, int mx, int my, int accent) {
 		Ui.logo(g, 9, 7, 16);

@@ -21,8 +21,8 @@ public final class AltGui extends Screen {
 	private record Hit(int x, int y, int w, int h, boolean slider, DoubleConsumer run) {}
 
 	/** Номера разделов ClickGui.TABS в нужном порядке; 7 — конфиги. */
-	private static final int[] TABS = {0, 2, 6, 3, 5, 1, 4, 7};
-	private static final int[] ICON = {8, 2, 9, 3, 4, 0, 1, 7};
+	private static final int[] TABS = {0, 2, 6, 3, 5, 1, 4, 7, 8};
+	private static final int[] ICON = {8, 2, 9, 3, 4, 0, 1, 7, 2};
 	private static final int THEMES = 4, CONFIGS = 7;
 	private static final Identifier ICONS = NightVisual.id("textures/icons.png");
 	private static final int W = 440, H = 264, SIDE = 104, HEAD = 30, ROW = 17;
@@ -42,8 +42,8 @@ public final class AltGui extends Screen {
 	private int content, settingsContent, settingsScroll;
 	private float zoom = 1, ox, oy;
 
-	private static final String[] NAMES_RU = {"Визуалы", "Косметика", "Мир", "Утилиты", "Темы", "Интерфейс", "Эффекты", "Конфиги"};
-	private static final String[] NAMES_EN = {"Visuals", "Cosmetics", "World", "Utility", "Themes", "Interface", "Effects", "Configs"};
+	private static final String[] NAMES_RU = {"Визуалы", "Косметика", "Мир", "Утилиты", "Темы", "Интерфейс", "Эффекты", "Конфиги", "Друзья"};
+	private static final String[] NAMES_EN = {"Visuals", "Cosmetics", "World", "Utility", "Themes", "Interface", "Effects", "Configs", "Friends"};
 	/** Настройки открыты из меню косметики: «назад» ведёт туда. */
 	private boolean fromCosmetics;
 
@@ -118,6 +118,8 @@ public final class AltGui extends Screen {
 		g.pose().pushMatrix();
 		g.pose().translate(ox, oy);
 		g.pose().scale(zoom);
+		// удалённый друг: закрываем его настройки
+		if (settings != null && !data.modules.contains(settings)) settings = null;
 		if (settings != null) settings(g, accent);
 		else if (tab == THEMES && query.isEmpty()) themes(g, mx, my, accent);
 		else if (tab == CONFIGS && query.isEmpty()) configs(g, accent);

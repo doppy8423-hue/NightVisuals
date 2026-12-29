@@ -33,6 +33,15 @@ public final class Configs {
 		return DIR.resolve(name + ".cfg");
 	}
 
+	static void openFolder() {
+		try {
+			Files.createDirectories(DIR);
+		} catch (IOException e) {
+			System.err.println("[nightvisual] cannot create configs folder: " + e);
+		}
+		Commands.open(DIR);
+	}
+
 	/** Убирает из имени всё, что нельзя в названии файла. */
 	public static String clean(String name) {
 		return name.replaceAll("[^\\p{L}\\p{N} _-]", "").trim();

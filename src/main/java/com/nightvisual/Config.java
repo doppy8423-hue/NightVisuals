@@ -92,6 +92,21 @@ public class Config {
 	public String hitboxColor = "#FFFFFF";
 	public boolean hitboxThemeSync = true;
 	public float hitboxDistance = 32;
+	public boolean chunkAnimator = false;
+	public float chunkTime = 1f;
+	public float chunkHeight = 24f;
+	public boolean itemPhysics = false;
+	public float itemSpin = 1f;
+	public boolean noFriendDamage = false;
+	public boolean freeLook = true;
+	public int freeLookMode = 0;
+	public int freeLookView = 0;
+	public float freeLookDistance = 4f;
+	public boolean freeLookInvert = false;
+	public boolean freeLookScroll = true;
+	public float freeLookSmooth = 50f;
+	public float freeLookFlyOut = 50f;
+	public float freeLookReturn = 50f;
 	// общие выключатели блоков Misc
 	public boolean optimization = true;
 	public boolean removals = true;

@@ -16,7 +16,12 @@
     "FogMixin",
     "MouseScrollMixin",
     "PlayerTabMixin",
-    "NameTagMixin"
+    "NameTagMixin",
+    "CameraMixin",
+    "EntityTurnMixin",
+    "ChunkAnimatorMixin",
+    "ItemStateMixin",
+    "ItemEntityRendererMixin"
   ],
   "injectors": {
     "defaultRequire": 1
