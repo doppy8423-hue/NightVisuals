@@ -35,6 +35,7 @@ public class NightVisual implements ClientModInitializer {
 		Configs.init();
 		Zoom.register(category);
 		FreeLook.register(category);
+		Sprint.register();
 		Friends.register();
 		Commands.register();
 		Hud.register();

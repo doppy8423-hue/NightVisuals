@@ -216,6 +216,7 @@ public final class Hud {
 		if (cfg.info) Perf.run("Координаты", true, () -> coords(g, mc, accent));
 		if (cfg.effects) Perf.run("Эффекты зелий", true, () -> effects(g, mc, accent));
 		if (cfg.armor) Perf.run("Броня", true, () -> armor(g, mc, accent));
+		if (cfg.inventoryHud) Perf.run("Инвентарь", true, () -> inventory(g, mc, cfg, accent));
 		if (cfg.keys) Perf.run("Клавиши", true, () -> keys(g, mc, accent));
 		if (cfg.targetHud) Perf.run("Target HUD", true, () -> target(g, mc, accent));
 		Perf.run("Низкое HP", cfg.lowHp, () -> Extras.lowHealth(g, mc));
@@ -400,6 +401,42 @@ public final class Hud {
 		end(g);
 	}
 
+	/** Три ряда инвентаря без хотбара. */
+	private static void inventory(GuiGraphics g, Minecraft mc, Config cfg, int accent) {
+		var items = mc.player.getInventory();
+		if (cfg.inventoryHideEmpty && !editing && !(mc.screen instanceof ChatScreen)) {
+			boolean any = false;
+			for (int i = 9; i < 36 && !any; i++) any = !items.getItem(i).isEmpty();
+			if (!any) return;
+		}
+		boolean menu = cfg.inventoryStyle == 1;
+		int w = 9 * 18 + 10, h = 3 * 18 + 24;
+		begin(g, "inventory", w, h, g.guiWidth() - scaled(w, "inventory") - 6,
+				g.guiHeight() - scaled(h, "inventory") - 40);
+		String title = Lang.t("Инвентарь", "Inventory");
+		if (menu) {
+			// как в ClickGUI: тёмная панель с оттенком темы и переливающийся заголовок
+			Ui.gradient(g, -1, -1, w + 2, h + 2, 11, 0xFF000000 | Themes.flow(0), 0xFF000000 | Themes.flow(0.5f));
+			int back = Ui.mix(0xFF101015, 0xFF000000 | cfg.rgb(), 0.05f);
+			Ui.round(g, 0, 0, w, h, 10, ((int) (cfg.menuAlpha * 255) << 24) | (back & 0xFFFFFF));
+			Ui.logo(g, 6, 4, 11);
+			Ui.flowText(g, title, 21, 6);
+		} else {
+			panel(g, 0, 0, w, h);
+			Ui.text(g, title, 7, 5, TEXT);
+			Ui.round(g, 7, 16, w - 14, 1, 0, accent);
+		}
+		for (int i = 0; i < 27; i++) {
+			int x = 5 + i % 9 * 18, y = 19 + i / 9 * 18;
+			Ui.round(g, x, y, 17, 17, 4, menu ? 0xCC1C1C25 : 0x20FFFFFF);
+			ItemStack stack = items.getItem(9 + i);
+			if (stack.isEmpty()) continue;
+			g.renderItem(stack, x, y);
+			g.renderItemDecorations(mc.font, stack, x, y);
+		}
+		end(g);
+	}
+
 	private static void keys(GuiGraphics g, Minecraft mc, int accent) {
 		begin(g, "keys", 64, 58, g.guiWidth() - scaled(64, "keys") - 6, 6);
 		int x = 0, y = 0;
@@ -496,6 +533,8 @@ public final class Hud {
 		if (c.killEffect) on.add("Kill Effect");
 		if (c.hitParticles) on.add("Hit Particles");
 		if (c.fireflies) on.add("Fireflies");
+		if (c.aspect) on.add("Aspect Ratio");
+		if (c.sprint) on.add("Sprint");
 		if (on.isEmpty()) return;
 		on.sort((p, q) -> Ui.width(q) - Ui.width(p));
 		int w = Ui.width(on.get(0)) + 16;

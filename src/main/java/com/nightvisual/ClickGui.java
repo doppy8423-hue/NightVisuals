@@ -506,6 +506,22 @@ public class ClickGui extends Screen {
 		toggle(kill, "Показать пример", "Preview", null, KillEffect::preview);
 		kill.hex = only(() -> !c.keThemeSync, new Hex(() -> c.keColorA, v -> c.keColorA = v));
 		kill.hex2 = only(() -> !c.keThemeSync, new Hex(() -> c.keColorB, v -> c.keColorB = v));
+		Module aspect = add(VISUALS, "Aspect Ratio", "Aspect Ratio", () -> c.aspect, () -> c.aspect = !c.aspect,
+				only(() -> c.aspectMode == Aspect.NAMES.length,
+						new Slider("Своё значение", "Custom value", 0.8f, 2.5f, () -> c.aspectValue, v -> c.aspectValue = v)));
+		String[] ratiosRu = java.util.Arrays.copyOf(Aspect.NAMES, Aspect.NAMES.length + 1);
+		String[] ratiosEn = ratiosRu.clone();
+		ratiosRu[Aspect.NAMES.length] = "Своё";
+		ratiosEn[Aspect.NAMES.length] = "Custom";
+		choice(aspect, "Формат", "Ratio", ratiosRu, ratiosEn, () -> c.aspectMode, v -> c.aspectMode = v);
+		describe("Aspect Ratio", "Растянутая картинка", "Stretched view");
+		add(UTILITY, "Sprint", "Sprint", () -> c.sprint, () -> c.sprint = !c.sprint);
+		describe("Sprint", "Бежит сам", "Auto sprint");
+		Module inv = add(INTERFACE, "Инвентарь HUD", "Inventory HUD", () -> c.inventoryHud, () -> c.inventoryHud = !c.inventoryHud);
+		choice(inv, "Вид", "Style", new String[]{"HUD", "ClickGUI"}, new String[]{"HUD", "ClickGUI"},
+				() -> c.inventoryStyle, v -> c.inventoryStyle = v);
+		toggle(inv, "Прятать пустой", "Hide when empty", () -> c.inventoryHideEmpty, () -> c.inventoryHideEmpty = !c.inventoryHideEmpty);
+		describe("Inventory HUD", "Инвентарь на экране", "Inventory on screen");
 		// короткие подписи на карточках
 		describe("Kill Effect", "Эффект при убийстве", "Effect on a kill");
 		describe("Target ESP", "Подсветка твоей цели", "Highlights your target");

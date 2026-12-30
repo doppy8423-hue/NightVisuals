@@ -160,6 +160,16 @@ public class Config {
 	public float ssCloud = 0.8f;
 	public float ssAurora = 1;
 	public float ssOpacity = 1;
+	// соотношение сторон: 0 = 4:3, 1 = 5:4, 2 = 1:1, 3 = 16:10, 4 = 16:9, 5 = 21:9, 6 = своё
+	public boolean aspect = false;
+	public int aspectMode = 0;
+	public float aspectValue = 1.33f;
+	// авто-спринт
+	public boolean sprint = false;
+	// инвентарь на HUD: 0 как HUD, 1 как ClickGUI
+	public boolean inventoryHud = false;
+	public int inventoryStyle = 1;
+	public boolean inventoryHideEmpty = false;
 	// зум
 	public boolean zoom = true;
 	public float zoomLevel = 4;
