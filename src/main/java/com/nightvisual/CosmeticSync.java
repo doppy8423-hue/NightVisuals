@@ -34,6 +34,8 @@ public final class CosmeticSync {
 	}
 
 	static Config look(UUID id) {
+		// на манекене показываем свою же косметику, чтобы видеть её со стороны
+		if (FakePlayer.ID.equals(id)) return Config.INSTANCE.fakeLook ? Config.INSTANCE : null;
 		return Config.INSTANCE.sync ? others.get(id) : null;
 	}
 
@@ -63,6 +65,7 @@ public final class CosmeticSync {
 		mc.level.players().forEach(p -> want.add(p.getUUID()));
 		mc.getConnection().getOnlinePlayers().forEach(p -> want.add(p.getProfile().id()));
 		want.remove(mc.player.getUUID());
+		want.remove(FakePlayer.ID);
 
 		Map<String, Object> body = new HashMap<>();
 		body.put("uuid", mc.player.getUUID().toString());

@@ -515,6 +515,12 @@ public class ClickGui extends Screen {
 		ratiosEn[Aspect.NAMES.length] = "Custom";
 		choice(aspect, "Формат", "Ratio", ratiosRu, ratiosEn, () -> c.aspectMode, v -> c.aspectMode = v);
 		describe("Aspect Ratio", "Растянутая картинка", "Stretched view");
+		Module fake = add(VISUALS, "Fake Player", "Fake Player", () -> c.fakePlayer, () -> c.fakePlayer = !c.fakePlayer,
+				new Slider("Урон по нему", "Damage to it", 1, 20, () -> c.fakeDamage, v -> c.fakeDamage = v));
+		toggle(fake, "Ходит по кругу", "Walks in a circle", () -> c.fakeWalk, () -> c.fakeWalk = !c.fakeWalk);
+		toggle(fake, "Моя косметика на нём", "Wears my cosmetics", () -> c.fakeLook, () -> c.fakeLook = !c.fakeLook);
+		toggle(fake, "Переставить перед собой", "Move in front of me", null, FakePlayer::place);
+		describe("Fake Player", "Манекен для настройки", "Test dummy");
 		add(UTILITY, "Sprint", "Sprint", () -> c.sprint, () -> c.sprint = !c.sprint);
 		describe("Sprint", "Бежит сам", "Auto sprint");
 		Module inv = add(INTERFACE, "Инвентарь HUD", "Inventory HUD", () -> c.inventoryHud, () -> c.inventoryHud = !c.inventoryHud);

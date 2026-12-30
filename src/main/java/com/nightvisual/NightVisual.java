@@ -51,6 +51,7 @@ public class NightVisual implements ClientModInitializer {
 		ChatDrag.register();
 		DiscordRpc.register();
 		CosmeticSync.register();
+		FakePlayer.register(); // последним: см. FakePlayer
 	}
 
 	public static Identifier id(String path) {
