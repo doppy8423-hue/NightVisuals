@@ -168,7 +168,6 @@ public class Config {
 	public transient boolean fakePlayer = false;
 	public boolean fakeWalk = false;
 	public boolean fakeLook = true;
-	public float fakeDamage = 4;
 	// авто-спринт
 	public boolean sprint = false;
 	// инвентарь на HUD: 0 как HUD, 1 как ClickGUI

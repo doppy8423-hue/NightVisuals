@@ -3,24 +3,26 @@ package com.nightvisual;
 import com.mojang.authlib.GameProfile;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.event.player.AttackEntityCallback;
+import net.fabricmc.fabric.api.event.player.UseEntityCallback;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.client.player.RemotePlayer;
-import net.minecraft.network.chat.Component;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.sounds.SoundEvent;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.Entity;
-import net.minecraft.world.entity.MoverType;
 import net.minecraft.world.phys.Vec3;
+import net.minecraft.world.phys.shapes.VoxelShape;
 
 import java.util.UUID;
 
 /**
- * Манекен для настройки визуалов в одиночной игре. Живёт только на клиенте:
- * сервер о нём не знает, поэтому удары и урон мод считает сам.
+ * Манекен для настройки визуалов. Живёт только на клиенте:
+ * сервер о нём не знает. Стоит на месте, не падает и не умирает.
  */
 public final class FakePlayer {
 	public static final UUID ID = UUID.fromString("6e696768-7476-4973-8000-66616b650001");
@@ -30,7 +32,6 @@ public final class FakePlayer {
 	/** Место, где манекен стоит или вокруг которого ходит. */
 	private static Vec3 anchor;
 	private static int nextId = -73000;
-	private static int deadTicks;
 
 	/** Регистрировать после остальных: FAIL не даёт следующим увидеть удар. */
 	static void register() {
@@ -39,6 +40,9 @@ public final class FakePlayer {
 			if (player instanceof LocalPlayer local) dummy.hit(local);
 			return InteractionResult.FAIL; // пакет удара на сервер не уходит
 		});
+		// правый клик по манекену тоже не отправляем
+		UseEntityCallback.EVENT.register((player, level, hand, entity, hit) ->
+				level.isClientSide() && entity == dummy ? InteractionResult.FAIL : InteractionResult.PASS);
 		ClientTickEvents.END_CLIENT_TICK.register(FakePlayer::tick);
 	}
 
@@ -50,41 +54,41 @@ public final class FakePlayer {
 			remove();
 			return;
 		}
-		if (!mc.hasSingleplayerServer()) {
-			Config.INSTANCE.fakePlayer = false;
-			mc.player.displayClientMessage(Component.literal(Lang.t(
-					"[NightMareVisuals] Fake Player работает только в одиночной игре",
-					"[NightMareVisuals] Fake Player works in singleplayer only")), false);
-			return;
-		}
-		if (dummy == null) {
-			place();
-		} else if (dummy.isDeadOrDying()) {
-			// через 3 секунды встаёт заново: эффект убийства успевает доиграть
-			if (++deadTicks >= 60) spawn(mc, mc.level);
-		}
+		if (dummy == null) place();
 	}
 
 	/** Ставит манекен в трёх блоках перед игроком (кнопка в меню и первое появление). */
 	static void place() {
 		Minecraft mc = Minecraft.getInstance();
-		if (mc.player == null || mc.level == null || !Config.INSTANCE.fakePlayer || !mc.hasSingleplayerServer()) return;
+		if (mc.player == null || mc.level == null || !Config.INSTANCE.fakePlayer) return;
 		double yaw = Math.toRadians(mc.player.getYRot());
-		anchor = mc.player.position().add(-Math.sin(yaw) * 3, 0, Math.cos(yaw) * 3);
+		Vec3 at = mc.player.position().add(-Math.sin(yaw) * 3, 0, Math.cos(yaw) * 3);
+		anchor = new Vec3(at.x, ground(mc.level, at.x, at.y, at.z), at.z);
 		spawn(mc, mc.level);
 	}
 
 	private static void spawn(Minecraft mc, ClientLevel level) {
 		remove();
-		deadTicks = 0;
 		dummy = new Dummy(level);
 		dummy.setId(nextId--);
 		float yaw = mc.player.getYRot() + 180;
 		dummy.snapTo(anchor.x, anchor.y, anchor.z, yaw, 0);
 		dummy.yHeadRot = yaw;
 		dummy.yBodyRot = yaw;
+		dummy.setNoGravity(true);
 		dummy.setHealth(dummy.getMaxHealth());
 		level.addEntity(dummy);
+	}
+
+	/** Верх ближайшего блока под точкой. Если пола нет (пустота), остаётся высота игрока. */
+	private static double ground(ClientLevel level, double x, double y, double z) {
+		BlockPos start = BlockPos.containing(x, y + 1, z);
+		for (int down = 0; down <= 8; down++) {
+			BlockPos pos = start.below(down);
+			VoxelShape shape = level.getBlockState(pos).getCollisionShape(level, pos);
+			if (!shape.isEmpty()) return pos.getY() + shape.max(Direction.Axis.Y);
+		}
+		return y;
 	}
 
 	private static void remove() {
@@ -94,7 +98,6 @@ public final class FakePlayer {
 	}
 
 	private static final class Dummy extends RemotePlayer {
-		private Vec3 push = Vec3.ZERO;
 		private double angle;
 
 		Dummy(ClientLevel level) {
@@ -103,33 +106,34 @@ public final class FakePlayer {
 
 		@Override
 		public void tick() {
-			if (!isDeadOrDying()) control();
+			control();
 			super.tick();
 		}
 
-		/** Отдача от ударов, падение и ходьба. */
+		/** Его нельзя толкнуть, и он сам никого не толкает. */
+		@Override
+		public boolean isPushable() {
+			return false;
+		}
+
+		@Override
+		protected void pushEntities() {
+		}
+
+		/** Стоит лицом к игроку или ходит по кругу. */
 		private void control() {
 			Minecraft mc = Minecraft.getInstance();
-			double fall = onGround() && push.y <= 0 ? -0.08 : (push.y - 0.08) * 0.98;
-			Vec3 step = new Vec3(push.x, fall, push.z);
-			boolean walking = Config.INSTANCE.fakeWalk && push.horizontalDistanceSqr() < 0.001;
-			if (walking) {
+			if (Config.INSTANCE.fakeWalk && level() instanceof ClientLevel level) {
 				angle += 0.07;
-				Vec3 goal = anchor.add(Math.cos(angle) * 2, 0, Math.sin(angle) * 2);
-				double dx = goal.x - getX(), dz = goal.z - getZ();
-				double length = Math.sqrt(dx * dx + dz * dz);
-				double speed = Math.min(0.18, length);
-				if (length > 0.01) {
-					step = step.add(dx / length * speed, 0, dz / length * speed);
-					face((float) Math.toDegrees(Math.atan2(-dx, dz)));
+				double x = anchor.x + Math.cos(angle) * 2, z = anchor.z + Math.sin(angle) * 2;
+				face((float) Math.toDegrees(Math.atan2(getX() - x, z - getZ())));
+				setPos(x, ground(level, x, anchor.y, z), z);
+			} else {
+				setPos(anchor.x, anchor.y, anchor.z);
+				if (mc.player != null) {
+					face((float) Math.toDegrees(Math.atan2(getX() - mc.player.getX(), mc.player.getZ() - getZ())));
 				}
-			} else if (mc.player != null) {
-				face((float) Math.toDegrees(Math.atan2(getX() - mc.player.getX(), mc.player.getZ() - getZ())));
 			}
-			move(MoverType.SELF, step);
-			push = new Vec3(push.x * 0.6, onGround() ? 0 : fall, push.z * 0.6);
-			// улетел в пустоту: возвращаем на место
-			if (getY() < anchor.y - 32) setPos(anchor.x, anchor.y, anchor.z);
 		}
 
 		private void face(float yaw) {
@@ -138,32 +142,19 @@ public final class FakePlayer {
 			yBodyRot = yaw;
 		}
 
-		/** Удар игрока: то же, что видно при ударе по настоящему. */
+		/** Удар игрока: краснеет и звучит, но не отлетает и не теряет здоровье. */
 		void hit(LocalPlayer attacker) {
 			float charge = attacker.getAttackStrengthScale(0.5f);
 			attacker.resetAttackStrengthTicker();
-			// как у настоящего: пока красный, повторный удар не проходит
-			if (isDeadOrDying() || hurtTime > 0) return;
-			boolean crit = charge > 0.9f && attacker.fallDistance > 0 && !attacker.onGround();
-			float damage = Config.INSTANCE.fakeDamage * (0.2f + charge * charge * 0.8f) * (crit ? 1.5f : 1);
-
+			if (hurtTime > 0) return;
 			animateHurt(attacker.getYRot());
-			double yaw = Math.toRadians(attacker.getYRot());
-			double force = attacker.isSprinting() ? 0.7 : 0.4;
-			push = new Vec3(-Math.sin(yaw) * force, 0.36, Math.cos(yaw) * force);
-
-			if (crit) {
+			if (charge > 0.9f && attacker.fallDistance > 0 && !attacker.onGround()) {
 				attacker.crit(this);
 				sound(SoundEvents.PLAYER_ATTACK_CRIT);
 			} else {
 				sound(SoundEvents.PLAYER_ATTACK_STRONG);
 			}
 			sound(SoundEvents.PLAYER_HURT);
-			setHealth(Math.max(0, getHealth() - damage));
-			if (isDeadOrDying()) {
-				deadTicks = 0;
-				sound(SoundEvents.PLAYER_DEATH);
-			}
 		}
 
 		private void sound(SoundEvent sound) {
