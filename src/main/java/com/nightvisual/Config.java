@@ -210,6 +210,8 @@ public class Config {
 	public boolean espBox = false;
 	public boolean espFill = true;
 	public float espTrail = 1;
+	/** Ghost красится в цвет Target ESP; выключено — бело-голубой. */
+	public boolean espGhostTheme = false;
 	public int espStyle = -1;
 	public boolean espThemeSync = true;
 	public boolean espHoloDual = false;

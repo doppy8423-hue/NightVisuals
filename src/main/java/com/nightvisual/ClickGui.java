@@ -334,11 +334,12 @@ public class ClickGui extends Screen {
 		BooleanSupplier ghost = () -> TargetEsp.style() == TargetEsp.GHOST, holo = () -> TargetEsp.style() == TargetEsp.HOLOGRAM;
 		when(esp, holo, "Hologram Mode: Bottom", "Hologram Mode: Bottom", () -> !c.espHoloDual, () -> c.espHoloDual = false);
 		when(esp, holo, "Hologram Mode: Dual", "Hologram Mode: Dual", () -> c.espHoloDual, () -> c.espHoloDual = true);
+		when(esp, ghost, "Ghost: красить в цвет ESP", "Ghost: use ESP color", () -> c.espGhostTheme, () -> c.espGhostTheme = !c.espGhostTheme);
 		toggle(esp, "Цвет темы (Theme Sync)", "Theme Sync", () -> c.espThemeSync, () -> c.espThemeSync = !c.espThemeSync);
 		BooleanSupplier custom = () -> !c.espThemeSync;
 		when(esp, custom, "RGB перелив", "RGB cycle", () -> c.espRainbow, () -> c.espRainbow = !c.espRainbow);
 		List<Slider> espSliders = new ArrayList<>();
-		espSliders.add(only(ghost, new Slider("Длина линий", "Trail length", 0.4f, 2, () -> c.espTrail, v -> c.espTrail = v)));
+		espSliders.add(only(ghost, new Slider("Длина хвоста", "Trail length", 0.4f, 2, () -> c.espTrail, v -> c.espTrail = v)));
 		espSliders.add(only(() -> TargetEsp.style() == TargetEsp.SHARDS, new Slider("Осколки (Shard Amount)", "Shard Amount", 4, 18, () -> c.espShards, v -> c.espShards = Math.round(v))));
 		espSliders.add(only(() -> TargetEsp.style() == TargetEsp.LIGHTNING, new Slider("Молнии", "Bolts", 2, 6, () -> c.espBolts, v -> c.espBolts = Math.round(v))));
 		espSliders.add(only(() -> TargetEsp.style() == TargetEsp.CHAINS, new Slider("Размер звеньев", "Link size", 0.7f, 1.6f, () -> c.espLink, v -> c.espLink = v)));

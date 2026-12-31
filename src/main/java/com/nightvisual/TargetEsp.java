@@ -146,20 +146,22 @@ public final class TargetEsp {
 
 	// ---------- Ghost ----------
 
-	/** Две светящиеся линии кружат вокруг цели навстречу друг другу. */
+	/** Три огонька-кометы летают вокруг цели по наклонным орбитам: яркая голова и короткий хвост. */
 	private static void ghosts(Vec3 base, float a, double time) {
 		Config c = Config.INSTANCE;
 		double h = shown.getBbHeight();
-		double radius = shown.getBbWidth() * 1.05 * c.espSize * (1 + 0.8 * (1 - a));
-		// при появлении линии вырастают, при исчезновении укорачиваются
-		int length = Math.round(44 * c.espTrail * (0.35f + 0.65f * a));
-		float thick = (0.6f + c.espWidth * 0.13f) * 1.38f;
-		for (int k = 0; k < 2; k++) {
-			int direction = k == 0 ? 1 : -1;
+		double radius = (shown.getBbWidth() * 0.65 + 0.4) * c.espSize * (1 + 0.8 * (1 - a));
+		// при появлении хвосты вырастают, при исчезновении укорачиваются
+		double arc = 1.25 * c.espTrail * (0.35 + 0.65 * a);
+		int length = Math.max(8, (int) (arc / 0.035));
+		float thick = 0.6f + c.espWidth * 0.133f;
+		for (int k = 0; k < 3; k++) {
+			double shift = k * Math.PI * 2 / 3;
+			// от хвоста к голове, чтобы голова рисовалась поверх
 			for (int i = length - 1; i >= 0; i--) {
-				double moment = time * 3.2 - i * 0.07;
-				double angle = direction * moment + k * Math.PI;
-				double height = h * (0.5 + 0.34 * Math.sin(moment * 0.55 + k * Math.PI));
+				float tail = 1 - i / (float) length;
+				double angle = time * 4.5 + shift - arc * i / length;
+				double height = h * (0.55 + 0.55 * Math.sin(angle + shift));
 				Vec3 p = base.add(Math.cos(angle) * radius, height, Math.sin(angle) * radius);
 				double distance = p.length();
 				if (distance < 0.3) continue;
@@ -168,15 +170,23 @@ public final class TargetEsp {
 				right = right.lengthSqr() < 1.0e-6 ? new Vec3(1, 0, 0) : right.normalize();
 				Vec3 up = right.cross(forward);
 
-				float tail = 1 - i / (float) length;
-				tone = k == 0 ? 1 - tail : tail;
 				float near = (float) Math.min(1, distance / 2.5);
-				float size = (0.018f + 0.055f * tail) * thick * near;
-				if (c.espGlow > 0) dot(p, right, up, size * (1.4f + c.espGlow), color(0.24f * c.espGlow * a * tail));
-				dot(p, right, up, size, color(0.75f * a * tail));
-				if (i == 0) dot(p, right, up, size * 0.55f, ((int) (255 * a) << 24) | 0xFFFFFF);
+				float size = (0.025f + 0.095f * tail * tail) * thick * near;
+				tone = k / 2f;
+				int glow = c.espGhostTheme ? color(1) : ghostColor(0x9FC4FF);
+				int core = c.espGhostTheme ? light(color(1), 0.75f) : ghostColor(0xF2FAFF);
+				if (c.espGlow > 0) dot(p, right, up, size * (1.7f + c.espGlow), fade(glow, 0.2f * c.espGlow * a * tail));
+				dot(p, right, up, size * 1.25f, fade(core, 0.75f * a * tail));
+				if (i == 0) {
+					dot(p, right, up, size, fade(core, a));
+					dot(p, right, up, size * 0.7f, fade(core, a));
+				}
 			}
 		}
+	}
+
+	private static int ghostColor(int rgb) {
+		return ((int) (255 * Math.max(0, Math.min(1, Config.INSTANCE.espAlpha))) << 24) | rgb;
 	}
 
 	// ---------- Hologram ----------
