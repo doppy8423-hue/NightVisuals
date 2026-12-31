@@ -1421,7 +1421,7 @@ public class ClickGui extends Screen {
 		if (mc.player != null) Hud.face(g, mc.player, 10, H - 28, 18);
 		else Ui.logo(g, 10, H - 28, 18);
 		Ui.title(g, fit(mc.getUser().getName(), SIDE - 48), 33, H - 29, 0xFFF2F2F7);
-		small(g, "NightMare 3.28", 33, H - 17, SIDE - 48, 0xFF9494A8);
+		small(g, "NightMare 3.29", 33, H - 17, SIDE - 48, 0xFF9494A8);
 	}
 
 	private void header(GuiGraphics g, int mouseX, int mouseY, float delta, int accent) {
