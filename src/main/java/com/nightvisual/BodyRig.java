@@ -30,6 +30,8 @@ final class BodyRig {
 	// поза в этот момент
 	private float kneel, fall, seconds, side, sink, bob;
 	private boolean headOff;
+	/** «Вырывается»: 0 — стоит спокойно, 1 — в полную силу; time — секунды эффекта. */
+	private float struggle, time;
 
 	private BodyRig(float yaw, float size) {
 		this.size = size;
@@ -61,6 +63,28 @@ final class BodyRig {
 		rig.sink = smooth((seconds - FALL_TIME) / (LENGTH - FALL_TIME)) * 0.8f * size;
 		rig.body(kit);
 		return rig.quads;
+	}
+
+	/** Стоящая фигура, которая вскидывает руки, брыкается и мотает головой. */
+	static List<Quad> struggle(Kit kit, float time, float amount, float yaw, float size) {
+		BodyRig rig = new BodyRig(yaw, size);
+		rig.struggle = Math.max(0, Math.min(1, amount));
+		rig.time = time;
+		rig.body(kit);
+		return rig.quads;
+	}
+
+	private static float wave(float time, float speed, float phase) {
+		return (float) Math.sin(time * speed + phase);
+	}
+
+	/** Корпус с руками и головой дёргается из стороны в сторону вокруг пояса. */
+	private float[] jerk(float x, float y, float z) {
+		float lean = wave(time, 8, 0) * 0.16f * struggle, twist = wave(time, 6, 1.3f) * 0.4f * struggle;
+		float cos = (float) Math.cos(twist), sin = (float) Math.sin(twist);
+		float nx = x * cos - z * sin, nz = x * sin + z * cos;
+		float c = (float) Math.cos(lean), s = (float) Math.sin(lean), dy = y - HIP;
+		return new float[]{nx * c + dy * s, HIP - nx * s + dy * c, nz};
 	}
 
 	private static float smooth(float t) {
@@ -103,6 +127,16 @@ final class BodyRig {
 
 	private Bone arm(float shoulder, float outward) {
 		return (x, y, z) -> {
+			if (struggle > 0) {
+				// руки вскинуты вверх и молотят воздух, каждая в своём ритме
+				float a = outward * (0.25f + 0.35f * wave(time, 13, outward)) * struggle;
+				float cos = (float) Math.cos(a), sin = (float) Math.sin(a);
+				float dx = x - shoulder, dy = y - 22;
+				float[] p = tilt(shoulder + dx * cos - dy * sin, 22 + dx * sin + dy * cos, z, 22,
+						-(2.8f + 0.45f * wave(time, 11, outward * 1.6f)) * struggle);
+				p = upper(p[0], p[1], p[2]);
+				return jerk(p[0], p[1], p[2]);
+			}
 			// руки повисают и чуть расходятся
 			float down = Math.max(0, Math.min(1, fall / 1.53f));
 			float a = outward * (0.12f * kneel + 0.2f * down);
@@ -118,6 +152,13 @@ final class BodyRig {
 
 	/** Голова: пока не слетела — на шее, потом летит по дуге и остаётся лежать. */
 	private float[] head(float x, float y, float z) {
+		if (struggle > 0) {
+			// голова запрокинута и мотается
+			float turn = wave(time, 10, 0.5f) * 0.55f * struggle;
+			float cos = (float) Math.cos(turn), sin = (float) Math.sin(turn);
+			float[] p = tilt(x * cos - z * sin, y, x * sin + z * cos, NECK, -0.3f * struggle);
+			return jerk(p[0], p[1], p[2]);
+		}
 		float leave = KNEES_HIT + 0.1f;
 		if (!headOff || seconds < leave) return upper(x, y, z);
 		float t = seconds - leave;
@@ -136,7 +177,8 @@ final class BodyRig {
 	}
 
 	private void body(Kit kit) {
-		Bone head = this::head, torso = this::upper, shin = this::shin;
+		Bone head = this::head, shin = this::shin;
+		Bone torso = struggle > 0 ? this::jerk : this::upper;
 		float armWide = kit.slim() ? 3 : 4;
 		Bone right = arm(-4, -1), left = arm(4, 1);
 
@@ -176,6 +218,11 @@ final class BodyRig {
 	/** Нога из двух половин: бедро остаётся на колене, голень ложится назад. */
 	private void legs(int tex, int high, float x, int u, int v, float grow, boolean mirror) {
 		Bone thigh = this::upper, shin = this::shin;
+		if (struggle > 0) {
+			// ноги брыкаются по очереди
+			float kick = wave(time, 9, x < 0 ? 0 : (float) Math.PI) * 0.55f * struggle;
+			thigh = shin = (px, py, pz) -> tilt(px, py, pz, HIP, kick);
+		}
 		part(tex, high, thigh, x, KNEE, -2, 4, 6, 4, u, v, 0, 12, grow, mirror);
 		part(tex, high, shin, x, 0, -2, 4, 6, 4, u, v, 6, 12, grow, mirror);
 	}

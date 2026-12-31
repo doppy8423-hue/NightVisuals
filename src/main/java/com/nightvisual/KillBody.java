@@ -62,12 +62,15 @@ final class KillBody {
 				.setOverlay(10 << 16).setLight(light).setNormal(0, 1, 0);
 	}
 
+	/** Скин в «Бездне» всегда освещён полностью, иначе тёмные скины не видно. */
+	private static final int FULL_BRIGHT = 15728880;
+
 	/**
-	 * «Бездна»: только скин, без брони и предмета. Стоит, дрожит в щупальцах и уходит в круг.
+	 * «Бездна»: только скин, без брони и предмета. Стоит, потом вскидывает руки, вырывается и уходит в круг.
 	 * t — время эффекта 0..4.5, те же отметки, что в KillShapes.abyss.
 	 */
 	static void abyss(MultiBufferSource consumers, Matrix4f matrix, Gear gear, float x, float y, float z,
-			float t, float yaw, int light) {
+			float t, float yaw) {
 		Config c = Config.INSTANCE;
 		Identifier skin = gear.textures()[BodyRig.SKIN];
 		int alpha = (int) (255 * c.keAlpha * smooth(t / 0.3f) * (1 - smooth((t - 3.4f) / 0.4f)));
@@ -80,11 +83,12 @@ final class KillBody {
 		// всё, что ушло ниже пола, игра сама не показывает
 		y -= drag * 2.0f * c.keSize;
 		VertexConsumer out = consumers.getBuffer(RenderTypes.entityTranslucent(skin));
-		for (BodyRig.Quad quad : BodyRig.build(kit, 0, yaw, c.keSize, 1)) {
+		// вырываться начинает, когда из круга лезут щупальца
+		for (BodyRig.Quad quad : BodyRig.struggle(kit, t, smooth((t - 0.7f) / 0.5f), yaw, c.keSize)) {
 			// темнеет, пока тонет
-			int shade = (int) (255 * quad.shade() * (1 - 0.6f * drag));
+			int shade = (int) (255 * quad.shade() * (1 - 0.35f * drag));
 			int color = alpha << 24 | shade << 16 | shade << 8 | shade;
-			for (int i : CORNERS) vertex(out, matrix, quad.p(), i, x, y, z, color, light);
+			for (int i : CORNERS) vertex(out, matrix, quad.p(), i, x, y, z, color, FULL_BRIGHT);
 		}
 	}
 

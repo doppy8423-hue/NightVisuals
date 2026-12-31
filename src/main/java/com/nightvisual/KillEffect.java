@@ -194,7 +194,7 @@ public final class KillEffect {
 			if (age >= life()) continue;
 			float x = (float) (fx.pos().x - camera.x), y = (float) (fx.pos().y - camera.y), z = (float) (fx.pos().z - camera.z);
 			if (style == KillShapes.ABYSS) {
-				KillBody.abyss(consumers, base, fx.gear(), x, y, z, age / (float) life() * 4.5f, fx.body(), light(fx.pos()));
+				KillBody.abyss(consumers, base, fx.gear(), x, y, z, age / (float) life() * 4.5f, fx.body());
 			} else {
 				KillBody.draw(consumers, base, fx.gear(), x, y, z, age / 1000f, fx.body(), fx.seed(), light(fx.pos()));
 			}
