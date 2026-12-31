@@ -62,6 +62,37 @@ final class KillBody {
 				.setOverlay(10 << 16).setLight(light).setNormal(0, 1, 0);
 	}
 
+	/**
+	 * «Бездна»: только скин, без брони и предмета. Стоит, дрожит в щупальцах и уходит в круг.
+	 * t — время эффекта 0..4.5, те же отметки, что в KillShapes.abyss.
+	 */
+	static void abyss(MultiBufferSource consumers, Matrix4f matrix, Gear gear, float x, float y, float z,
+			float t, float yaw, int light) {
+		Config c = Config.INSTANCE;
+		Identifier skin = gear.textures()[BodyRig.SKIN];
+		int alpha = (int) (255 * c.keAlpha * smooth(t / 0.3f) * (1 - smooth((t - 3.4f) / 0.4f)));
+		if (skin == null || alpha <= 2) return;
+		BodyRig.Kit kit = new BodyRig.Kit(gear.slim(), false, false, false, false, false, false);
+		float drag = smooth((t - 2.3f) / 1.2f);
+		float shake = 0.02f * c.keSize * smooth((t - 1.2f) / 1.5f);
+		x += (float) Math.sin(t * 29) * shake;
+		z += (float) Math.cos(t * 23) * shake;
+		// всё, что ушло ниже пола, игра сама не показывает
+		y -= drag * 2.0f * c.keSize;
+		VertexConsumer out = consumers.getBuffer(RenderTypes.entityTranslucent(skin));
+		for (BodyRig.Quad quad : BodyRig.build(kit, 0, yaw, c.keSize, 1)) {
+			// темнеет, пока тонет
+			int shade = (int) (255 * quad.shade() * (1 - 0.6f * drag));
+			int color = alpha << 24 | shade << 16 | shade << 8 | shade;
+			for (int i : CORNERS) vertex(out, matrix, quad.p(), i, x, y, z, color, light);
+		}
+	}
+
+	private static float smooth(float v) {
+		v = Math.max(0, Math.min(1, v));
+		return v * v * (3 - 2 * v);
+	}
+
 	/** x, y, z — ноги убитого относительно камеры. */
 	static void draw(MultiBufferSource consumers, Matrix4f matrix, Gear gear, float x, float y, float z,
 			float seconds, float yaw, int seed, int light) {

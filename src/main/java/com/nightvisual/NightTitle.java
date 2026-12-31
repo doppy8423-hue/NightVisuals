@@ -18,6 +18,10 @@ public class NightTitle extends Screen {
 	private static final Identifier BACKGROUND = NightVisual.id("textures/menu.png");
 	private static final int BUTTON_W = 150, BUTTON_H = 22, STEP = 27;
 	private final float[] hover = new float[6];
+	/** Свой поворот персонажа: сначала лицом к игроку. Поворот из клик гуи не трогаем. */
+	private float turn = 0.5f;
+	private boolean turning;
+	private java.util.function.Supplier<net.minecraft.world.entity.player.PlayerSkin> skin;
 
 	public NightTitle() {
 		super(Component.literal("NightMareVisuals"));
@@ -34,7 +38,7 @@ public class NightTitle extends Screen {
 	}
 
 	private int buttonX() {
-		return Math.max(20, width / 10);
+		return (width - BUTTON_W) / 2;
 	}
 
 	private int buttonY(int index) {
@@ -58,14 +62,9 @@ public class NightTitle extends Screen {
 		int accent = Config.INSTANCE.argb(255);
 		int x = buttonX();
 
-		Ui.logo(g, x, buttonY(0) - 50, 40);
+		Ui.logo(g, (width - 40) / 2, buttonY(0) - 50, 40);
 
-		g.pose().pushMatrix();
-		g.pose().translate(x + 48, buttonY(0) - 40);
-		g.pose().scale(2.4f);
-		Ui.text(g, "NightMare", 0, 0, 0xFFFFFFFF);
-		Ui.text(g, "Visuals", Ui.width("NightMare "), 0, accent);
-		g.pose().popMatrix();
+		character(g); // до кнопок: широкие крылья не закроют надписи
 
 		String[] labels = labels();
 		for (int i = 0; i < labels.length; i++) {
@@ -76,6 +75,42 @@ public class NightTitle extends Screen {
 			Ui.text(g, labels[i], bx + 14, buttonY(i) + 7, 0xFFF2F2F7);
 		}
 		Ui.text(g, "NightMareVisuals 3.29  ·  Minecraft 1.21.11", 8, height - 14, 0xFFB0B0C4);
+	}
+
+	/** Место персонажа — свободная половина справа от кнопок. */
+	private int sideLeft() {
+		return buttonX() + BUTTON_W + 10;
+	}
+
+	private void character(GuiGraphics g) {
+		int free = width - sideLeft();
+		if (free < 70) return; // очень маленькое окно: персонажу некуда встать
+		if (skin == null) skin = minecraft.getSkinManager().createLookup(minecraft.getGameProfile(), false);
+		var own = skin.get();
+		float size = Math.min(free / 2.4f, height / 4f);
+		float centre = sideLeft() + Math.min(free / 2f, size * 0.95f);
+		// ноги ставятся на снег картинки: фон растягивается так же, как в renderBackground
+		float scale = Math.max(width / 1600f, height / 900f);
+		float feet = Math.min(height - 6, (height - 900 * scale) / 2 + 866 * scale);
+		// тень под ногами, чтобы персонаж стоял, а не висел
+		int w = Math.round(size * 0.9f), cx = Math.round(centre), cy = Math.round(feet);
+		Ui.round(g, cx - w / 2, cy - 3, w, 8, 4, 0x55080410);
+		Ui.round(g, cx - w / 3, cy - 2, w * 2 / 3, 5, 2, 0x77080410);
+		Preview.draw(g, own.body().texturePath(), String.valueOf(own.model()).equalsIgnoreCase("slim"),
+				turn, centre, feet, size);
+	}
+
+	@Override
+	public boolean mouseDragged(MouseButtonEvent event, double dx, double dy) {
+		if (!turning) return false;
+		turn += (float) dx * 0.04f;
+		return true;
+	}
+
+	@Override
+	public boolean mouseReleased(MouseButtonEvent event) {
+		turning = false;
+		return true;
 	}
 
 	@Override
@@ -96,7 +131,8 @@ public class NightTitle extends Screen {
 			}
 			return true;
 		}
-		return false;
+		turning = event.x() >= sideLeft() && width - sideLeft() >= 70;
+		return turning;
 	}
 
 	@Override

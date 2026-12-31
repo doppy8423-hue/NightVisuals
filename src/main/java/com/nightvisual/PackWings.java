@@ -130,12 +130,9 @@ public final class PackWings {
 		Model model = MODELS.computeIfAbsent(id, PackWings::load);
 		boolean walks = Math.hypot(player.getX() - player.xo, player.getZ() - player.zo) > 0.05;
 		JsonObject anim = walks ? model.moving() : model.idle();
-		float length = anim.has("animation_length") ? Math.max(0.05f, anim.get("animation_length").getAsFloat()) : 1;
-		float time = (float) ((System.nanoTime() / 1.0e9 * c.wingSpeed) % length);
 
 		float yaw = Mth.rotLerp(partial, player.yBodyRotO, player.yBodyRot);
 		Vec3 pos = player.getPosition(partial);
-		float[] fit = FIT.getOrDefault(id, new float[]{0, 0});
 		// модель смотрит на -Z, крылья за спиной на +Z; X уже отражён
 		Matrix4f root = new Matrix4f(pose.pose())
 				.translate((float) pos.x, (float) pos.y, (float) pos.z)
@@ -143,16 +140,43 @@ public final class PackWings {
 				.scale(0.9375f / 16f);
 		// присед: крылья наклоняются вместе со спиной
 		if (player.isCrouching()) root.translate(0, 18.8f, 0).rotateX(-0.5f).translate(0, -24, 0);
-		// размер растёт от точки крепления на спине, а не от ног
-		root.translate(0, 21, 2).scale(c.wingSize).translate(0, -21, -2).translate(0, fit[0], fit[1]);
 		VertexConsumer buffer = buffers.getBuffer(RenderTypes.entityTranslucent(NightVisual.id("textures/wings/" + id + ".png")));
 		int color = ((int) (255 * c.wingAlpha) << 24) | 0xFFFFFF;
+		faces(id, model, anim, root, c, (quad, paired) -> {
+			for (float[] p : quad) {
+				buffer.addVertex(p[0], p[1], p[2]).setColor(color).setUv(p[3] / model.texW(), p[4] / model.texH())
+						.setOverlay(10 << 16).setLight(15728880).setNormal(pose, 0, 1, 0);
+			}
+		});
+	}
+
+	/** Грань крыла: четыре угла {x, y, z, u, v}; paired — есть ли у кубика противоположная грань. */
+	interface Face {
+		void quad(float[][] corners, boolean paired);
+	}
+
+	/** Крылья в окне меню (без игрока в мире): root переводит пиксели модели в блоки. */
+	static void shape(Config c, Matrix4f root, java.util.function.BiConsumer<Identifier, float[]> sheet, Face out) {
+		int index = c.wingStyle - FIRST;
+		if (index < 0 || index >= list().size()) return;
+		String id = list().get(index).id();
+		Model model = MODELS.computeIfAbsent(id, PackWings::load);
+		sheet.accept(NightVisual.id("textures/wings/" + id + ".png"), new float[]{model.texW(), model.texH()});
+		faces(id, model, model.idle(), new Matrix4f(root), c, out);
+	}
+
+	private static void faces(String id, Model model, JsonObject anim, Matrix4f root, Config c, Face out) {
+		float length = anim.has("animation_length") ? Math.max(0.05f, anim.get("animation_length").getAsFloat()) : 1;
+		float time = (float) ((System.nanoTime() / 1.0e9 * c.wingSpeed) % length);
+		float[] fit = FIT.getOrDefault(id, new float[]{0, 0});
+		// размер растёт от точки крепления на спине, а не от ног
+		root.translate(0, 21, 2).scale(c.wingSize).translate(0, -21, -2).translate(0, fit[0], fit[1]);
 
 		Map<String, Matrix4f> cache = new HashMap<>();
 		for (var bone : model.bones().entrySet()) {
 			if (!bone.getValue().has("cubes")) continue;
 			Matrix4f m = new Matrix4f(root).mul(matrix(model, anim, bone.getKey(), time, cache, 0));
-			for (JsonElement e : bone.getValue().getAsJsonArray("cubes")) cube(buffer, pose, m, e.getAsJsonObject(), model, color,
+			for (JsonElement e : bone.getValue().getAsJsonArray("cubes")) cube(out, m, e.getAsJsonObject(), model,
 					bone.getValue().has("mirror") && bone.getValue().get("mirror").getAsBoolean());
 		}
 	}
@@ -222,7 +246,7 @@ public final class PackWings {
 		return x;
 	}
 
-	private static void cube(VertexConsumer out, PoseStack.Pose pose, Matrix4f boneMatrix, JsonObject q, Model model, int color, boolean mirrored) {
+	private static void cube(Face out, Matrix4f boneMatrix, JsonObject q, Model model, boolean mirrored) {
 		float[] o = vec(q.get("origin"), 0), s = vec(q.get("size"), 0);
 		float grow = q.has("inflate") ? q.get("inflate").getAsFloat() : 0;
 		float x1 = -(o[0] + s[0]) - grow, x2 = -o[0] + grow, y1 = o[1] - grow, y2 = o[1] + s[1] + grow;
@@ -263,11 +287,12 @@ public final class PackWings {
 			}
 			if (du == 0 || dv == 0) continue;
 			float[][] tex = {{u, v}, {u + du, v}, {u + du, v + dv}, {u, v + dv}};
+			float[][] quad = new float[4][];
 			for (int k = 0; k < 4; k++) {
 				Vector3f p = m.transformPosition(new Vector3f(faces[f][k][0], faces[f][k][1], faces[f][k][2]));
-				out.addVertex(p.x, p.y, p.z).setColor(color).setUv(tex[k][0] / model.texW(), tex[k][1] / model.texH())
-						.setOverlay(10 << 16).setLight(15728880).setNormal(pose, 0, 1, 0);
+				quad[k] = new float[]{p.x, p.y, p.z, tex[k][0], tex[k][1]};
 			}
+			out.quad(quad, !uv.isJsonObject() || uv.getAsJsonObject().has(names[f ^ 1]));
 		}
 	}
 }

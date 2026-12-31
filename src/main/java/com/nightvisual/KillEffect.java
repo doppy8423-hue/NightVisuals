@@ -185,14 +185,19 @@ public final class KillEffect {
 
 	/** Падающие тела рисуются картинками, поэтому отдельно и в самом конце кадра. */
 	public static void drawBodies(MultiBufferSource consumers, Matrix4f base, Vec3 camera) {
-		if (ACTIVE.isEmpty() || Config.INSTANCE.keStyle != KillShapes.FALL) return;
+		int style = Config.INSTANCE.keStyle;
+		if (ACTIVE.isEmpty() || style != KillShapes.FALL && style != KillShapes.ABYSS) return;
 		long now = System.currentTimeMillis();
 		for (Fx fx : ACTIVE) {
 			if (fx.gear() == null) continue;
 			long age = now - fx.start();
 			if (age >= life()) continue;
-			KillBody.draw(consumers, base, fx.gear(), (float) (fx.pos().x - camera.x), (float) (fx.pos().y - camera.y),
-					(float) (fx.pos().z - camera.z), age / 1000f, fx.body(), fx.seed(), light(fx.pos()));
+			float x = (float) (fx.pos().x - camera.x), y = (float) (fx.pos().y - camera.y), z = (float) (fx.pos().z - camera.z);
+			if (style == KillShapes.ABYSS) {
+				KillBody.abyss(consumers, base, fx.gear(), x, y, z, age / (float) life() * 4.5f, fx.body(), light(fx.pos()));
+			} else {
+				KillBody.draw(consumers, base, fx.gear(), x, y, z, age / 1000f, fx.body(), fx.seed(), light(fx.pos()));
+			}
 		}
 	}
 

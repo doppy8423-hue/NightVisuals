@@ -787,21 +787,34 @@ final class Preview {
 
 	static void draw(net.minecraft.client.gui.GuiGraphics g, net.minecraft.client.player.AbstractClientPlayer player,
 			float centre, float feet, float blockSize) {
+		draw(g, player.getSkin().body().texturePath(),
+				String.valueOf(player.getSkin().model()).equalsIgnoreCase("slim"), yaw, centre, feet, blockSize);
+	}
+
+	/** То же без игрока в мире (главное меню): нужна только текстура скина. */
+	static void draw(net.minecraft.client.gui.GuiGraphics g, net.minecraft.resources.Identifier skin, boolean slim,
+			float turn, float centre, float feet, float blockSize) {
 		Config c = Config.INSTANCE;
 		items.clear();
 		cx = centre;
 		cy = feet;
 		size = blockSize;
-		cos = (float) Math.cos(yaw);
-		sin = (float) Math.sin(yaw);
-		net.minecraft.resources.Identifier skin = player.getSkin().body().texturePath();
+		cos = (float) Math.cos(turn);
+		sin = (float) Math.sin(turn);
+		int arm = slim ? 3 : 4;
 		box(skin, -4, 24, -4, 8, 8, 8, 0, 0, 0);
 		box(skin, -4, 24, -4, 8, 8, 8, 32, 0, 0.5f);
 		box(skin, -4, 12, -2, 8, 12, 4, 16, 16, 0);
-		box(skin, -8, 12, -2, 4, 12, 4, 40, 16, 0);
-		box(skin, 4, 12, -2, 4, 12, 4, 32, 48, 0);
+		box(skin, -4 - arm, 12, -2, arm, 12, 4, 40, 16, 0);
+		box(skin, 4, 12, -2, arm, 12, 4, 32, 48, 0);
 		box(skin, -4, 0, -2, 4, 12, 4, 0, 16, 0);
 		box(skin, 0, 0, -2, 4, 12, 4, 16, 48, 0);
+		// второй слой скина: куртка, рукава, штанины
+		box(skin, -4, 12, -2, 8, 12, 4, 16, 32, 0.25f);
+		box(skin, -4 - arm, 12, -2, arm, 12, 4, 40, 32, 0.25f);
+		box(skin, 4, 12, -2, arm, 12, 4, 48, 48, 0.25f);
+		box(skin, -4, 0, -2, 4, 12, 4, 0, 32, 0.25f);
+		box(skin, 0, 0, -2, 4, 12, 4, 0, 48, 0.25f);
 
 		List<float[]> corners = new ArrayList<>();
 		List<Integer> colors = new ArrayList<>();
@@ -840,6 +853,7 @@ final class Preview {
 			double flap = Math.sin(now / 1.0e9 * 2.4 * c.wingSpeed);
 			Wings.shape(sink, none, new Vec3(0, 1.28, -0.19), forward, right, 0.55 + 0.28 * c.wingFlap * flap);
 		}
+		if (c.wings && c.wingStyle >= PackWings.FIRST) packWings(c);
 		if (c.halo) WorldVisuals.halves(sink, none, new Vec3(0, 2.3, 0), 0.24f, 0f, 0.34f, 0f, 230, 230);
 		if (c.chinaHat) {
 			WorldVisuals.halves(sink, none, new Vec3(0, 1.89, 0), 0f, c.hatHeight, c.hatRadius, 0f, 200, 110);
@@ -848,6 +862,49 @@ final class Preview {
 		// сначала дальнее, потом ближнее
 		items.sort((a, b) -> Float.compare(a.depth, b.depth));
 		for (Item item : items) item.paint.draw(g);
+	}
+
+	/** Крылья из пака: у них своя текстура, поэтому рисуются картинками, а не заливкой. */
+	private static void packWings(Config c) {
+		net.minecraft.resources.Identifier[] sheet = new net.minecraft.resources.Identifier[1];
+		int[] size = new int[2];
+		int color = (int) (255 * c.wingAlpha) << 24 | 0xFFFFFF;
+		org.joml.Matrix4f root = new org.joml.Matrix4f().rotateY((float) Math.PI).scale(PX);
+		PackWings.shape(c, root, (texture, wh) -> {
+			sheet[0] = texture;
+			size[0] = (int) wh[0];
+			size[1] = (int) wh[1];
+		}, (quad, paired) -> {
+			float[] o = project(quad[0][0], quad[0][1], quad[0][2]);
+			float[] r = project(quad[1][0], quad[1][1], quad[1][2]);
+			float[] d = project(quad[3][0], quad[3][1], quad[3][2]);
+			float u = quad[0][3], v = quad[0][4];
+			int du = Math.round(quad[1][3] - u), dv = Math.round(quad[3][4] - v);
+			float area = (r[0] - o[0]) * (d[1] - o[1]) - (r[1] - o[1]) * (d[0] - o[0]);
+			if (du == 0 || dv == 0 || Math.abs(area) < 0.5f) return;
+			float depth = (r[2] + d[2]) / 2;
+			if (area < 0) {
+				// обратная сторона кубика не видна; у одиночной плоскости разворачиваем её зеркально
+				if (paired) return;
+				float[] far = {r[0] + d[0] - o[0], r[1] + d[1] - o[1]};
+				d = far;
+				float[] swap = o;
+				o = r;
+				r = swap;
+				u += du;
+				du = -du;
+			}
+			float ox = o[0], oy = o[1], ax = (r[0] - o[0]) / 16, ay = (r[1] - o[1]) / 16,
+					bx = (d[0] - o[0]) / 16, by = (d[1] - o[1]) / 16, tu = u, tv = v;
+			int su = du, sv = dv;
+			items.add(new Item(depth, g -> {
+				g.pose().pushMatrix();
+				g.pose().mul(new org.joml.Matrix3x2f(ax, ay, bx, by, ox, oy));
+				g.blit(net.minecraft.client.renderer.RenderPipelines.GUI_TEXTURED, sheet[0], 0, 0, tu, tv,
+						16, 16, su, sv, size[0], size[1], color);
+				g.pose().popMatrix();
+			}));
+		});
 	}
 
 	/** Кубик скина: размеры и место в пикселях модели, u и v — угол развёртки в текстуре. */

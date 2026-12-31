@@ -457,31 +457,55 @@ public final class TargetEsp {
 	// ---------- Scan ----------
 
 	/** Высоты внутри полосы: мягкие края и яркая линия посередине. */
-	private static final float[] SCAN_AT = {-1, -0.55f, -0.16f, 0, 0.16f, 0.55f, 1};
-	private static final float[] SCAN_ALPHA = {0, 0.5f, 0.7f, 1, 0.7f, 0.5f, 0};
-	/** Цвета с ролика: розовый, фиолетовый, золотой. */
-	private static final int[] SCAN_COLORS = {0xFF6FC8, 0x9A6CFF, 0xFFC45E};
+	private static final float[] SCAN_AT = {-1, -0.55f, -0.12f, 0, 0.12f, 0.55f, 1};
+	private static final float[] SCAN_ALPHA = {0, 0.55f, 0.75f, 0.95f, 0.75f, 0.55f, 0};
+	/** Цвета с ролика: сиреневый, голубой, белый. */
+	private static final int[] SCAN_COLORS = {0xA9A6FF, 0x9FC8FF, 0xE8ECFF};
 
-	/** Переливающаяся полоса обхватывает тело и ходит от головы до ног и обратно. */
+	/** Бело-голубой блик ложится прямо на модель и ходит от головы до ног и обратно. */
 	private static void scan(float x, float y, float z, float w, float h, float partial, float a, double time) {
 		Config c = Config.INSTANCE;
-		boolean human = shown instanceof net.minecraft.world.entity.player.Player;
-		// у игрока голова модели чуть выше хитбокса
-		float top = human ? h * 1.04f : h;
-		float half = 0.11f * c.espSize;
-		float level = (float) (top * (0.5 + 0.5 * Math.cos(time * Math.PI / 1.4)));
 		float yaw = shown.yBodyRotO + wrap(shown.yBodyRot - shown.yBodyRotO) * partial;
 		double turn = Math.toRadians(yaw);
 		float cos = (float) Math.cos(turn), sin = (float) Math.sin(turn);
-		float grow = 0.025f + 0.03f * (1 - a);
+		EntityType<?> type = shown.getType();
+		boolean baby = shown.isBaby();
+		boolean human = !baby && (type == EntityType.PLAYER || type == EntityType.ZOMBIE || type == EntityType.HUSK
+				|| type == EntityType.DROWNED || type == EntityType.SKELETON || type == EntityType.STRAY
+				|| type == EntityType.ZOMBIFIED_PIGLIN || type == EntityType.PIGLIN);
+		boolean cow = !baby && (type == EntityType.COW || type == EntityType.MOOSHROOM);
+		float top = human ? (shown.isCrouching() ? h * 1.1f : h * 1.04f) : h;
+		float half = top * 0.3f * c.espSize;
+		float level = (float) (-half * 0.6f + (top + half * 1.2f) * (0.5 + 0.5 * Math.cos(time * Math.PI / 1.4)));
+
+		// шаги: ноги и руки качаются так же, как у самой модели
+		float walk = shown.walkAnimation.position(partial), speed = Math.min(1, shown.walkAnimation.speed(partial));
+		float swing = (float) Math.cos(walk * 0.6662f) * 1.4f * speed;
 		if (human) {
-			// ноги, корпус с руками, голова: размеры частей модели игрока
-			float legs = top * 0.375f, neck = top * 0.75f;
-			wrapBand(x, y, z, cos, sin, 0.235f + grow, 0.118f + grow, 0, legs, level, half, a, time);
-			wrapBand(x, y, z, cos, sin, 0.47f + grow, 0.125f + grow, legs, neck, level, half, a, time);
-			wrapBand(x, y, z, cos, sin, 0.25f + grow, 0.25f + grow, neck, top, level, half, a, time);
+			// пиксель модели; z вперёд
+			float px = top / 32;
+			Limb body = new Limb(x, y, z, cos, sin, px, level, half, a, time);
+			body.box(-4, 4, 24, 32, -4, 4, 0, 0, 0);
+			body.box(-4, 4, 12, 24, -2, 2, 0, 0, 0);
+			boolean undead = type == EntityType.ZOMBIE || type == EntityType.HUSK || type == EntityType.DROWNED;
+			// зомби держат руки перед собой
+			float arms = undead ? 1.5708f : swing * 0.5f;
+			float thin = type == EntityType.SKELETON || type == EntityType.STRAY ? 2 : 4;
+			body.box(-4 - thin, -4, 12, 24, -2, 2, 22, 0, arms);
+			body.box(4, 4 + thin, 12, 24, -2, 2, 22, 0, undead ? arms : -arms);
+			body.box(-4, 0, 0, 12, -2, 2, 12, 0, swing);
+			body.box(0, 4, 0, 12, -2, 2, 12, 0, -swing);
+		} else if (cow) {
+			Limb body = new Limb(x, y, z, cos, sin, 1 / 16f, level, half, a, time);
+			body.box(-6, 6, 12, 22, -10, 8, 0, 0, 0);
+			body.box(-4, 4, 16, 24, 8, 14, 0, 0, 0);
+			for (int i = 0; i < 4; i++) {
+				float left = i % 2 == 0 ? -6 : 2, front = i < 2 ? 4 : -9;
+				body.box(left, left + 4, 0, 12, front, front + 4, 12, front + 2, (i == 0 || i == 3 ? swing : -swing));
+			}
 		} else {
-			wrapBand(x, y, z, cos, sin, w * 0.5f + grow, w * 0.5f + grow, 0, top, level, half, a, time);
+			float side = w * 0.5f;
+			new Limb(x, y, z, cos, sin, 1, level, half, a, time).box(-side, side, 0, h, -side, side, 0, 0, 0);
 		}
 		tone = 0;
 	}
@@ -490,63 +514,75 @@ public final class TargetEsp {
 		return degrees - 360 * Math.round(degrees / 360);
 	}
 
-	/** Кусок полосы вокруг одной коробки тела: от low до high по высоте. */
-	private static void wrapBand(float x, float y, float z, float cos, float sin, float wide, float deep,
-			float low, float high, float level, float half, float a, double time) {
-		// полоса чуть выступает за край части тела, чтобы не пропадать на макушке и у ступней
-		float from = Math.max(low - 0.02f, level - half), to = Math.min(high + 0.02f, level + half);
-		if (to <= from) return;
-		float glow = Config.INSTANCE.espGlow;
-		for (int side = 0; side < 4; side++) {
-			for (int part = 0; part < 3; part++) {
-				double p = (side + part / 3.0) / 4, q = (side + (part + 1) / 3.0) / 4;
-				band(x, y, z, cos, sin, wide, deep, side, part / 3f, (part + 1) / 3f, p, q, from, to, level, half, 0.8f * a, time);
-				if (glow > 0) band(x, y, z, cos, sin, wide + 0.035f, deep + 0.035f, side, part / 3f, (part + 1) / 3f,
-						p, q, from, to, level, half, 0.28f * glow * a, time);
+	/** Где стоит цель и где сейчас полоса: на этом рисуются коробки частей тела. */
+	private record Limb(float x, float y, float z, float cos, float sin, float unit, float level, float half,
+			float a, double time) {
+		/** Коробка в единицах unit; pivotY, pivotZ и angle — сустав, вокруг которого часть качается. */
+		void box(float x1, float x2, float y1, float y2, float z1, float z2, float pivotY, float pivotZ, float angle) {
+			// чуть больше самой модели, чтобы блик не спорил с ней за глубину
+			float grow = unit >= 0.5f ? 0.006f : unit < 0.0625f ? 0.55f : 0.12f;
+			float[][] v = new float[8][];
+			for (int i = 0; i < 8; i++) {
+				float lx = (i & 1) == 0 ? x1 - grow : x2 + grow;
+				float ly = (i & 2) == 0 ? y1 - grow : y2 + grow;
+				float lz = (i & 4) == 0 ? z1 - grow : z2 + grow;
+				float c = (float) Math.cos(angle), s = (float) Math.sin(angle);
+				float dy = ly - pivotY, dz = lz - pivotZ;
+				float ny = pivotY + dy * c + dz * s, nz = pivotZ - dy * s + dz * c;
+				v[i] = new float[]{x + (lx * cos - nz * sin) * unit, ny * unit, z + (lx * sin + nz * cos) * unit};
+			}
+			// четыре боковые стороны, верх и низ
+			int[][] faces = {{0, 1, 3, 2}, {1, 5, 7, 3}, {5, 4, 6, 7}, {4, 0, 2, 6}, {2, 3, 7, 6}, {0, 4, 5, 1}};
+			for (int f = 0; f < 6; f++) slice(v[faces[f][0]], v[faces[f][1]], v[faces[f][2]], v[faces[f][3]], f / 6.0);
+		}
+
+		/** Грань режется на мелкие клетки, и у каждой вершины цвет по её высоте относительно полосы. */
+		private void slice(float[] a0, float[] b0, float[] c0, float[] d0, double around) {
+			int rows = 10;
+			float[] low = null, high = null;
+			for (int r = 0; r < rows; r++) {
+				float s = r / (float) rows, e = (r + 1) / (float) rows;
+				float[] p1 = between(a0, d0, s), p2 = between(b0, c0, s), p3 = between(b0, c0, e), p4 = between(a0, d0, e);
+				if (Math.abs(p1[1] - level) > half && Math.abs(p2[1] - level) > half && Math.abs(p3[1] - level) > half
+						&& Math.abs(p4[1] - level) > half && (p1[1] - level) * (p3[1] - level) > 0) continue;
+				face(p1[0], y + p1[1], p1[2], at(p1[1], around), p2[0], y + p2[1], p2[2], at(p2[1], around + 0.16),
+						p3[0], y + p3[1], p3[2], at(p3[1], around + 0.16), p4[0], y + p4[1], p4[2], at(p4[1], around));
 			}
 		}
-	}
 
-	private static void band(float x, float y, float z, float cos, float sin, float wide, float deep, int side,
-			float s1, float s2, double p, double q, float from, float to, float level, float half, float a, double time) {
-		// два угла стенки в осях тела, затем поворот вместе с телом
-		float ax = side == 0 || side == 3 ? -wide : wide, az = side < 2 ? -deep : deep;
-		int next = (side + 1) % 4;
-		float bx = next == 0 || next == 3 ? -wide : wide, bz = next < 2 ? -deep : deep;
-		float lx1 = ax + (bx - ax) * s1, lz1 = az + (bz - az) * s1, lx2 = ax + (bx - ax) * s2, lz2 = az + (bz - az) * s2;
-		float x1 = x + lx1 * cos - lz1 * sin, z1 = z + lx1 * sin + lz1 * cos;
-		float x2 = x + lx2 * cos - lz2 * sin, z2 = z + lx2 * sin + lz2 * cos;
-		for (int i = 0; i + 1 < SCAN_AT.length; i++) {
-			float y1 = Math.max(from, level + SCAN_AT[i] * half), y2 = Math.min(to, level + SCAN_AT[i + 1] * half);
-			if (y2 <= y1) continue;
-			float t1 = (y1 - level) / half, t2 = (y2 - level) / half;
-			face(x1, y + y1, z1, scanColor(p, t1, a, time), x2, y + y1, z2, scanColor(q, t1, a, time),
-					x2, y + y2, z2, scanColor(q, t2, a, time), x1, y + y2, z1, scanColor(p, t2, a, time));
+		private int at(float height, double around) {
+			return scanColor(around, Math.max(-1, Math.min(1, (height - level) / half)), a, time);
 		}
 	}
 
-	/** Цвет точки полосы: around — место по кругу 0..1, t — высота внутри полосы от -1 до 1. */
+	private static float[] between(float[] a, float[] b, float t) {
+		return new float[]{a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t};
+	}
+
+	/** Цвет точки полосы: around — место по кругу, t — высота внутри полосы от -1 до 1. */
 	private static int scanColor(double around, float t, float a, double time) {
 		Config c = Config.INSTANCE;
 		int i = 0;
 		while (i < SCAN_AT.length - 2 && t > SCAN_AT[i + 1]) i++;
 		float k = Math.max(0, Math.min(1, (t - SCAN_AT[i]) / (SCAN_AT[i + 1] - SCAN_AT[i])));
 		float alpha = (SCAN_ALPHA[i] + (SCAN_ALPHA[i + 1] - SCAN_ALPHA[i]) * k) * a;
-		// перелив: цвет плывёт по кругу, по высоте и со временем
-		double shift = around * 2 + t * 0.22 + time * 0.35;
 		int color;
-		if (c.espThemeSync || c.espRainbow) {
-			tone = (float) (0.5 - 0.5 * Math.cos(shift * Math.PI * 2));
-			color = color(alpha);
-		} else {
+		if (c.espThemeSync) {
+			double shift = around + t * 0.3 + time * 0.25;
 			double at = (shift - Math.floor(shift)) * SCAN_COLORS.length;
 			int first = (int) at % SCAN_COLORS.length;
-			int alphaBits = (int) (255 * Math.max(0, Math.min(1, alpha * c.espAlpha))) << 24;
-			color = Ui.mix(alphaBits | SCAN_COLORS[first], alphaBits | SCAN_COLORS[(first + 1) % SCAN_COLORS.length],
+			color = Ui.mix(argb(SCAN_COLORS[first], alpha), argb(SCAN_COLORS[(first + 1) % SCAN_COLORS.length], alpha),
 					(float) (at - Math.floor(at)));
+		} else {
+			color = color(alpha);
 		}
-		// металлический блик посередине
-		return light(color, Math.max(0, 1 - Math.abs(t) / 0.3f) * 0.75f);
+		// белая яркая линия посередине
+		return light(color, Math.max(0, 1 - Math.abs(t) / 0.22f) * 0.85f);
+	}
+
+	/** Постоянный цвет с учётом общей прозрачности эффекта. */
+	private static int argb(int rgb, float alpha) {
+		return (int) (255 * Math.max(0, Math.min(1, alpha * Config.INSTANCE.espAlpha))) << 24 | rgb;
 	}
 
 	// ---------- примитивы ----------

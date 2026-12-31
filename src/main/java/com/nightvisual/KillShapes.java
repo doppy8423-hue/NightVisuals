@@ -602,7 +602,7 @@ final class KillShapes {
 		}
 	}
 
-	/** Силуэт игрока из квадратиков: сначала стоит, потом осыпается и уходит в круг. */
+	/** Крошки, которые отрываются от добычи, пока её тянет вниз. Само тело со скином рисует KillBody. */
 	private static void abyssBody(float t, float drag, float size) {
 		float pixel = 1.8f / 32 * size;
 		// голова, тело, две руки, две ноги: x1, x2, y1, y2, z1, z2 в пикселях скина
@@ -617,7 +617,7 @@ final class KillShapes {
 						n++;
 						// каждый квадратик отрывается в своё время
 						float gone = smooth((t - 2.2f - 1.0f * rand(n, 40)) / 0.5f);
-						if (gone >= 1) continue;
+						if (gone <= 0 || gone >= 1 || rand(n, 45) > 0.3f) continue;
 						float px = x * pixel, py = y * pixel, pz = z * pixel;
 						float cx = px * gx - pz * gz, cz = px * gz + pz * gx;
 						float shake = 0.03f * size * smooth((t - 1.2f) / 1.5f);
@@ -633,11 +633,6 @@ final class KillShapes {
 					}
 				}
 			}
-		}
-		if (drag < 0.9f) {
-			float y = (1.0f - 0.7f * drag) * size;
-			face(0, y, 0);
-			soft(0, y, 0, 1.0f * size, alpha(0x9FB8FF, 0.22f * look.glow() * appear * (1 - drag)));
 		}
 	}
 
