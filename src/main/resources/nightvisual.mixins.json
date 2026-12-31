@@ -24,7 +24,8 @@
     "SodiumShaderMixin",
     "SodiumUniformMixin",
     "ItemStateMixin",
-    "ItemEntityRendererMixin"
+    "ItemEntityRendererMixin",
+    "SessionAccessor"
   ],
   "injectors": {
     "defaultRequire": 1

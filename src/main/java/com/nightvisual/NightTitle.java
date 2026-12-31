@@ -51,10 +51,34 @@ public class NightTitle extends Screen {
 
 	@Override
 	public void renderBackground(GuiGraphics g, int mouseX, int mouseY, float delta) {
+		background(g, width, height);
+	}
+
+	static void background(GuiGraphics g, int width, int height) {
 		// картинка закрывает весь экран без искажения пропорций
 		float scale = Math.max(width / 1600f, height / 900f);
 		int w = (int) Math.ceil(1600 * scale), h = (int) Math.ceil(900 * scale);
 		g.blit(RenderPipelines.GUI_TEXTURED, BACKGROUND, (width - w) / 2, height - h, 0, 0, w, h, w, h);
+	}
+
+	@Override
+	protected void init() {
+		skin = null; // после смены аккаунта берём скин заново
+	}
+
+	/** Голова текущего игрока в левом верхнем углу: по нажатию открываются аккаунты. */
+	private void account(GuiGraphics g, int mouseX, int mouseY) {
+		if (skin == null) skin = minecraft.getSkinManager().createLookup(minecraft.getGameProfile(), false);
+		var texture = skin.get().body().texturePath();
+		String name = Accounts.current();
+		if (onAccount(mouseX, mouseY)) Ui.round(g, 4, 4, 34 + Ui.width(name), 28, 6, 0x66000000);
+		g.blit(RenderPipelines.GUI_TEXTURED, texture, 8, 8, 8, 8, 20, 20, 8, 8, 64, 64);
+		g.blit(RenderPipelines.GUI_TEXTURED, texture, 8, 8, 40, 8, 20, 20, 8, 8, 64, 64); // второй слой
+		Ui.text(g, name, 33, 14, 0xFFF2F2F7);
+	}
+
+	private boolean onAccount(double x, double y) {
+		return x >= 4 && x < 38 + Ui.width(Accounts.current()) && y >= 4 && y < 32;
 	}
 
 	@Override
@@ -64,15 +88,16 @@ public class NightTitle extends Screen {
 
 		Ui.logo(g, (width - 40) / 2, buttonY(0) - 50, 40);
 
+		account(g, mouseX, mouseY);
 		character(g); // до кнопок: широкие крылья не закроют надписи
 
 		String[] labels = labels();
 		for (int i = 0; i < labels.length; i++) {
 			hover[i] += ((over(mouseX, mouseY, i) ? 1 : 0) - hover[i]) * 0.25f;
-			// кнопка прозрачная: только тонкий контур и текст
+			// кнопка прозрачная: только текст, контур появляется при наведении
 			int by = buttonY(i);
 			Ui.round(g, x, by, BUTTON_W, BUTTON_H, 6, Ui.mix(0x00000000 | (accent & 0xFFFFFF), 0x33000000 | (accent & 0xFFFFFF), hover[i]));
-			outline(g, x, by, BUTTON_W, BUTTON_H, Ui.mix(0x50FFFFFF, 0xE0000000 | (accent & 0xFFFFFF), hover[i]));
+			outline(g, x, by, BUTTON_W, BUTTON_H, Ui.mix(accent & 0xFFFFFF, 0xE0000000 | (accent & 0xFFFFFF), hover[i]));
 			Ui.text(g, labels[i], x + (BUTTON_W - Ui.width(labels[i])) / 2, by + 7, 0xFFF2F2F7);
 		}
 	}
@@ -144,6 +169,10 @@ public class NightTitle extends Screen {
 				}
 				default -> minecraft.stop();
 			}
+			return true;
+		}
+		if (onAccount(event.x(), event.y())) {
+			minecraft.setScreen(new AccountScreen(this));
 			return true;
 		}
 		turning = event.x() >= sideLeft() && width - sideLeft() >= 70;

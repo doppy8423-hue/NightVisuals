@@ -24,11 +24,27 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import java.util.regex.Pattern;
+import net.fabricmc.fabric.api.client.message.v1.ClientReceiveMessageEvents;
 
 /** Kill Effect: следит за игроками, которых ты ударил, и показывает эффект, если они умерли. */
 public final class KillEffect {
-	/** Кого ударили и когда в последний раз. */
-	private record Hit(Player player, long time, KillBody.Gear gear) {}
+	/** Кого ударили и когда в последний раз; pos и body — где он был на прошлом тике. */
+	private static final class Hit {
+		final Player player;
+		final long time;
+		final KillBody.Gear gear;
+		Vec3 pos;
+		float body;
+
+		Hit(Player player, long time, KillBody.Gear gear) {
+			this.player = player;
+			this.time = time;
+			this.gear = gear;
+			pos = player.position();
+			body = player.getYRot();
+		}
+	}
 
 	private record Fx(Vec3 pos, long start, float facing, float body, int seed, Player victim, KillBody.Gear gear) {}
 
@@ -41,12 +57,49 @@ public final class KillEffect {
 		AttackEntityCallback.EVENT.register((attacker, level, hand, entity, hit) -> {
 			Minecraft mc = Minecraft.getInstance();
 			if (Config.INSTANCE.killEffect && level.isClientSide() && attacker == mc.player && entity != attacker
-					&& entity instanceof Player victim && !victim.isInvisible() && !victim.isDeadOrDying()) {
+					&& entity instanceof Player victim && !victim.isInvisible() && !victim.isDeadOrDying() && !out(mc, victim.getUUID())) {
 				HITS.put(victim.getUUID(), new Hit(victim, System.currentTimeMillis(), KillBody.gear(victim)));
 			}
 			return InteractionResult.PASS; // сам удар не меняем
 		});
 		ClientTickEvents.END_CLIENT_TICK.register(KillEffect::tick);
+		// сообщение сервера об убийстве: в нём есть и мой ник, и ник того, кого я только что бил
+		ClientReceiveMessageEvents.GAME.register((message, overlay) -> message(message.getString()));
+	}
+
+	/** Игрок выбыл: по списку игроков он в режиме наблюдателя или в креативе. */
+	private static boolean out(Minecraft mc, UUID id) {
+		if (mc.getConnection() == null) return false;
+		PlayerInfo info = mc.getConnection().getPlayerInfo(id);
+		return info != null && (info.getGameMode() == GameType.SPECTATOR || info.getGameMode() == GameType.CREATIVE);
+	}
+
+	private static void message(String text) {
+		Minecraft mc = Minecraft.getInstance();
+		// «»» — это обычный чат игроков, а не сообщение об убийстве
+		if (mc.player == null || !Config.INSTANCE.killEffect || text.indexOf('»') >= 0) return;
+		String me = mc.getUser().getName();
+		if (!named(text, me)) return;
+		long now = System.currentTimeMillis();
+		for (var entry : HITS.entrySet()) {
+			Hit hit = entry.getValue();
+			if (now - hit.time < 4000 && named(text, hit.player.getName().getString())) {
+				kill(mc, entry.getKey(), hit, now);
+				HITS.remove(entry.getKey());
+				return;
+			}
+		}
+	}
+
+	/** Ник целым словом: «Alex» не находится внутри «Alex123». */
+	private static boolean named(String text, String name) {
+		return Pattern.compile("(?<![A-Za-z0-9_])" + Pattern.quote(name) + "(?![A-Za-z0-9_])").matcher(text).find();
+	}
+
+	private static void kill(Minecraft mc, UUID id, Hit hit, long now) {
+		if (DONE.containsKey(id)) return;
+		DONE.put(id, now);
+		spawn(mc, hit.pos, hit.body, now, hit.player, hit.gear);
 	}
 
 	private static void tick(Minecraft mc) {
@@ -73,22 +126,28 @@ public final class KillEffect {
 		var iterator = HITS.entrySet().iterator();
 		while (iterator.hasNext()) {
 			var entry = iterator.next();
-			Player victim = entry.getValue().player();
-			long since = now - entry.getValue().time();
+			Hit hit = entry.getValue();
+			Player victim = hit.player;
+			long since = now - hit.time;
 			boolean dead = victim.isDeadOrDying();
-			// на некоторых серверах вместо смерти игрока сразу переводят в наблюдатели
-			if (!dead && since < 2000 && mc.getConnection() != null) {
-				PlayerInfo info = mc.getConnection().getPlayerInfo(entry.getKey());
-				dead = info != null && info.getGameMode() == GameType.SPECTATOR;
+			// на серверах смерти часто нет: убитого переводят в наблюдатели, убирают или сразу возрождают
+			if (!dead && since < 3000) {
+				// Feelz переводит убитого в спектатора или в креатив
+				dead = out(mc, entry.getKey());
+				// пропал прямо рядом со мной
+				dead |= victim.isRemoved() && hit.pos.distanceTo(mc.player.position()) < 8;
+				// прыгнул далеко с полным здоровьем — это возрождение (после жемчуга здоровье неполное)
+				dead |= !victim.isRemoved() && victim.position().distanceTo(hit.pos) > 8
+						&& victim.getHealth() >= victim.getMaxHealth();
 			}
 			if (dead) {
-				if (!DONE.containsKey(entry.getKey())) {
-					DONE.put(entry.getKey(), now);
-					spawn(mc, victim.position(), victim.getYRot(), now, victim, entry.getValue().gear());
-				}
+				kill(mc, entry.getKey(), hit, now);
 				iterator.remove();
 			} else if (since > 5000 || victim.isRemoved()) {
 				iterator.remove();
+			} else {
+				hit.pos = victim.position();
+				hit.body = victim.getYRot();
 			}
 		}
 	}
@@ -178,7 +237,7 @@ public final class KillEffect {
 		if (ACTIVE.isEmpty() || Config.INSTANCE.keStyle != KillShapes.FALL && Config.INSTANCE.keStyle != KillShapes.ABYSS) return false;
 		for (Fx fx : ACTIVE) {
 			if (fx.victim() == entity && fx.gear() != null
-					&& (fx.victim().isDeadOrDying() || fx.victim().isSpectator())) return true;
+					&& (fx.victim().isDeadOrDying() || out(Minecraft.getInstance(), fx.victim().getUUID()))) return true;
 		}
 		return false;
 	}
