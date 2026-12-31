@@ -54,7 +54,7 @@ public class NightTitle extends Screen {
 		// картинка закрывает весь экран без искажения пропорций
 		float scale = Math.max(width / 1600f, height / 900f);
 		int w = (int) Math.ceil(1600 * scale), h = (int) Math.ceil(900 * scale);
-		g.blit(RenderPipelines.GUI_TEXTURED, BACKGROUND, (width - w) / 2, (height - h) / 2, 0, 0, w, h, w, h);
+		g.blit(RenderPipelines.GUI_TEXTURED, BACKGROUND, (width - w) / 2, height - h, 0, 0, w, h, w, h);
 	}
 
 	@Override
@@ -69,12 +69,27 @@ public class NightTitle extends Screen {
 		String[] labels = labels();
 		for (int i = 0; i < labels.length; i++) {
 			hover[i] += ((over(mouseX, mouseY, i) ? 1 : 0) - hover[i]) * 0.25f;
-			int bx = x + Math.round(hover[i] * 5);
-			Ui.round(g, bx, buttonY(i), BUTTON_W, BUTTON_H, 8, Ui.mix(0xA614101F, 0xE62A1F45, hover[i]));
-			Ui.round(g, bx + 5, buttonY(i) + 6, 2, 10, 1, Ui.mix(0x00000000 | (accent & 0xFFFFFF), accent, hover[i]));
-			Ui.text(g, labels[i], bx + 14, buttonY(i) + 7, 0xFFF2F2F7);
+			// кнопка прозрачная: только тонкий контур и текст
+			int by = buttonY(i);
+			Ui.round(g, x, by, BUTTON_W, BUTTON_H, 6, Ui.mix(0x00000000 | (accent & 0xFFFFFF), 0x33000000 | (accent & 0xFFFFFF), hover[i]));
+			outline(g, x, by, BUTTON_W, BUTTON_H, Ui.mix(0x50FFFFFF, 0xE0000000 | (accent & 0xFFFFFF), hover[i]));
+			Ui.text(g, labels[i], x + (BUTTON_W - Ui.width(labels[i])) / 2, by + 7, 0xFFF2F2F7);
 		}
-		Ui.text(g, "NightMareVisuals 3.29  ·  Minecraft 1.21.11", 8, height - 14, 0xFFB0B0C4);
+	}
+
+	/** Контур в один пиксель со срезанными углами. */
+	private static void outline(GuiGraphics g, int x, int y, int w, int h, int color) {
+		g.fill(x + 3, y, x + w - 3, y + 1, color);
+		g.fill(x + 3, y + h - 1, x + w - 3, y + h, color);
+		g.fill(x, y + 3, x + 1, y + h - 3, color);
+		g.fill(x + w - 1, y + 3, x + w, y + h - 3, color);
+		// скругление: по две точки в каждом углу
+		for (int i = 1; i <= 2; i++) {
+			g.fill(x + i, y + 3 - i, x + i + 1, y + 4 - i, color);
+			g.fill(x + w - 1 - i, y + 3 - i, x + w - i, y + 4 - i, color);
+			g.fill(x + i, y + h - 4 + i, x + i + 1, y + h - 3 + i, color);
+			g.fill(x + w - 1 - i, y + h - 4 + i, x + w - i, y + h - 3 + i, color);
+		}
 	}
 
 	/** Место персонажа — свободная половина справа от кнопок. */
@@ -87,11 +102,11 @@ public class NightTitle extends Screen {
 		if (free < 70) return; // очень маленькое окно: персонажу некуда встать
 		if (skin == null) skin = minecraft.getSkinManager().createLookup(minecraft.getGameProfile(), false);
 		var own = skin.get();
-		float size = Math.min(free / 2.4f, height / 4f);
+		float size = Math.min(free / 2.4f, height / 5.5f);
 		float centre = sideLeft() + Math.min(free / 2f, size * 0.95f);
 		// ноги ставятся на снег картинки: фон растягивается так же, как в renderBackground
 		float scale = Math.max(width / 1600f, height / 900f);
-		float feet = Math.min(height - 6, (height - 900 * scale) / 2 + 866 * scale);
+		float feet = Math.min(height - 10, height - (900 - 874) * scale);
 		// тень под ногами, чтобы персонаж стоял, а не висел
 		int w = Math.round(size * 0.9f), cx = Math.round(centre), cy = Math.round(feet);
 		Ui.round(g, cx - w / 2, cy - 3, w, 8, 4, 0x55080410);
