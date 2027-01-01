@@ -533,10 +533,10 @@ public class ClickGui extends Screen {
 			int beam = i;
 			when(kill, () -> c.keStyle == KillShapes.UFO, beamRu[i], beamEn[i], () -> c.keUfoColor == beam, () -> c.keUfoColor = beam);
 		}
-		when(kill, () -> c.keStyle != KillShapes.UFO, "Цвет темы (Theme Sync)", "Theme Sync", () -> c.keThemeSync, () -> c.keThemeSync = !c.keThemeSync);
+		when(kill, () -> c.keStyle < KillShapes.UFO, "Цвет темы (Theme Sync)", "Theme Sync", () -> c.keThemeSync, () -> c.keThemeSync = !c.keThemeSync);
 		toggle(kill, "Показать пример", "Preview", null, KillEffect::preview);
-		kill.hex = only(() -> !c.keThemeSync && c.keStyle != KillShapes.UFO, new Hex(() -> c.keColorA, v -> c.keColorA = v));
-		kill.hex2 = only(() -> !c.keThemeSync && c.keStyle != KillShapes.UFO, new Hex(() -> c.keColorB, v -> c.keColorB = v));
+		kill.hex = only(() -> !c.keThemeSync && c.keStyle < KillShapes.UFO, new Hex(() -> c.keColorA, v -> c.keColorA = v));
+		kill.hex2 = only(() -> !c.keThemeSync && c.keStyle < KillShapes.UFO, new Hex(() -> c.keColorB, v -> c.keColorB = v));
 		Module aspect = add(VISUALS, "Aspect Ratio", "Aspect Ratio", () -> c.aspect, () -> c.aspect = !c.aspect,
 				only(() -> c.aspectMode == Aspect.NAMES.length,
 						new Slider("Своё значение", "Custom value", 0.8f, 2.5f, () -> c.aspectValue, v -> c.aspectValue = v)));

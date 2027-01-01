@@ -33,5 +33,45 @@
     "sounds": [
       "nightvisual:ufo_leave"
     ]
+  },
+  "meteor_fall": {
+    "sounds": [
+      "nightvisual:meteor_fall"
+    ]
+  },
+  "meteor_impact": {
+    "sounds": [
+      "nightvisual:meteor_impact"
+    ]
+  },
+  "toy_appear": {
+    "sounds": [
+      "nightvisual:toy_appear"
+    ]
+  },
+  "toy_open": {
+    "sounds": [
+      "nightvisual:toy_open"
+    ]
+  },
+  "toy_arm": {
+    "sounds": [
+      "nightvisual:toy_arm"
+    ]
+  },
+  "toy_drag": {
+    "sounds": [
+      "nightvisual:toy_drag"
+    ]
+  },
+  "toy_slam": {
+    "sounds": [
+      "nightvisual:toy_slam"
+    ]
+  },
+  "toy_end": {
+    "sounds": [
+      "nightvisual:toy_end"
+    ]
   }
 }
