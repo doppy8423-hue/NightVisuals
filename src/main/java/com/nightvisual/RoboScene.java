@@ -4,7 +4,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Kill Effect «Robo Laser»: дрон прожигает убитого лазером и рассыпается.
+ * Kill Effect «Robo Laser»: дрон сжигает убитого красным лазером и взрывается.
  * Всё создаётся один раз при убийстве, в кадре новых объектов нет.
  * Ничего не знает о Minecraft. Точки считаются относительно ног убитого.
  */
@@ -18,7 +18,7 @@ final class RoboScene {
 	}
 
 	static final float LENGTH = 4;
-	private static final float FIRE = 0.8f, OFF = 2.7f, RISE = 3.3f, BREAK = 3.55f;
+	private static final float FIRE = 0.8f, OFF = 2.7f, OVERLOAD = 3.0f, BREAK = 3.45f;
 	private static final double TAU = Math.PI * 2;
 	private static final float PX = 0.9375f / 16;
 
@@ -170,41 +170,82 @@ final class RoboScene {
 	// ---------- модель робота ----------
 
 	private static Face[] robot() {
-		List<Face> list = new ArrayList<>(320);
-		// корпус из панелей: через одну чуть светлее, по экватору светящаяся щель
-		float[] lat = {-1.5708f, -1.12f, -0.68f, -0.30f, -0.07f, 0.07f, 0.30f, 0.68f, 1.12f, 1.5708f};
-		int around = 16;
-		for (int r = 0; r < lat.length - 1; r++) {
+		List<Face> list = new ArrayList<>(1500);
+		// корпус мелкой сеткой: на ней нарисованы панели, швы, заклёпки, решётки и царапины
+		int rows = 24, around = 48;
+		for (int r = 0; r < rows; r++) {
+			float low = (float) (Math.PI * r / rows - Math.PI / 2), high = (float) (Math.PI * (r + 1) / rows - Math.PI / 2);
 			for (int i = 0; i < around; i++) {
 				double a = TAU * i / around, b = TAU * (i + 1) / around;
-				float rad = r == 4 ? 0.93f : 1;
-				Face f = face(list, 0, 0, 0,
-						ball(a, lat[r], rad), ball(b, lat[r], rad), ball(b, lat[r + 1], rad), ball(a, lat[r + 1], rad));
-				f.rgb = (r + i / 2) % 2 == 0 ? 0x3A3D4A : 0x2A2C37;
-				if (r == 4) {
-					f.rgb = i % 4 == 0 ? 0x16171D : 0x7A35E8;
-					f.glows = i % 4 != 0;
-				}
+				boolean groove = r == 11 || r == 12;
+				float rad = groove ? 0.94f : 1;
+				Face f = face(list, 0, 0, 0, ball(a, low, rad), ball(b, low, rad), ball(b, high, rad), ball(a, high, rad));
+				paint(f, r, i);
 			}
 		}
-		// глаз: оправа, фиолетовая линза и белый зрачок
-		disc(list, 0.66f, 0.50f, 0.80f, 0.99f, 0x737886, false, 0.15f);
-		disc(list, 0.50f, 0.36f, 0.99f, 1.04f, 0x16131F, false, 0.2f);
-		disc(list, 0.36f, 0.17f, 1.04f, 1.12f, 0x9B4DFF, true, 0.25f);
-		disc(list, 0.17f, 0, 1.12f, 1.15f, 0xEBD9FF, true, 0.3f);
-		// боковые блоки с крылышками
-		for (int s = -1; s <= 1; s += 2) {
-			box(list, s * 1.12f, 0, -0.05f, 0.15f, 0.28f, 0.36f, 0x565B6B, false);
-			box(list, s * 1.28f, 0, -0.05f, 0.03f, 0.07f, 0.20f, 0xA66BFF, true);
-			box(list, s * 1.36f, 0.22f, -0.28f, 0.13f, 0.03f, 0.17f, 0x22242D, false);
+		// глаз: оправа с болтами, кольца диафрагмы, красная линза и раскалённый зрачок
+		disc(list, 0.70f, 0.62f, 0.76f, 0.96f, 0x4A4E5A, false, 0.10f);
+		disc(list, 0.62f, 0.52f, 0.96f, 1.02f, 0x9AA0AE, false, 0.15f);
+		disc(list, 0.52f, 0.42f, 1.02f, 1.00f, 0x14151B, false, 0.20f);
+		disc(list, 0.42f, 0.36f, 1.00f, 1.06f, 0x5C1014, false, 0.22f);
+		disc(list, 0.36f, 0.25f, 1.06f, 1.11f, 0xE01B22, true, 0.25f);
+		disc(list, 0.25f, 0.20f, 1.11f, 1.10f, 0x7A0A10, true, 0.28f);
+		disc(list, 0.20f, 0.09f, 1.10f, 1.15f, 0xFF4136, true, 0.30f);
+		disc(list, 0.09f, 0, 1.15f, 1.17f, 0xFFE9DC, true, 0.35f);
+		for (int i = 0; i < 8; i++) {
+			double a = TAU * (i + 0.5) / 8;
+			box(list, (float) Math.cos(a) * 0.62f, (float) Math.sin(a) * 0.62f, 0.93f, 0.035f, 0.035f, 0.035f, 0xC9CED8, false);
 		}
-		// антенна, задняя панель и сопло снизу
-		box(list, 0.30f, 1.18f, -0.20f, 0.03f, 0.26f, 0.03f, 0x737886, false);
-		box(list, 0.30f, 1.48f, -0.20f, 0.07f, 0.07f, 0.07f, 0xC49BFF, true);
+		// боковые двигатели: корпус, рёбра охлаждения, огонёк и крылышки
+		for (int s = -1; s <= 1; s += 2) {
+			box(list, s * 1.12f, 0, -0.05f, 0.15f, 0.28f, 0.38f, 0x565B6B, false);
+			for (int k = -1; k <= 1; k++) box(list, s * 1.29f, k * 0.15f, -0.08f, 0.025f, 0.04f, 0.28f, 0x8B91A1, false);
+			box(list, s * 1.20f, 0, 0.35f, 0.07f, 0.09f, 0.03f, 0xFF3028, true);
+			box(list, s * 1.14f, 0, -0.47f, 0.10f, 0.17f, 0.05f, 0x17181E, false);
+			box(list, s * 1.40f, 0.27f, -0.28f, 0.17f, 0.025f, 0.18f, 0x2A2D37, false);
+			box(list, s * 1.56f, 0.30f, -0.30f, 0.02f, 0.05f, 0.19f, 0xB3161C, false);
+			box(list, s * 1.34f, -0.24f, -0.20f, 0.11f, 0.02f, 0.12f, 0x2A2D37, false);
+		}
+		// две антенны, задний блок и сопло снизу
+		box(list, 0.30f, 1.18f, -0.20f, 0.025f, 0.28f, 0.025f, 0x9AA0AE, false);
+		box(list, 0.30f, 1.49f, -0.20f, 0.06f, 0.06f, 0.06f, 0xFF3B30, true);
+		box(list, -0.34f, 1.08f, -0.25f, 0.02f, 0.17f, 0.02f, 0x737886, false);
 		box(list, 0, 0.25f, -0.98f, 0.34f, 0.26f, 0.08f, 0x474B59, false);
-		box(list, 0, -1.08f, 0, 0.26f, 0.12f, 0.26f, 0x565B6B, false);
-		box(list, 0, -1.22f, 0, 0.16f, 0.03f, 0.16f, 0x9B4DFF, true);
+		for (int k = 0; k < 3; k++) box(list, 0, 0.12f + k * 0.13f, -1.07f, 0.25f, 0.025f, 0.015f, 0xFF5A36, true);
+		box(list, 0, -1.07f, 0, 0.28f, 0.11f, 0.28f, 0x565B6B, false);
+		box(list, 0, -1.20f, 0, 0.20f, 0.03f, 0.20f, 0x17181E, false);
+		box(list, 0, -1.24f, 0, 0.13f, 0.02f, 0.13f, 0xFF6A2A, true);
 		return list.toArray(new Face[0]);
+	}
+
+	/** Цвет клетки корпуса: r — ряд снизу вверх (0..23), i — по кругу (0 — перед, 48 на круг). */
+	private static void paint(Face f, int r, int i) {
+		int side = Math.min(i, 47 - i);
+		float grain = hash(r, i, 7);
+		// панели разных оттенков
+		int panel = (int) (hash(r < 11 ? (r + 2) / 6 : (r + 5) / 6 + 3, i / 8, 3) * 3);
+		int rgb = panel == 0 ? 0x2B2E38 : panel == 1 ? 0x373B47 : 0x454A58;
+		boolean seam = i % 8 == 0 || r == 5 || r == 18;
+		if (seam) rgb = 0x101116;
+		// заклёпки по углам панелей
+		else if ((i % 8 == 1 || i % 8 == 7) && (r == 6 || r == 17 || r == 4 || r == 19)) rgb = 0xB4BAC8;
+		// красные боевые полосы сверху
+		if (!seam && (r == 16 || r == 15) && side > 3 && side < 15) rgb = (i + r) % 4 < 2 ? 0xB3161C : 0x17181E;
+		// решётки охлаждения по бокам сзади
+		if (!seam && r >= 6 && r <= 9 && side >= 17 && side <= 22) rgb = r % 2 == 0 ? 0x0B0C10 : 0x6A7080;
+		// щель по экватору светится, с перемычками
+		if (r == 11 || r == 12) {
+			boolean bar = i % 6 == 0;
+			rgb = bar ? 0x16171D : r == 11 ? 0xFF2A22 : 0x8E0C12;
+			f.glows = !bar;
+		}
+		// тонкие светящиеся дорожки
+		if ((r == 8 && side > 8 && side < 14) || (side == 13 && r > 8 && r < 11)) {
+			rgb = 0xFF3B30;
+			f.glows = true;
+		}
+		if (!f.glows) rgb = shade(rgb, grain > 0.96f ? 1.6f : 0.9f + 0.2f * grain);
+		f.rgb = rgb;
 	}
 
 	private static float[] ball(double around, float up, float r) {
@@ -262,7 +303,8 @@ final class RoboScene {
 		for (Cell c : cells) {
 			if (t >= c.burn) continue;
 			float heat = heat(c, t);
-			float r = c.shade, g = c.shade * (1 - 0.22f * heat), b = c.shade;
+			// обугливается: сначала краснеет, потом чернеет
+			float r = c.shade * (1 - 0.55f * heat * heat), g = c.shade * (1 - 0.85f * heat), b = c.shade * (1 - 0.92f * heat);
 			int color = full << 24 | (int) (255 * r) << 16 | (int) (255 * g) << 8 | (int) (255 * b);
 			float[] p = c.p;
 			// тот же обход, что у падающего тела
@@ -297,16 +339,16 @@ final class RoboScene {
 		alpha = clamp(opacity);
 		glow = clamp(glowPower);
 
-		// где дрон: появляется снизу, парит, в конце резко уходит вверх
+		// где дрон: появляется снизу, парит, перед взрывом его трясёт
 		float appear = smooth(t / 0.4f);
-		float up = Math.max(0, Math.min(t, BREAK) - RISE) / (BREAK - RISE);
-		// взлетая, смещается к месту убийства, чтобы не уйти из кадра
-		float rx = homeX * (1 - 0.45f * up * up), rz = homeZ * (1 - 0.45f * up * up);
-		float ry = homeY + (float) Math.sin(t * 3.1f) * 0.05f * size - (1 - appear) * 0.35f * size + up * up * 1.15f * size;
+		float overload = smooth((Math.min(t, BREAK) - OVERLOAD) / (BREAK - OVERLOAD));
+		float shake = overload * overload * 0.07f * size;
+		float rx = homeX + (float) Math.sin(t * 83) * shake, rz = homeZ + (float) Math.cos(t * 71) * shake;
+		float ry = homeY + (float) Math.sin(t * 3.1f) * 0.05f * size - (1 - appear) * 0.35f * size
+				+ (float) Math.sin(t * 97) * shake;
 		// глаз: сначала смотрит на убийцу, потом поворачивается на цель
 		float turn = smooth((t - 0.35f) / 0.35f);
 		float dx = hitX - rx, dy = hitY - ry, dz = hitZ - rz;
-		if (t > RISE) dy = hitY - homeY;
 		float len = (float) Math.sqrt(dx * dx + dy * dy + dz * dz);
 		float fx = startX + (dx / len - startX) * turn, fy = dy / len * turn, fz = startZ + (dz / len - startZ) * turn;
 		len = (float) Math.sqrt(fx * fx + fy * fy + fz * fz);
@@ -318,29 +360,31 @@ final class RoboScene {
 		fx /= len;
 		fy /= len;
 		fz /= len;
-		float scale = 0.43f * size * appear;
+		// перед самым взрывом на миг сжимается
+		float scale = 0.43f * size * appear * (1 - 0.3f * smooth((t - BREAK + 0.1f) / 0.1f));
 		float eyeX = rx + fx * scale * 1.17f, eyeY = ry + fy * scale * 1.17f, eyeZ = rz + fz * scale * 1.17f;
 		float charge = smooth((t - 0.45f) / 0.35f) * (1 - smooth((t - OFF) / 0.15f));
 
 		embers(t);
 		if (t < BREAK) {
-			float shine = smooth((t - RISE) / (BREAK - RISE));
-			if (shine > 0) soft(rx, ry, rz, scale * (1.6f + 1.2f * shine), 0xC49BFF, 0.65f * shine);
+			float shine = overload * (0.75f + 0.25f * (float) Math.sin(t * t * 11));
+			if (shine > 0) soft(rx, ry, rz, scale * (1.5f + overload), 0xFF4A18, 0.55f * shine);
 			robot(rx, ry, rz, fx, fy, fz, scale, shine);
+			if (overload > 0) arcs(t, rx, ry, rz, scale, overload);
 		} else {
 			shatter(t, rx, ry, rz, fx, fy, fz, count);
 		}
 		if (charge > 0) {
 			// энергия стекается в глаз и разгорается
-			soft(eyeX, eyeY, eyeZ, (0.08f + 0.13f * charge) * size, 0xA45CFF, 0.55f * charge);
-			soft(eyeX, eyeY, eyeZ, 0.06f * size * charge, 0xF4EAFF, charge);
+			soft(eyeX, eyeY, eyeZ, (0.08f + 0.13f * charge) * size, 0xFF2A1E, 0.55f * charge);
+			soft(eyeX, eyeY, eyeZ, 0.06f * size * charge, 0xFFE6D8, charge);
 			if (t < FIRE) {
 				for (int i = 0; i < 18; i++) {
 					float k = 1 - (rand(i, 1) + t * 3) % 1;
 					float r = 0.55f * size * k;
 					double a = rand(i, 2) * TAU, b = (rand(i, 3) - 0.5f) * Math.PI;
 					soft(eyeX + (float) (Math.cos(a) * Math.cos(b)) * r, eyeY + (float) Math.sin(b) * r,
-							eyeZ + (float) (Math.sin(a) * Math.cos(b)) * r, 0.022f * size, 0xC49BFF, charge * (1 - k));
+							eyeZ + (float) (Math.sin(a) * Math.cos(b)) * r, 0.022f * size, 0xFF6A50, charge * (1 - k));
 				}
 			}
 		}
@@ -354,20 +398,20 @@ final class RoboScene {
 		float pulse = 1 + 0.15f * (float) Math.sin(t * 37);
 		float dx = hitX - ex, dy = hitY - ey, dz = hitZ - ez;
 		float x = ex + dx * reach, y = ey + dy * reach, z = ez + dz * reach;
-		ribbon(ex, ey, ez, x, y, z, 0.11f * size * pulse * power, 0x8A3DFF, 0.30f * power);
-		ribbon(ex, ey, ez, x, y, z, 0.055f * size * pulse * power, 0xB877FF, 0.65f * power);
-		ribbon(ex, ey, ez, x, y, z, 0.020f * size * power, 0xF8F0FF, power);
+		ribbon(ex, ey, ez, x, y, z, 0.11f * size * pulse * power, 0xFF0A0A, 0.32f * power);
+		ribbon(ex, ey, ez, x, y, z, 0.055f * size * pulse * power, 0xFF2A1E, 0.75f * power);
+		ribbon(ex, ey, ez, x, y, z, 0.020f * size * power, 0xFFE4D6, power);
 		// сгустки бегут от глаза к цели, покачиваясь вокруг луча
 		for (int i = 0; i < 14; i++) {
 			float k = (i / 14f + t * 2.2f) % 1 * reach;
 			double a = t * 11 + i * 2.4;
 			float r = 0.085f * size;
 			soft(ex + dx * k + (float) Math.cos(a) * r, ey + dy * k + (float) Math.sin(a) * r,
-					ez + dz * k + (float) Math.sin(a + 1.6) * r, 0.022f * size, 0xD9B8FF, 0.8f * power);
+					ez + dz * k + (float) Math.sin(a + 1.6) * r, 0.022f * size, 0xFF7A5A, 0.8f * power);
 		}
 		if (reach < 1) return;
-		soft(hitX, hitY, hitZ, (0.22f + 0.05f * (float) Math.sin(t * 23)) * size, 0xA45CFF, (0.25f + 0.4f * glow) * power);
-		soft(hitX, hitY, hitZ, 0.07f * size * pulse, 0xFFF6FF, power);
+		soft(hitX, hitY, hitZ, (0.22f + 0.05f * (float) Math.sin(t * 23)) * size, 0xFF4A10, (0.25f + 0.4f * glow) * power);
+		soft(hitX, hitY, hitZ, 0.07f * size * pulse, 0xFFF0C8, power);
 		// искры летят обратно к дрону и осыпаются
 		float length = (float) Math.sqrt(dx * dx + dy * dy + dz * dz);
 		for (int i = 0; i < count; i++) {
@@ -380,31 +424,82 @@ final class RoboScene {
 			float s = age * 0.55f, early = Math.max(0, s - 0.06f);
 			ribbon(hitX + vx * early, hitY + vy * early - 2.5f * early * early * size, hitZ + vz * early,
 					hitX + vx * s, hitY + vy * s - 2.5f * s * s * size, hitZ + vz * s,
-					0.010f * size, i % 3 == 0 ? 0xFFFFFF : 0xC08AFF, (1 - age) * power);
+					0.010f * size, i % 3 == 0 ? 0xFFE08A : 0xFF6A1A, (1 - age) * power);
 		}
 	}
 
-	/** Раскалённые края и пепел, который поднимается от прогоревших мест. */
+	/** Горение: тлеющие края, языки пламени, дым и угольки. */
 	private void embers(float t) {
 		for (int i = 0; i < cells.length; i++) {
 			Cell c = cells[i];
 			if (!c.base) continue;
 			float left = c.burn - t;
 			float heat = left > 0 ? heat(c, t) : 0;
-			if (heat > 0.05f) {
-				// накал и белая кромка: светящийся квадратик чуть выше скина
-				int color = left < 0.07f ? argb(0xF6E8FF, 0.95f) : argb(mix(0x9B3DFF, 0xE0BFFF, heat * heat), 0.72f * heat);
+			if (heat > 0.25f) {
+				// тлеющий квадратик чуть выше скина: мерцает, у самой кромки жёлтый
+				float flicker = 0.75f + 0.25f * (float) Math.sin(t * 31 + i * 1.7f);
+				int color = left < 0.07f ? argb(0xFFE7A0, 0.95f)
+						: argb(mix(0x9A1200, 0xFF7A10, (heat - 0.25f) / 0.75f), 0.8f * heat * flicker);
 				float[] p = c.p;
 				float ex = c.nx * 0.022f * size, ey = c.ny * 0.022f * size, ez = c.nz * 0.022f * size;
 				quad(p[0] + ex, p[1] + ey, p[2] + ez, color, p[5] + ex, p[6] + ey, p[7] + ez, color,
 						p[10] + ex, p[11] + ey, p[12] + ez, color, p[15] + ex, p[16] + ey, p[17] + ez, color);
-			} else if (left <= 0 && left > -0.65f && i % 9 == 0) {
-				float age = -left;
-				float k = 1 - age / 0.65f;
+			}
+			float x = c.x + c.nx * 0.05f * size, y = c.y, z = c.z + c.nz * 0.05f * size;
+			if (i % 7 == 0 && left < 0.45f && left > -0.3f) {
+				// пламя разгорается перед прогаром и затухает после
+				float power = left > 0 ? smooth((0.45f - left) / 0.3f) : 1 + left / 0.3f;
+				float wave = (float) Math.sin(t * 17 + i);
+				float high = (0.16f + 0.2f * rand(i, 20)) * size * power * (1 + 0.3f * wave);
+				float lean = (float) Math.sin(t * 9 + i * 2.1f) * 0.05f * size;
+				flame(x, y - 0.03f * size, z, 0.075f * size * (0.5f + 0.5f * power), high, lean, 0xE8240A, 0.75f * power);
+				flame(x, y - 0.02f * size, z, 0.045f * size * power, high * 0.65f, lean * 0.6f, 0xFF8A12, 0.9f * power);
+				flame(x, y - 0.01f * size, z, 0.022f * size * power, high * 0.35f, lean * 0.3f, 0xFFE58A, power);
+			}
+			if (left <= 0 && left > -0.8f && i % 9 == 0) {
+				float age = -left, k = 1 - age / 0.8f;
+				// уголёк летит вверх, следом расплывается дым
 				soft(c.x + (c.nx * 0.35f + (rand(i, 9) - 0.5f) * 0.4f) * age * size,
-						c.y + (0.35f + 0.7f * rand(i, 10)) * age * size,
+						c.y + (0.35f + 0.9f * rand(i, 10)) * age * size,
 						c.z + (c.nz * 0.35f + (rand(i, 11) - 0.5f) * 0.4f) * age * size,
-						0.028f * size * (0.5f + 0.5f * k), i % 2 == 0 ? 0xB877FF : 0xF1E2FF, k);
+						0.022f * size * (0.5f + 0.5f * k), i % 2 == 0 ? 0xFF7A1A : 0xFFD36A, k);
+				if (i % 27 == 0) {
+					soft(c.x + (float) Math.sin(age * 5 + i) * 0.08f * size, c.y + (0.2f + age * 0.9f) * size, c.z,
+							(0.08f + 0.22f * age) * size, 0x1C1A1A, 0.4f * k * smooth(age / 0.15f));
+				}
+			}
+		}
+	}
+
+	/** Язык пламени: широкий снизу, острый и прозрачный сверху, лицом к камере. */
+	private void flame(float x, float y, float z, float half, float high, float lean, int rgb, float a) {
+		if (a * alpha < 0.02f || half <= 0) return;
+		float vx = ox + x, vz = oz + z;
+		float flat = (float) Math.sqrt(vx * vx + vz * vz);
+		float ax = flat < 1.0e-4f ? 1 : -vz / flat, az = flat < 1.0e-4f ? 0 : vx / flat;
+		int base = argb(rgb, a), tip = rgb & 0xFFFFFF;
+		quad(x, y - half * 0.7f, z, base, x + ax * half, y + high * 0.2f, z + az * half, base,
+				x + ax * lean, y + high, z + az * lean, tip, x - ax * half, y + high * 0.2f, z - az * half, base);
+	}
+
+	/** Перегрузка: по корпусу бьют разряды. */
+	private void arcs(float t, float x, float y, float z, float scale, float power) {
+		int frame = (int) (t * 24);
+		for (int i = 0; i < 7; i++) {
+			int key = i + frame * 13;
+			double a = rand(key, 21) * TAU, b = (rand(key, 22) - 0.5f) * Math.PI;
+			float dx = (float) (Math.cos(a) * Math.cos(b)), dy = (float) Math.sin(b), dz = (float) (Math.sin(a) * Math.cos(b));
+			float px = x + dx * scale, py = y + dy * scale, pz = z + dz * scale;
+			for (int k = 1; k <= 3; k++) {
+				float r = scale * (1 + k * 0.35f * power);
+				float nx = x + dx * r + (rand(key, 22 + k) - 0.5f) * scale * 0.6f;
+				float ny = y + dy * r + (rand(key, 26 + k) - 0.5f) * scale * 0.6f;
+				float nz = z + dz * r + (rand(key, 30 + k) - 0.5f) * scale * 0.6f;
+				ribbon(px, py, pz, nx, ny, nz, 0.03f * size, 0xFF3A18, 0.5f * power);
+				ribbon(px, py, pz, nx, ny, nz, 0.009f * size, 0xFFF0C0, power);
+				px = nx;
+				py = ny;
+				pz = nz;
 			}
 		}
 	}
@@ -427,7 +522,7 @@ final class RoboScene {
 			float[] w = f.w;
 			quad(w[0], w[1], w[2], f.color, w[3], w[4], w[5], f.color, w[6], w[7], w[8], f.color, w[9], w[10], w[11], f.color);
 		}
-		soft(x + fx * scale * 1.2f, y + fy * scale * 1.2f, z + fz * scale * 1.2f, scale * 0.65f, 0x9B4DFF, 0.4f * glow);
+		soft(x + fx * scale * 1.2f, y + fy * scale * 1.2f, z + fz * scale * 1.2f, scale * 0.65f, 0xFF2A22, 0.4f * glow);
 	}
 
 	/** Поворачивает грани по взгляду и отбирает те, что видны камере. */
@@ -472,9 +567,10 @@ final class RoboScene {
 				rgb = shade(rgb, light);
 				// фиолетовый отсвет по краям отделяет тёмный корпус от фона
 				float rim = (1 - facing) * (1 - facing);
-				rgb = mix(rgb, 0x8F5BD8, rim * 0.55f);
+				rgb = mix(rgb, 0xB8434F, rim * 0.4f);
 			}
-			if (shine > 0) rgb = mix(rgb, 0xE8D4FF, shine * 0.85f);
+			// перегрузка: корпус раскаляется и мигает
+			if (shine > 0) rgb = mix(rgb, f.glows ? 0xFFF2D0 : 0xFF6A20, shine * (f.glows ? 1 : 0.65f));
 			f.color = argb(rgb, 1);
 			f.depth = far - f.bias * scale;
 			order[n++] = f;
@@ -482,40 +578,74 @@ final class RoboScene {
 		return n;
 	}
 
-	/** Робот рассыпается: каждая грань летит своей дорогой, плюс искры. */
+	/** Взрыв: вспышка, ударные кольца, огненный шар, обломки с огненными хвостами и дым. */
 	private void shatter(float t, float x, float y, float z, float fx, float fy, float fz, int count) {
-		float age = t - BREAK, k = clamp(age / (LENGTH - BREAK)), fade = 1 - k * k;
+		float age = t - BREAK, k = clamp(age / (LENGTH - BREAK)), fade = 1 - k * k * k;
+		float out1 = 1 - (1 - k) * (1 - k);
 		float scale = 0.43f * size;
 		float flat = (float) Math.sqrt(fx * fx + fz * fz);
 		float ax = flat < 1.0e-4f ? 1 : fz / flat, az = flat < 1.0e-4f ? 0 : -fx / flat;
 		float ux = fy * az, uy = fz * ax - fx * az, uz = -fy * ax;
-		for (int i = 0; i < faces.length; i++) {
+		// дым и огненный шар позади обломков
+		for (int i = 0; i < 14; i++) {
+			float dx = rand(i, 40) - 0.5f, dy = rand(i, 41) - 0.4f, dz = rand(i, 42) - 0.5f;
+			float r = (0.5f + 1.2f * out1) * size;
+			soft(x + dx * r, y + dy * r + age * 0.5f * size, z + dz * r, (0.18f + 0.3f * out1) * size, 0x1E1718, 0.45f * (1 - k));
+			soft(x + dx * r * 0.6f, y + dy * r * 0.6f, z + dz * r * 0.6f, (0.15f + 0.25f * out1) * size,
+					mix(0xFFC040, 0xB01000, k * 1.6f), 0.8f * (1 - smooth(k * 1.6f)));
+		}
+		// каждая четвёртая клетка корпуса и все детали становятся обломками
+		for (int i = 0; i < faces.length; i += i < 1152 ? 4 : 2) {
 			Face f = faces[i];
 			float mx = (f.p[0] + f.p[3] + f.p[6] + f.p[9]) / 4, my = (f.p[1] + f.p[4] + f.p[7] + f.p[10]) / 4;
 			float mz = (f.p[2] + f.p[5] + f.p[8] + f.p[11]) / 4;
-			float speed = (1.5f + 3 * rand(i, 13)) * age * (1 - 0.35f * k);
-			float sx = mx * speed + (rand(i, 14) - 0.5f) * age * 2;
-			float sy = my * speed + (rand(i, 15) - 0.3f) * age * 2 - age * age * 2;
-			float sz = mz * speed + (rand(i, 16) - 0.5f) * age * 2;
-			float shrink = 1 - 0.8f * k;
+			float speed = (4 + 7 * rand(i, 13)) * age * (1 - 0.4f * k);
+			float sx = mx * (1 + speed) + (rand(i, 14) - 0.5f) * age * 4;
+			float sy = my * (1 + speed) + (rand(i, 15) - 0.3f) * age * 4 - age * age * 7;
+			float sz = mz * (1 + speed) + (rand(i, 16) - 0.5f) * age * 4;
+			float grow = (i < 1152 ? 1.9f : 1.1f) * (1 - 0.6f * k);
+			// кувыркается на лету
+			double spin = age * (8 + 20 * rand(i, 23));
+			float cos = (float) Math.cos(spin), sin = (float) Math.sin(spin);
 			float[] w = f.w;
 			for (int j = 0; j < 12; j += 3) {
-				float a = (mx + sx + (f.p[j] - mx) * shrink) * scale, b = (my + sy + (f.p[j + 1] - my) * shrink) * scale;
-				float c = (mz + sz + (f.p[j + 2] - mz) * shrink) * scale;
+				float lx = (f.p[j] - mx) * grow, ly = (f.p[j + 1] - my) * grow, lz = (f.p[j + 2] - mz) * grow;
+				float a = (sx + lx * cos - ly * sin) * scale, b = (sy + lx * sin + ly * cos) * scale, c = (sz + lz) * scale;
 				w[j] = x + ax * a + ux * b + fx * c;
 				w[j + 1] = y + uy * b + fy * c;
 				w[j + 2] = z + az * a + uz * b + fz * c;
 			}
-			int color = argb(mix(0xB877FF, i % 3 == 0 ? 0xFFFFFF : f.rgb, i % 3 == 0 ? 0.8f : 0.25f), fade);
+			int color = argb(mix(f.glows ? 0xFFD080 : 0xFF7A20, f.rgb, smooth(k * 1.8f)), fade);
 			quad(w[0], w[1], w[2], color, w[3], w[4], w[5], color, w[6], w[7], w[8], color, w[9], w[10], w[11], color);
+			if (i % 24 == 0) {
+				float cx = (w[0] + w[6]) / 2, cy = (w[1] + w[7]) / 2, cz = (w[2] + w[8]) / 2;
+				ribbon(cx, cy, cz, cx + (x - cx) * 0.35f, cy + (y - cy) * 0.35f, cz + (z - cz) * 0.35f,
+						0.022f * size * (1 - k), 0xFF8A20, 0.85f * fade);
+			}
 		}
-		soft(x, y, z, size * (0.35f + 1.4f * k), 0xC49BFF, 0.8f * (1 - smooth(age / 0.2f)));
-		for (int i = 0; i < count * 2; i++) {
+		// две ударные волны: плоская и наклонная
+		shock(x, y, z, size * (0.2f + 2.6f * out1), 0, 0xFF5A20, 0.9f * (1 - k));
+		shock(x, y, z, size * (0.15f + 1.7f * out1), 1.15f, 0xFFD08A, 0.8f * (1 - smooth(k * 1.4f)));
+		soft(x, y, z, size * (0.5f + 1.8f * out1), 0xFFF4D8, 1 - smooth(age / 0.16f));
+		for (int i = 0; i < count * 3; i++) {
 			double a = rand(i, 17) * TAU, b = (rand(i, 18) - 0.5f) * Math.PI;
-			float r = (0.5f + 1.6f * rand(i, 19)) * size * (1 - (1 - k) * (1 - k));
-			soft(x + (float) (Math.cos(a) * Math.cos(b)) * r, y + (float) Math.sin(b) * r - age * age * size,
-					z + (float) (Math.sin(a) * Math.cos(b)) * r, 0.03f * size * (1 - 0.6f * k),
-					i % 3 == 0 ? 0xFFFFFF : 0xB877FF, fade);
+			float r = (0.5f + 2.2f * rand(i, 19)) * size * out1;
+			soft(x + (float) (Math.cos(a) * Math.cos(b)) * r, y + (float) Math.sin(b) * r - age * age * 2 * size,
+					z + (float) (Math.sin(a) * Math.cos(b)) * r, 0.028f * size * (1 - 0.5f * k),
+					i % 3 == 0 ? 0xFFF0B0 : i % 3 == 1 ? 0xFF8A1A : 0xFF2A14, fade);
+		}
+	}
+
+	/** Кольцо ударной волны; tilt — наклон к земле (радианы). */
+	private void shock(float x, float y, float z, float r, float tilt, int rgb, float a) {
+		if (a < 0.01f) return;
+		float c = (float) Math.cos(tilt), s = (float) Math.sin(tilt);
+		int parts = 32;
+		for (int i = 0; i < parts; i++) {
+			double p = TAU * i / parts, q = TAU * (i + 1) / parts;
+			float px = (float) Math.cos(p) * r, pz = (float) Math.sin(p) * r;
+			float qx = (float) Math.cos(q) * r, qz = (float) Math.sin(q) * r;
+			ribbon(x + px, y + pz * s, z + pz * c, x + qx, y + qz * s, z + qz * c, 0.05f * size * a, rgb, a);
 		}
 	}
 
