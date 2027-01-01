@@ -98,17 +98,23 @@ final class KillBody {
 	/** Robo Laser: настоящий скин и плащ, из которых выгорают кусочки. */
 	static void robo(MultiBufferSource consumers, Matrix4f matrix, Gear gear, RoboScene scene, float seconds,
 			float opacity, int light) {
+		scene(consumers, matrix, gear, out -> scene.body(out, seconds, opacity), light);
+	}
+
+	/** Скин и плащ, точки которых отдаёт сцена (робот или тарелка). */
+	static void scene(MultiBufferSource consumers, Matrix4f matrix, Gear gear,
+			java.util.function.Consumer<RoboScene.Out> body, int light) {
 		Identifier skin = gear.textures()[BodyRig.SKIN];
 		if (skin == null) return;
-		roboPass(consumers.getBuffer(RenderTypes.entityTranslucent(skin)), matrix, scene, seconds, opacity, light, false);
+		scenePass(consumers.getBuffer(RenderTypes.entityTranslucent(skin)), matrix, body, light, false);
 		if (gear.cape() != null) {
-			roboPass(consumers.getBuffer(RenderTypes.entityTranslucent(gear.cape())), matrix, scene, seconds, opacity, light, true);
+			scenePass(consumers.getBuffer(RenderTypes.entityTranslucent(gear.cape())), matrix, body, light, true);
 		}
 	}
 
-	private static void roboPass(VertexConsumer out, Matrix4f matrix, RoboScene scene, float seconds, float opacity,
+	private static void scenePass(VertexConsumer out, Matrix4f matrix, java.util.function.Consumer<RoboScene.Out> body,
 			int light, boolean wantCape) {
-		scene.body(new RoboScene.Out() {
+		body.accept(new RoboScene.Out() {
 			@Override
 			public void color(float x, float y, float z, int argb) {}
 
@@ -118,7 +124,7 @@ final class KillBody {
 				out.addVertex(matrix, x, y, z).setColor(argb).setUv(u, v).setOverlay(10 << 16)
 						.setLight(glowing ? FULL_BRIGHT : light).setNormal(0, 1, 0);
 			}
-		}, seconds, opacity);
+		});
 	}
 
 	private static float smooth(float v) {

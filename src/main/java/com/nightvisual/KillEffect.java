@@ -55,7 +55,7 @@ public final class KillEffect {
 	}
 
 	private record Fx(Vec3 pos, long start, float facing, float body, int seed, Player victim, KillBody.Gear gear,
-			RoboScene robo) {}
+			RoboScene robo, UfoScene ufo) {}
 
 	private static final Map<UUID, Hit> HITS = new HashMap<>();
 	private static final Map<UUID, Long> DONE = new HashMap<>();
@@ -169,17 +169,19 @@ public final class KillEffect {
 			myMode = null;
 			if (!Config.INSTANCE.killEffect && mc.level != null) removeOld(System.currentTimeMillis());
 			else ACTIVE.clear();
+			stopSounds();
 			return;
 		}
 		long now = System.currentTimeMillis();
 		// пример не начинается, пока открыто меню: иначе начало не увидеть
 		if (mc.screen != null) {
 			ACTIVE.replaceAll(fx -> fx.victim() != null ? fx
-					: new Fx(fx.pos(), now, fx.facing(), fx.body(), fx.seed(), null, fx.gear(), fx.robo()));
+					: new Fx(fx.pos(), now, fx.facing(), fx.body(), fx.seed(), null, fx.gear(), fx.robo(), fx.ufo()));
 		}
 		removeOld(now);
 		dirt(mc, now);
 		sounds(now);
+		ufoSounds(mc, now);
 		DONE.values().removeIf(at -> now - at > 3000);
 		watchMyself(mc, now);
 		var iterator = HITS.entrySet().iterator();
@@ -215,6 +217,7 @@ public final class KillEffect {
 		if (Config.INSTANCE.keStyle == KillShapes.BLACK_HOLE) return 3000;
 		if (Config.INSTANCE.keStyle == KillShapes.FALL) return (long) (BodyRig.LENGTH * 1000);
 		if (Config.INSTANCE.keStyle == KillShapes.ROBO) return (long) (RoboScene.LENGTH * 1000);
+		if (Config.INSTANCE.keStyle == KillShapes.UFO) return (long) (UfoScene.LENGTH * 1000);
 		if (Config.INSTANCE.keStyle == KillShapes.ABYSS) return (long) (4500 / Math.max(0.3f, Config.INSTANCE.keSpeed));
 		return (long) (Math.max(0.5f, Config.INSTANCE.keDuration) * 1000);
 	}
@@ -226,7 +229,8 @@ public final class KillEffect {
 	/** body — куда смотрел убитый (градусы): так же повёрнут призрак. */
 	private static void spawn(Minecraft mc, Vec3 at, float body, long now, Player victim, KillBody.Gear gear) {
 		// падающее тело и круг бездны не должны висеть в воздухе
-		if (Config.INSTANCE.keStyle == KillShapes.FALL || Config.INSTANCE.keStyle == KillShapes.ABYSS) at = ground(mc, at);
+		if (Config.INSTANCE.keStyle == KillShapes.FALL || Config.INSTANCE.keStyle == KillShapes.ABYSS
+				|| Config.INSTANCE.keStyle == KillShapes.UFO) at = ground(mc, at);
 		if (ACTIVE.size() >= 4) ACTIVE.remove(0);
 		// портал встаёт поперёк взгляда
 		float facing = (float) Math.toRadians(mc.player.getYRot());
@@ -239,7 +243,11 @@ public final class KillEffect {
 			if (!free(mc, at, facing, side) && free(mc, at, facing, -side)) side = -side;
 			robo = new RoboScene(gear.slim(), gear.cape() != null, turn, facing, side, Config.INSTANCE.keSize, seed);
 		}
-		ACTIVE.add(new Fx(at, now, facing, (float) Math.toRadians(body), seed, victim, gear, robo));
+		UfoScene ufo = null;
+		if (Config.INSTANCE.keStyle == KillShapes.UFO && gear != null) {
+			ufo = new UfoScene(gear.slim(), gear.cape() != null, (float) Math.toRadians(body), Config.INSTANCE.keSize, seed);
+		}
+		ACTIVE.add(new Fx(at, now, facing, (float) Math.toRadians(body), seed, victim, gear, robo, ufo));
 	}
 
 	/** Свободно ли место сбоку от головы, где повиснет дрон. */
@@ -302,10 +310,41 @@ public final class KillEffect {
 		}
 	}
 
-	private static void play(String id, float volume) {
-		Minecraft.getInstance().getSoundManager().play(net.minecraft.client.resources.sounds.SimpleSoundInstance.forUI(
+	private static net.minecraft.client.resources.sounds.SoundInstance play(String id, float volume) {
+		var sound = net.minecraft.client.resources.sounds.SimpleSoundInstance.forUI(
 				net.minecraft.sounds.SoundEvent.createVariableRangeEvent(
-						net.minecraft.resources.Identifier.fromNamespaceAndPath("nightvisual", id)), 1f, volume));
+						net.minecraft.resources.Identifier.fromNamespaceAndPath("nightvisual", id)), 1f, volume);
+		Minecraft.getInstance().getSoundManager().play(sound);
+		return sound;
+	}
+
+	/** Звук, который сейчас играет у каждой тарелки. */
+	private static final Map<UfoScene, net.minecraft.client.resources.sounds.SoundInstance> PLAYING = new HashMap<>();
+	private static final String[] UFO_SOUNDS = {"ufo_arrive", "ufo_beam", "ufo_pull", "ufo_vanish", "ufo_leave"};
+
+	private static void ufoSounds(Minecraft mc, long now) {
+		// эффекта больше нет — его звук выключаем
+		var playing = PLAYING.entrySet().iterator();
+		while (playing.hasNext()) {
+			var entry = playing.next();
+			if (ACTIVE.stream().noneMatch(fx -> fx.ufo() == entry.getKey())) {
+				mc.getSoundManager().stop(entry.getValue());
+				playing.remove();
+			}
+		}
+		if (Config.INSTANCE.keStyle != KillShapes.UFO) return;
+		for (Fx fx : ACTIVE) {
+			UfoScene ufo = fx.ufo();
+			if (ufo == null || ufo.cue >= UFO_SOUNDS.length || (now - fx.start()) / 1000f < UfoScene.CUES[ufo.cue]) continue;
+			var old = PLAYING.remove(ufo);
+			if (old != null) mc.getSoundManager().stop(old);
+			PLAYING.put(ufo, play(UFO_SOUNDS[ufo.cue++], 0.8f));
+		}
+	}
+
+	private static void stopSounds() {
+		PLAYING.values().forEach(Minecraft.getInstance().getSoundManager()::stop);
+		PLAYING.clear();
 	}
 
 	/** Комочки земли: удар коленями, удар лицом и уход под землю. */
@@ -337,7 +376,7 @@ public final class KillEffect {
 	/** Настоящее тело прячем, пока вместо него падает наше. */
 	public static boolean hides(Entity entity) {
 		if (ACTIVE.isEmpty() || Config.INSTANCE.keStyle != KillShapes.FALL && Config.INSTANCE.keStyle != KillShapes.ABYSS
-				&& Config.INSTANCE.keStyle != KillShapes.ROBO) return false;
+				&& Config.INSTANCE.keStyle != KillShapes.ROBO && Config.INSTANCE.keStyle != KillShapes.UFO) return false;
 		for (Fx fx : ACTIVE) {
 			if (fx.victim() == entity && fx.gear() != null
 					&& (fx.victim().isDeadOrDying() || out(Minecraft.getInstance(), fx.victim().getUUID()))) return true;
@@ -348,10 +387,14 @@ public final class KillEffect {
 	/** Падающие тела рисуются картинками, поэтому отдельно и в самом конце кадра. */
 	public static void drawBodies(MultiBufferSource consumers, Matrix4f base, Vec3 camera) {
 		int style = Config.INSTANCE.keStyle;
-		if (ACTIVE.isEmpty() || style != KillShapes.FALL && style != KillShapes.ABYSS && style != KillShapes.ROBO) return;
+		if (ACTIVE.isEmpty() || style != KillShapes.FALL && style != KillShapes.ABYSS && style != KillShapes.ROBO && style != KillShapes.UFO) return;
 		long now = System.currentTimeMillis();
 		if (style == KillShapes.ROBO) {
 			drawRobo(consumers, base, camera, now);
+			return;
+		}
+		if (style == KillShapes.UFO) {
+			drawUfo(consumers, base, camera, now);
 			return;
 		}
 		for (Fx fx : ACTIVE) {
@@ -393,10 +436,38 @@ public final class KillEffect {
 		}
 	}
 
+	/** Как у робота: сначала все тела, потом все тарелки и лучи. */
+	private static void drawUfo(MultiBufferSource consumers, Matrix4f base, Vec3 camera, long now) {
+		Config c = Config.INSTANCE;
+		for (Fx fx : ACTIVE) {
+			if (fx.ufo() == null) continue;
+			Matrix4f matrix = new Matrix4f(base).translate((float) (fx.pos().x - camera.x),
+					(float) (fx.pos().y - camera.y), (float) (fx.pos().z - camera.z));
+			float seconds = (now - fx.start()) / 1000f;
+			KillBody.scene(consumers, matrix, fx.gear(), out -> fx.ufo().body(out, seconds, c.keAlpha), light(fx.pos()));
+		}
+		VertexConsumer buffer = consumers.getBuffer(RenderTypes.debugFilledBox());
+		for (Fx fx : ACTIVE) {
+			if (fx.ufo() == null) continue;
+			float x = (float) (fx.pos().x - camera.x), y = (float) (fx.pos().y - camera.y), z = (float) (fx.pos().z - camera.z);
+			Matrix4f matrix = new Matrix4f(base).translate(x, y, z);
+			fx.ufo().lights(new RoboScene.Out() {
+				@Override
+				public void color(float px, float py, float pz, int argb) {
+					buffer.addVertex(matrix, px, py, pz).setColor(argb);
+				}
+
+				@Override
+				public void skin(boolean cape, float px, float py, float pz, float u, float v, int argb, boolean glowing) {}
+			}, (now - fx.start()) / 1000f, x, y, z, Math.round(c.keCount), c.keGlow, c.keAlpha);
+		}
+	}
+
 	/** base — матрица до сдвига на камеру. */
 	public static void draw(VertexConsumer buffer, Matrix4f base, Vec3 camera) {
 		// Robo Laser целиком рисуется в drawBodies: луч должен ложиться поверх скина
-		if (ACTIVE.isEmpty() || Config.INSTANCE.keStyle == KillShapes.FALL || Config.INSTANCE.keStyle == KillShapes.ROBO) return;
+		if (ACTIVE.isEmpty() || Config.INSTANCE.keStyle == KillShapes.FALL || Config.INSTANCE.keStyle == KillShapes.ROBO
+				|| Config.INSTANCE.keStyle == KillShapes.UFO) return;
 		Config c = Config.INSTANCE;
 		long now = System.currentTimeMillis();
 		int c1, c2, c3;

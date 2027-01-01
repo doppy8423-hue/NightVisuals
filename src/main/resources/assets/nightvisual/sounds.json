@@ -1,4 +1,37 @@
 {
-  "robo_laser": { "sounds": ["nightvisual:robo_laser"] },
-  "robo_boom": { "sounds": ["nightvisual:robo_boom"] }
+  "robo_laser": {
+    "sounds": [
+      "nightvisual:robo_laser"
+    ]
+  },
+  "robo_boom": {
+    "sounds": [
+      "nightvisual:robo_boom"
+    ]
+  },
+  "ufo_arrive": {
+    "sounds": [
+      "nightvisual:ufo_arrive"
+    ]
+  },
+  "ufo_beam": {
+    "sounds": [
+      "nightvisual:ufo_beam"
+    ]
+  },
+  "ufo_pull": {
+    "sounds": [
+      "nightvisual:ufo_pull"
+    ]
+  },
+  "ufo_vanish": {
+    "sounds": [
+      "nightvisual:ufo_vanish"
+    ]
+  },
+  "ufo_leave": {
+    "sounds": [
+      "nightvisual:ufo_leave"
+    ]
+  }
 }
