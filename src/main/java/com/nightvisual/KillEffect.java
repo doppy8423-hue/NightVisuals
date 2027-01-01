@@ -78,17 +78,11 @@ public final class KillEffect {
 		ClientReceiveMessageEvents.GAME.register((message, overlay) -> message(message.getString()));
 	}
 
-	/** Игрок в наблюдателях или в креативе: его не берём в цели. Это не признак смерти. */
+	/** Игрок выбыл: по списку игроков он в режиме наблюдателя или в креативе. */
 	private static boolean out(Minecraft mc, UUID id) {
 		if (mc.getConnection() == null) return false;
 		PlayerInfo info = mc.getConnection().getPlayerInfo(id);
 		return info != null && (info.getGameMode() == GameType.SPECTATOR || info.getGameMode() == GameType.CREATIVE);
-	}
-
-	private static boolean spectator(Minecraft mc, UUID id) {
-		if (mc.getConnection() == null) return false;
-		PlayerInfo info = mc.getConnection().getPlayerInfo(id);
-		return info != null && info.getGameMode() == GameType.SPECTATOR;
 	}
 
 	private static void message(String text) {
@@ -195,8 +189,8 @@ public final class KillEffect {
 			boolean dead = victim.isDeadOrDying() || hit.messageAt > 0 && now - hit.messageAt >= 500;
 			// запасные признаки; сразу после моей смерти им верить нельзя
 			if (!dead && now - myDeath > 1500) {
-				// убитого переводят в наблюдатели
-				dead = since < 3000 && spectator(mc, entry.getKey());
+				// убитого переводят в наблюдатели или в креатив (Feelz); бить таких нельзя, значит режим сменился после удара
+				dead = since < 3000 && out(mc, entry.getKey());
 				// убрали сразу после удара прямо рядом со мной
 				dead |= since < 1000 && victim.isRemoved() && !victim.isInvisible()
 						&& hit.pos.distanceTo(mc.player.position()) < 8;
