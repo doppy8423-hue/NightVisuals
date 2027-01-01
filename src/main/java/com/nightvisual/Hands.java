@@ -31,6 +31,8 @@ public final class Hands {
 	private static RenderPipeline pipeline;
 	private static GpuBuffer vertexBuffer;
 	private static int indexCount;
+	/** Столько же, сколько в hands.vsh. */
+	private static final int COLUMNS = 48, ROWS = 30;
 
 	public static void draw() {
 		Config c = Config.INSTANCE;
@@ -79,14 +81,25 @@ public final class Hands {
 		}
 	}
 
-	/** Прямоугольник на экране: верхнюю пятую часть не считаем, руки там не бывает. */
+	/**
+	 * Экран разбит на клетки. Вершинный шейдер убирает клетки, рядом с которыми руки нет,
+	 * поэтому тяжёлый расчёт идёт только возле руки. Верхнюю пятую часть не берём вовсе.
+	 */
 	private static void build() {
-		try (ByteBufferBuilder allocator = new ByteBufferBuilder(256)) {
+		try (ByteBufferBuilder allocator = new ByteBufferBuilder(COLUMNS * ROWS * 4 * 16)) {
 			BufferBuilder b = new BufferBuilder(allocator, pipeline.getVertexFormatMode(), pipeline.getVertexFormat());
-			b.addVertex(-1, -1, 0).setColor(0xFFFFFFFF);
-			b.addVertex(1, -1, 0).setColor(0xFFFFFFFF);
-			b.addVertex(1, 0.6f, 0).setColor(0xFFFFFFFF);
-			b.addVertex(-1, 0.6f, 0).setColor(0xFFFFFFFF);
+			for (int y = 0; y < ROWS * 4 / 5; y++) {
+				for (int x = 0; x < COLUMNS; x++) {
+					// в цвете вершины лежит номер клетки
+					int cell = 0xFF000000 | x << 16 | y << 8;
+					float left = x * 2f / COLUMNS - 1, right = (x + 1) * 2f / COLUMNS - 1;
+					float bottom = y * 2f / ROWS - 1, top = (y + 1) * 2f / ROWS - 1;
+					b.addVertex(left, bottom, 0).setColor(cell);
+					b.addVertex(right, bottom, 0).setColor(cell);
+					b.addVertex(right, top, 0).setColor(cell);
+					b.addVertex(left, top, 0).setColor(cell);
+				}
+			}
 			try (MeshData mesh = b.buildOrThrow()) {
 				indexCount = mesh.drawState().indexCount();
 				vertexBuffer = RenderSystem.getDevice().createBuffer(() -> "nightvisual hands", GpuBuffer.USAGE_VERTEX, mesh.vertexBuffer());

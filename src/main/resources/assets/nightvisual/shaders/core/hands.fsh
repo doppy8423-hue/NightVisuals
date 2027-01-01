@@ -45,14 +45,14 @@ void main() {
     }
     if (alpha < 1.0 && GLOW > 0.0) {
         float radius = GLOW * scale;
-        // 12 направлений по 4 шага; небольшой поворот по пикселям убирает полосы
-        float turn = fract(sin(dot(gl_FragCoord.xy, vec2(12.9898, 78.233))) * 43758.5453) * 0.5236;
+        // 8 направлений по 3 шага; небольшой поворот по пикселям убирает полосы
+        float turn = fract(sin(dot(gl_FragCoord.xy, vec2(12.9898, 78.233))) * 43758.5453) * 0.7854;
         float near = 1.0;
-        for (int i = 0; i < 12; i++) {
-            float a = float(i) * 0.5235988 + turn;
+        for (int i = 0; i < 8; i++) {
+            float a = float(i) * 0.7853982 + turn;
             vec2 dir = vec2(cos(a), sin(a));
-            for (int s = 1; s <= 4; s++) {
-                float k = float(s) / 4.0;
+            for (int s = 1; s <= 3; s++) {
+                float k = float(s) / 3.0;
                 if (k >= near) break;
                 if (hand(p + ivec2(round(dir * radius * k)), size)) {
                     near = k;

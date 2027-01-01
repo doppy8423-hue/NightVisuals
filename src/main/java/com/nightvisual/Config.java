@@ -31,7 +31,7 @@ public class Config {
 	public boolean handFill = false;
 	public boolean handPulse = false;
 	public int handColor = 0;
-	public float handGlowSize = 28;
+	public float handGlowSize = 20;
 	public float handGlowPower = 0.8f;
 	public float handOutlineWidth = 2;
 	public float handFillAlpha = 0.35f;
@@ -48,6 +48,13 @@ public class Config {
 	public float handY = -0.05f;
 	public float handZ = -0.15f;
 	public float handScale = 0.9f;
+	// поворот правой руки и всё для левой
+	public float handYaw, handPitch, handRoll;
+	public float handLX = 0.0f;
+	public float handLY = -0.05f;
+	public float handLZ = -0.15f;
+	public float handLScale = 0.9f;
+	public float handLYaw, handLPitch, handLRoll;
 	public float hitCount = 24;
 	public float hitSize = 1.2f;
 	public float circleRadius = 1.5f;

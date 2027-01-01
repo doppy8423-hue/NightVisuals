@@ -259,11 +259,24 @@ public class ClickGui extends Screen {
 				only(() -> c.outlineStyle >= 1 && c.outlineStyle <= 3, new Slider("Заливка", "Fill", 0.1f, 0.8f, () -> c.outlineFill, v -> c.outlineFill = v)));
 		choice(overlay, "Вид", "Style", new String[]{"Обводка", "Стекло", "Туман", "Волна", "Уголки", "Свечение"},
 				new String[]{"Outline", "Glass", "Clouds", "Wave", "Corners", "Glow"}, () -> c.outlineStyle, v -> c.outlineStyle = v);
-		add(VISUALS, "Положение рук", "Hand position", () -> c.handView, () -> c.handView = !c.handView,
-				new Slider("X", "X", -0.6f, 0.6f, () -> c.handX, v -> c.handX = v),
-				new Slider("Y", "Y", -0.6f, 0.6f, () -> c.handY, v -> c.handY = v),
-				new Slider("Z", "Z", -0.8f, 0.4f, () -> c.handZ, v -> c.handZ = v),
-				new Slider("Размер", "Scale", 0.4f, 1.5f, () -> c.handScale, v -> c.handScale = v));
+		Module view = add(VISUALS, "Положение рук", "Hand position", () -> c.handView, () -> c.handView = !c.handView,
+				only(() -> ViewModel.edited == 0, new Slider("Влево / вправо", "Left / right", -0.8f, 0.8f, () -> c.handX, v -> c.handX = v)),
+				only(() -> ViewModel.edited == 1, new Slider("Влево / вправо", "Left / right", -0.8f, 0.8f, () -> c.handLX, v -> c.handLX = v)),
+				only(() -> ViewModel.edited == 0, new Slider("Вверх / вниз", "Up / down", -0.8f, 0.8f, () -> c.handY, v -> c.handY = v)),
+				only(() -> ViewModel.edited == 1, new Slider("Вверх / вниз", "Up / down", -0.8f, 0.8f, () -> c.handLY, v -> c.handLY = v)),
+				only(() -> ViewModel.edited == 0, new Slider("Ближе / дальше", "Near / far", -0.8f, 0.4f, () -> c.handZ, v -> c.handZ = v)),
+				only(() -> ViewModel.edited == 1, new Slider("Ближе / дальше", "Near / far", -0.8f, 0.4f, () -> c.handLZ, v -> c.handLZ = v)),
+				only(() -> ViewModel.edited == 0, new Slider("Размер", "Scale", 0.3f, 1.8f, () -> c.handScale, v -> c.handScale = v)),
+				only(() -> ViewModel.edited == 1, new Slider("Размер", "Scale", 0.3f, 1.8f, () -> c.handLScale, v -> c.handLScale = v)),
+				only(() -> ViewModel.edited == 0, new Slider("Поворот влево / вправо", "Turn", -180, 180, () -> c.handYaw, v -> c.handYaw = v)),
+				only(() -> ViewModel.edited == 1, new Slider("Поворот влево / вправо", "Turn", -180, 180, () -> c.handLYaw, v -> c.handLYaw = v)),
+				only(() -> ViewModel.edited == 0, new Slider("Наклон вперёд / назад", "Tilt", -180, 180, () -> c.handPitch, v -> c.handPitch = v)),
+				only(() -> ViewModel.edited == 1, new Slider("Наклон вперёд / назад", "Tilt", -180, 180, () -> c.handLPitch, v -> c.handLPitch = v)),
+				only(() -> ViewModel.edited == 0, new Slider("Наклон вбок", "Roll", -180, 180, () -> c.handRoll, v -> c.handRoll = v)),
+				only(() -> ViewModel.edited == 1, new Slider("Наклон вбок", "Roll", -180, 180, () -> c.handLRoll, v -> c.handLRoll = v)));
+		choice(view, "Рука", "Hand", new String[]{"Правая", "Левая"}, new String[]{"Right", "Left"},
+				() -> ViewModel.edited, v -> ViewModel.edited = v);
+		toggle(view, "Вернуть как в Майнкрафте", "Reset to vanilla", null, ViewModel::reset);
 
 		Module hands = add(VISUALS, "Hands", "Hands", () -> c.hands, () -> c.hands = !c.hands,
 				only(() -> c.handGlow, new Slider("Размер свечения", "Glow size", 6, 60, () -> c.handGlowSize, v -> c.handGlowSize = v)),

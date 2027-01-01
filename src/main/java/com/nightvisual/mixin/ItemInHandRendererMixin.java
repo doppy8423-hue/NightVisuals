@@ -28,8 +28,8 @@ public class ItemInHandRendererMixin {
 		poseStack.pushPose();
 		Config c = Config.INSTANCE;
 		if (c.handView) {
-			poseStack.translate(c.handX, c.handY, c.handZ);
-			poseStack.scale(c.handScale, c.handScale, c.handScale);
+			HumanoidArm arm = hand == InteractionHand.MAIN_HAND ? player.getMainArm() : player.getMainArm().getOpposite();
+			com.nightvisual.ViewModel.apply(poseStack, arm);
 		}
 		// своя поза и удар только для меча и инструментов в основной руке, остальное как в ванили
 		boolean knife = SwingAnimations.knife() && stack.getItem().getDescriptionId().endsWith("_sword");
