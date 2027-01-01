@@ -158,6 +158,8 @@ public class Config {
 	public boolean keThemeSync = true;
 	public String keColorA = "#8A3DFF";
 	public String keColorB = "#FFFFFF";
+	/** Цвет луча UFO Abduction: 0 фиолетовый, 1 зелёный, 2 голубой, 3 красный. */
+	public int keUfoColor = 0;
 	/** Свой шрифт на HUD; выключен — обычный шрифт игры, он легче для слабых ПК. */
 	public boolean hudFont = false;
 	// Shader Sky

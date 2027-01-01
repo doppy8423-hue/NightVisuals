@@ -449,6 +449,7 @@ public final class KillEffect {
 		VertexConsumer buffer = consumers.getBuffer(RenderTypes.debugFilledBox());
 		for (Fx fx : ACTIVE) {
 			if (fx.ufo() == null) continue;
+			fx.ufo().beamColor = c.keUfoColor;
 			float x = (float) (fx.pos().x - camera.x), y = (float) (fx.pos().y - camera.y), z = (float) (fx.pos().z - camera.z);
 			Matrix4f matrix = new Matrix4f(base).translate(x, y, z);
 			fx.ufo().lights(new RoboScene.Out() {

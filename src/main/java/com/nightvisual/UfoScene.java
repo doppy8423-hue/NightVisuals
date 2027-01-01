@@ -15,6 +15,8 @@ final class UfoScene {
 	static final float[] CUES = {0.05f, 0.5f, 1.0f, 3.2f, 3.45f};
 	/** Сколько звуков уже запущено. */
 	int cue;
+	/** 0 фиолетовый, 1 зелёный, 2 голубой, 3 красный. */
+	int beamColor;
 
 	private static final float HEIGHT = 10, LIFT = 1.0f, GONE = 3.2f, LEAVE = 3.45f;
 	private static final double TAU = Math.PI * 2;
@@ -26,9 +28,10 @@ final class UfoScene {
 			{0, 0.57f}, {1.24f, 0.56f}, {1.36f, 0.62f}, {1.46f, 0.50f}, {2.20f, 0.32f}, {2.82f, 0.13f},
 			{3.08f, 0.09f}, {3.08f, -0.13f}, {2.82f, -0.19f}, {2.10f, -0.37f}, {1.35f, -0.55f}, {1.15f, -0.50f},
 			{0.95f, -0.50f}, {0.82f, -0.66f}, {0.58f, -0.72f}, {0.44f, -0.66f}, {0, -0.82f}};
+	private static final int STEEL = 0x8B939E, CHROME = 0xE6EBEF, GRAPHITE = 0x3B3F45, BRONZE = 0xA9794A;
 	private static final int[] BANDS = {
-			0x2B2F3A, 0xE8ECF4, 0x8D94A6, 0xC9CFDC, 0xB4BBCA, 0xE4E8F0, 0x9AA1B2, 0xDDE2EC,
-			0x767D8F, 0x8F96A8, 0x454A58, 0xC2C8D6, 0x2A2D38, 0xB47CFF, 0x3A3E4A, 0xE4CCFF};
+			0x24272C, BRONZE, CHROME, STEEL, 0xBFC5CC, CHROME, BRONZE, GRAPHITE,
+			0x5A6068, 0x4A4F56, STEEL, BRONZE, 0x24272C, 0xB47CFF, GRAPHITE, 0xE4CCFF};
 
 	private static final class Face {
 		final float[] p = new float[12], w = new float[12];
@@ -186,7 +189,7 @@ final class UfoScene {
 				if (r == 6) {
 					// ряд окон: тёплый свет в тёмных рамах
 					boolean window = i % 4 == 1 || i % 4 == 2;
-					rgb = window ? 0xFFE58C : 0x586074;
+					rgb = window ? 0xFFE58C : GRAPHITE;
 					glows = window;
 				}
 				if ((r == 9 && i % 8 == 4) || (r == 10 && i % 4 == 2)) {
@@ -202,22 +205,22 @@ final class UfoScene {
 		for (int k = 0; k < 12; k++) {
 			double a = TAU * (k + 0.5) / 12;
 			float x = (float) Math.cos(a) * 2.18f, z = (float) Math.sin(a) * 2.18f;
-			bump(list, x, 0.29f, z, 0.23f, 0.08f, 10, 0x555C6E, false, 0.30f);
+			bump(list, x, 0.29f, z, 0.23f, 0.08f, 10, BRONZE, false, 0.30f);
 			bump(list, x, 0.33f, z, 0.15f, 0.11f, 10, k % 2 == 0 ? 0xB47CFF : 0xF2F6FF, true, 0.38f);
 		}
 		// три шара под днищем, как на классических снимках
 		for (int k = 0; k < 3; k++) {
 			double a = TAU * k / 3 + 0.5;
 			float x = (float) Math.cos(a) * 1.85f, z = (float) Math.sin(a) * 1.85f;
-			bump(list, x, -0.36f, z, 0.56f, -0.14f, 14, 0x606779, false, 0.35f);
-			bump(list, x, -0.45f, z, 0.43f, -0.46f, 14, 0xCDD3E0, false, 0.45f);
+			bump(list, x, -0.36f, z, 0.56f, -0.14f, 14, BRONZE, false, 0.35f);
+			bump(list, x, -0.45f, z, 0.43f, -0.46f, 14, STEEL, false, 0.45f);
 			bump(list, x, -0.86f, z, 0.14f, -0.12f, 10, 0xD7B0FF, true, 0.60f);
 		}
 		// зубцы вокруг излучателя
 		for (int k = 0; k < 10; k++) {
 			double a = TAU * k / 10;
 			bump(list, (float) Math.cos(a) * 1.05f, -0.52f, (float) Math.sin(a) * 1.05f, 0.11f, -0.24f, 6,
-					0x9DA4B6, false, 0.35f);
+					CHROME, false, 0.35f);
 		}
 		// пришелец в кабине
 		alien(list, 0, 0.57f, 0, 0.30f, 0.34f, 0x6E7688, 0.05f);
@@ -237,16 +240,16 @@ final class UfoScene {
 				Face f = patch(list, high, low, i, around, 0, 0, 0, 1, 1);
 				// блик слева сверху
 				boolean shine = (i == 3 || i == 4) && r >= 2 && r <= 3;
-				f.rgb = shine ? 0xFFFFFF : 0x8FE3FF;
-				f.opacity = shine ? 0.55f : r == rows - 1 ? 0.42f : 0.20f;
+				f.rgb = shine ? 0xDDE6EE : 0x131B24;
+				f.opacity = shine ? 0.45f : r == rows - 1 ? 0.70f : 0.42f;
 				f.bias = 0.25f;
 			}
 		}
 		// антенна с огоньком
 		float[][] mast = {{0.035f, 2.12f}, {0.06f, 1.66f}};
-		for (int i = 0; i < 6; i++) patch(list, mast[0], mast[1], i, 6, 0, 0, 0, 1, 1).rgb = 0xC9CFDC;
-		bump(list, 0, 2.14f, 0, 0.12f, 0.12f, 8, 0xFF5A6E, true, 0.2f);
-		bump(list, 0, 2.14f, 0, 0.12f, -0.12f, 8, 0xFF5A6E, true, 0.2f);
+		for (int i = 0; i < 6; i++) patch(list, mast[0], mast[1], i, 6, 0, 0, 0, 1, 1).rgb = CHROME;
+		bump(list, 0, 2.14f, 0, 0.12f, 0.12f, 8, 0xFF5040, true, 0.2f);
+		bump(list, 0, 2.14f, 0, 0.12f, -0.12f, 8, 0xFF5040, true, 0.2f);
 		return list.toArray(new Face[0]);
 	}
 
@@ -341,11 +344,12 @@ final class UfoScene {
 				if (!f.alien) light *= 1 + 0.16f * (float) Math.sin(Math.atan2(nz, nx) * 3 + f.ny * 4);
 				rgb = shade(rgb, light);
 				// фиолетовый отсвет луча на днище
-				if (f.ny < 0) rgb = mix(rgb, 0x8A4CFF, -f.ny * 0.16f * power);
+				if (f.ny < 0) rgb = mix(rgb, tint(0x8A4CFF), -f.ny * 0.05f * power);
 			}
 			// стекло плотнее по краям
 			float a = f.opacity < 1 ? f.opacity + (1 - facing) * 0.3f : 1;
-			f.color = argb(rgb, fade * a);
+			// металл не перекрашиваем, только то, что светится
+			f.color = (int) (255 * clamp(fade * a * alpha)) << 24 | (f.glows ? tint(rgb) : rgb);
 			f.depth = dist - f.bias * scale;
 			order[n++] = f;
 		}
@@ -508,7 +512,7 @@ final class UfoScene {
 	// ---------- фигуры и числа ----------
 
 	private void disc(float y, float r, int rgb, float a) {
-		int middle = argb(rgb, a), edge = rgb;
+		int middle = argb(rgb, a), edge = tint(rgb);
 		for (int i = 0; i < 32; i++) {
 			double p = TAU * i / 32, q = TAU * (i + 1) / 32;
 			quad(0, y, 0, middle, (float) Math.cos(p) * r, y, (float) Math.sin(p) * r, edge,
@@ -556,7 +560,7 @@ final class UfoScene {
 		uy /= len;
 		uz /= len;
 		int sides = r > 0.15f ? 12 : 6;
-		int middle = argb(rgb, a), edge = rgb;
+		int middle = argb(rgb, a), edge = tint(rgb);
 		float pu = r, pv = 0;
 		for (int i = 1; i <= sides; i++) {
 			double q = TAU * i / sides;
@@ -582,7 +586,18 @@ final class UfoScene {
 	}
 
 	private int argb(int rgb, float a) {
-		return (int) (255 * clamp(a * alpha)) << 24 | (rgb & 0xFFFFFF);
+		return (int) (255 * clamp(a * alpha)) << 24 | tint(rgb);
+	}
+
+	/** Перекрашивает всё фиолетовое (луч, огни, отсвет) в выбранный цвет; металл не трогает. */
+	private int tint(int rgb) {
+		int r = rgb >> 16 & 255, g = rgb >> 8 & 255, b = rgb & 255;
+		if (beamColor == 0 || r <= g || b <= g + 8) return rgb & 0xFFFFFF;
+		return switch (beamColor) {
+			case 1 -> (g + (r - g) / 8) << 16 | b << 8 | (g + (b - g) * 2 / 5);
+			case 2 -> g << 16 | (g + (b - g) * 2 / 3) << 8 | b;
+			default -> b << 16 | g << 8 | (g + (r - g) / 4);
+		};
 	}
 
 	private static int shade(int rgb, float k) {

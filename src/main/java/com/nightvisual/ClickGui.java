@@ -527,10 +527,16 @@ public class ClickGui extends Screen {
 			when(kill, () -> c.keStyle == KillShapes.GHOST || c.keStyle == KillShapes.BLACK_HOLE, ghostRu[i], ghostEn[i], () -> c.keGhost == kind, () -> c.keGhost = kind);
 		}
 		when(kill, () -> c.keStyle == KillShapes.FALL, "Отлетает голова", "Head flies off", () -> c.keHead, () -> c.keHead = !c.keHead);
-		toggle(kill, "Цвет темы (Theme Sync)", "Theme Sync", () -> c.keThemeSync, () -> c.keThemeSync = !c.keThemeSync);
+		String[] beamRu = {"Луч: Фиолетовый", "Луч: Зелёный", "Луч: Голубой", "Луч: Красный"};
+		String[] beamEn = {"Beam: Violet", "Beam: Green", "Beam: Blue", "Beam: Red"};
+		for (int i = 0; i < beamRu.length; i++) {
+			int beam = i;
+			when(kill, () -> c.keStyle == KillShapes.UFO, beamRu[i], beamEn[i], () -> c.keUfoColor == beam, () -> c.keUfoColor = beam);
+		}
+		when(kill, () -> c.keStyle != KillShapes.UFO, "Цвет темы (Theme Sync)", "Theme Sync", () -> c.keThemeSync, () -> c.keThemeSync = !c.keThemeSync);
 		toggle(kill, "Показать пример", "Preview", null, KillEffect::preview);
-		kill.hex = only(() -> !c.keThemeSync, new Hex(() -> c.keColorA, v -> c.keColorA = v));
-		kill.hex2 = only(() -> !c.keThemeSync, new Hex(() -> c.keColorB, v -> c.keColorB = v));
+		kill.hex = only(() -> !c.keThemeSync && c.keStyle != KillShapes.UFO, new Hex(() -> c.keColorA, v -> c.keColorA = v));
+		kill.hex2 = only(() -> !c.keThemeSync && c.keStyle != KillShapes.UFO, new Hex(() -> c.keColorB, v -> c.keColorB = v));
 		Module aspect = add(VISUALS, "Aspect Ratio", "Aspect Ratio", () -> c.aspect, () -> c.aspect = !c.aspect,
 				only(() -> c.aspectMode == Aspect.NAMES.length,
 						new Slider("Своё значение", "Custom value", 0.8f, 2.5f, () -> c.aspectValue, v -> c.aspectValue = v)));
