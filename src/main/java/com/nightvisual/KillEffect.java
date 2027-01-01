@@ -12,6 +12,9 @@ import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.world.level.LightLayer;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.LivingEntity;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.player.Player;
@@ -36,6 +39,10 @@ public final class KillEffect {
 		final KillBody.Gear gear;
 		Vec3 pos;
 		float body;
+		/** Когда пришло сообщение об убийстве (0 — не было). */
+		long messageAt;
+		/** Последнее записанное в лог — чтобы писать только изменения. */
+		String seen = "";
 
 		Hit(Player player, long time, KillBody.Gear gear) {
 			this.player = player;
@@ -52,6 +59,10 @@ public final class KillEffect {
 	private static final Map<UUID, Long> DONE = new HashMap<>();
 	private static final List<Fx> ACTIVE = new ArrayList<>();
 	private static Object world;
+	/** Моя смерть: когда была, и мой режим игры на прошлом тике. */
+	private static long myDeath;
+	private static GameType myMode;
+	private static final Logger LOG = LoggerFactory.getLogger("NightMareVisuals/KillEffect");
 
 	public static void register() {
 		AttackEntityCallback.EVENT.register((attacker, level, hand, entity, hit) -> {
@@ -67,28 +78,77 @@ public final class KillEffect {
 		ClientReceiveMessageEvents.GAME.register((message, overlay) -> message(message.getString()));
 	}
 
-	/** Игрок выбыл: по списку игроков он в режиме наблюдателя или в креативе. */
+	/** Игрок в наблюдателях или в креативе: его не берём в цели. Это не признак смерти. */
 	private static boolean out(Minecraft mc, UUID id) {
 		if (mc.getConnection() == null) return false;
 		PlayerInfo info = mc.getConnection().getPlayerInfo(id);
 		return info != null && (info.getGameMode() == GameType.SPECTATOR || info.getGameMode() == GameType.CREATIVE);
 	}
 
+	private static boolean spectator(Minecraft mc, UUID id) {
+		if (mc.getConnection() == null) return false;
+		PlayerInfo info = mc.getConnection().getPlayerInfo(id);
+		return info != null && info.getGameMode() == GameType.SPECTATOR;
+	}
+
 	private static void message(String text) {
 		Minecraft mc = Minecraft.getInstance();
 		// «»» — это обычный чат игроков, а не сообщение об убийстве
-		if (mc.player == null || !Config.INSTANCE.killEffect || text.indexOf('»') >= 0) return;
-		String me = mc.getUser().getName();
-		if (!named(text, me)) return;
+		if (mc.player == null || HITS.isEmpty() || !Config.INSTANCE.killEffect || text.indexOf('»') >= 0) return;
 		long now = System.currentTimeMillis();
-		for (var entry : HITS.entrySet()) {
-			Hit hit = entry.getValue();
-			if (now - hit.time < 4000 && named(text, hit.player.getName().getString())) {
-				kill(mc, entry.getKey(), hit, now);
-				HITS.remove(entry.getKey());
+		for (Hit hit : HITS.values()) {
+			if (now - hit.time >= 4000 || !named(text, hit.player.getName().getString())) continue;
+			LOG.info("сообщение сервера: {}", text);
+			// в тике подождём полсекунды: вдруг это сообщение о том, что убили меня
+			if (named(text, mc.getUser().getName()) && now - myDeath > 1500) {
+				hit.messageAt = now;
 				return;
 			}
 		}
+	}
+
+	/** Сервер прислал сигнал смерти (событие 3) по этой сущности. Зовётся из DeathSignalMixin. */
+	public static void onDeathEvent(LivingEntity entity) {
+		confirm(entity, "сигнал смерти");
+	}
+
+	/** Сервер прислал новые данные сущности: если здоровье 0 — она умерла. Зовётся из DeathSignalMixin. */
+	public static void onData(LivingEntity entity) {
+		if (!HITS.isEmpty() && entity.getHealth() <= 0) confirm(entity, "здоровье 0");
+	}
+
+	private static void confirm(LivingEntity entity, String why) {
+		Minecraft mc = Minecraft.getInstance();
+		// себя в HITS нет никогда, поэтому моя смерть сюда не попадает
+		if (HITS.isEmpty() || mc.player == null || entity == mc.player) return;
+		Hit hit = HITS.get(entity.getUUID());
+		if (hit == null || hit.player != entity) return;
+		long now = System.currentTimeMillis();
+		if (now - hit.time > 5000) return;
+		LOG.info("{}: {}", hit.player.getName().getString(), why);
+		HITS.remove(entity.getUUID());
+		kill(mc, entity.getUUID(), hit, now);
+	}
+
+	/** Умер ли я: здоровье 0 или сервер только что перевёл меня в креатив или наблюдатели. */
+	private static void watchMyself(Minecraft mc, long now) {
+		GameType mode = mc.gameMode == null ? null : mc.gameMode.getPlayerMode();
+		boolean moved = myMode != null && mode != myMode && (mode == GameType.CREATIVE || mode == GameType.SPECTATOR);
+		myMode = mode;
+		if (moved || mc.player.isDeadOrDying()) {
+			myDeath = now;
+			for (Hit hit : HITS.values()) hit.messageAt = 0;
+		}
+	}
+
+	/** Пишет в latest.log, что клиент видит по цели после удара (только когда что-то меняется). */
+	private static void log(Minecraft mc, UUID id, Hit hit) {
+		PlayerInfo info = mc.getConnection() == null ? null : mc.getConnection().getPlayerInfo(id);
+		String seen = "здоровье=" + hit.player.getHealth() + " режим=" + (info == null ? "нет в табе" : info.getGameMode())
+				+ " убран=" + hit.player.isRemoved() + " невидим=" + hit.player.isInvisible();
+		if (seen.equals(hit.seen)) return;
+		hit.seen = seen;
+		LOG.info("{}: {}", hit.player.getName().getString(), seen);
 	}
 
 	/** Ник целым словом: «Alex» не находится внутри «Alex123». */
@@ -110,6 +170,7 @@ public final class KillEffect {
 			world = mc.level;
 			HITS.clear();
 			DONE.clear();
+			myMode = null;
 			if (!Config.INSTANCE.killEffect && mc.level != null) removeOld(System.currentTimeMillis());
 			else ACTIVE.clear();
 			return;
@@ -123,29 +184,29 @@ public final class KillEffect {
 		removeOld(now);
 		dirt(mc, now);
 		DONE.values().removeIf(at -> now - at > 3000);
+		watchMyself(mc, now);
 		var iterator = HITS.entrySet().iterator();
 		while (iterator.hasNext()) {
 			var entry = iterator.next();
 			Hit hit = entry.getValue();
 			Player victim = hit.player;
 			long since = now - hit.time;
-			boolean dead = victim.isDeadOrDying();
-			// на серверах смерти часто нет: убитого переводят в наблюдатели, убирают или сразу возрождают
-			if (!dead && since < 3000) {
-				// Feelz переводит убитого в спектатора или в креатив
-				dead = out(mc, entry.getKey());
-				// пропал прямо рядом со мной
-				dead |= victim.isRemoved() && hit.pos.distanceTo(mc.player.position()) < 8;
-				// прыгнул далеко с полным здоровьем — это возрождение (после жемчуга здоровье неполное)
-				dead |= !victim.isRemoved() && victim.position().distanceTo(hit.pos) > 8
-						&& victim.getHealth() >= victim.getMaxHealth();
+			log(mc, entry.getKey(), hit);
+			boolean dead = victim.isDeadOrDying() || hit.messageAt > 0 && now - hit.messageAt >= 500;
+			// запасные признаки; сразу после моей смерти им верить нельзя
+			if (!dead && now - myDeath > 1500) {
+				// убитого переводят в наблюдатели
+				dead = since < 3000 && spectator(mc, entry.getKey());
+				// убрали сразу после удара прямо рядом со мной
+				dead |= since < 1000 && victim.isRemoved() && !victim.isInvisible()
+						&& hit.pos.distanceTo(mc.player.position()) < 8;
 			}
 			if (dead) {
 				kill(mc, entry.getKey(), hit, now);
 				iterator.remove();
-			} else if (since > 5000 || victim.isRemoved()) {
+			} else if (hit.messageAt == 0 && (since > 5000 || victim.isRemoved())) {
 				iterator.remove();
-			} else {
+			} else if (!victim.isRemoved()) {
 				hit.pos = victim.position();
 				hit.body = victim.getYRot();
 			}

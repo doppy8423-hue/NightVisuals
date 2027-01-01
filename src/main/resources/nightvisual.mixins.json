@@ -25,7 +25,8 @@
     "SodiumUniformMixin",
     "ItemStateMixin",
     "ItemEntityRendererMixin",
-    "SessionAccessor"
+    "SessionAccessor",
+    "DeathSignalMixin"
   ],
   "injectors": {
     "defaultRequire": 1

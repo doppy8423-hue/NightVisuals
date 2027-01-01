@@ -40,6 +40,12 @@ public class GameRendererMixin {
 		}
 	}
 
+	/** Hands: после мира в глубине осталась только рука, рисуем вокруг неё свечение. */
+	@Inject(method = "renderLevel", at = @At("TAIL"), require = 0)
+	private void nightvisual$hands(CallbackInfo ci) {
+		com.nightvisual.Hands.draw();
+	}
+
 	@Inject(method = "bobHurt", at = @At("HEAD"), cancellable = true, require = 0)
 	private void nightvisual$hurt(CallbackInfo ci) {
 		if (Config.INSTANCE.removals && Config.INSTANCE.noHurtCam) ci.cancel();

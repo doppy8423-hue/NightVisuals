@@ -265,6 +265,17 @@ public class ClickGui extends Screen {
 				new Slider("Z", "Z", -0.8f, 0.4f, () -> c.handZ, v -> c.handZ = v),
 				new Slider("Размер", "Scale", 0.4f, 1.5f, () -> c.handScale, v -> c.handScale = v));
 
+		Module hands = add(VISUALS, "Hands", "Hands", () -> c.hands, () -> c.hands = !c.hands,
+				only(() -> c.handGlow, new Slider("Размер свечения", "Glow size", 6, 60, () -> c.handGlowSize, v -> c.handGlowSize = v)),
+				only(() -> c.handGlow, new Slider("Яркость", "Glow power", 0.2f, 1.5f, () -> c.handGlowPower, v -> c.handGlowPower = v)),
+				only(() -> c.handOutline, new Slider("Толщина обводки", "Outline width", 1, 6, () -> c.handOutlineWidth, v -> c.handOutlineWidth = v)),
+				only(() -> c.handFill, new Slider("Прозрачность заливки", "Fill alpha", 0.05f, 0.9f, () -> c.handFillAlpha, v -> c.handFillAlpha = v)));
+		toggle(hands, "Свечение", "Glow", () -> c.handGlow, () -> c.handGlow = !c.handGlow);
+		toggle(hands, "Обводка", "Outline", () -> c.handOutline, () -> c.handOutline = !c.handOutline);
+		toggle(hands, "Заливка", "Fill", () -> c.handFill, () -> c.handFill = !c.handFill);
+		toggle(hands, "Пульсация", "Pulse", () -> c.handPulse, () -> c.handPulse = !c.handPulse);
+		choice(hands, "Цвет", "Color", Hands.COLORS_RU, Hands.COLORS_EN, () -> c.handColor, v -> c.handColor = v);
+
 		Module opt = add(UTILITY, "Оптимизация", "Optimization", () -> c.optimization, () -> c.optimization = !c.optimization,
 				new Slider("Дальность мобов", "Mob range", 16, 96, () -> c.mobDistance, v -> c.mobDistance = Math.round(v)));
 		toggle(opt, "Режим «Слабый ПК»", "Low-end PC preset", null, ClickGui::lowPreset);
@@ -557,6 +568,7 @@ public class ClickGui extends Screen {
 		describe("Halo", "Кольцо над головой", "Ring over your head");
 		describe("Crosshair", "Свой крестик", "Custom crosshair");
 		describe("Block outline", "Рамка вокруг блока", "Frame around a block");
+		describe("Hands", "Свечение и обводка руки", "Hand glow and outline");
 		describe("Hand position", "Где держать предмет", "Where the item sits");
 		describe("Optimization", "Больше FPS", "More FPS");
 		describe("Removals", "Убрать лишнее", "Hide clutter");

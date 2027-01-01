@@ -25,6 +25,16 @@ public class Config {
 	public boolean crosshair = true;
 	public boolean blockOutline = true;
 	public boolean handView = false;
+	public boolean hands = false;
+	public boolean handGlow = true;
+	public boolean handOutline = false;
+	public boolean handFill = false;
+	public boolean handPulse = false;
+	public int handColor = 0;
+	public float handGlowSize = 28;
+	public float handGlowPower = 0.8f;
+	public float handOutlineWidth = 2;
+	public float handFillAlpha = 0.35f;
 	public boolean rainbow = false;
 
 	public String name = "NightMareVisuals";
