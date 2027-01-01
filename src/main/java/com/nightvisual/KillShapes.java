@@ -9,9 +9,9 @@ import org.joml.Matrix4f;
  */
 final class KillShapes {
 	/** Эффекты в меню. STYLES — их номера в сохранённых настройках, поэтому они не меняются. */
-	static final String[] NAMES = {"Portal", "Lightning", "Energy Ring", "Ghost", "Black Hole", "Knees Fall", "Abyss"};
-	static final int[] STYLES = {2, 3, 5, 8, 9, 10, 11};
-	static final int GHOST = 8, BLACK_HOLE = 9, FALL = 10, ABYSS = 11;
+	static final String[] NAMES = {"Portal", "Lightning", "Energy Ring", "Ghost", "Black Hole", "Knees Fall", "Abyss", "Robo Laser"};
+	static final int[] STYLES = {2, 3, 5, 8, 9, 10, 11, 12};
+	static final int GHOST = 8, BLACK_HOLE = 9, FALL = 10, ABYSS = 11, ROBO = 12;
 	/** Виды призрака. */
 	static final int TINTED = 0, WHITE = 1, COSMIC = 2;
 	private static final double TAU = Math.PI * 2;

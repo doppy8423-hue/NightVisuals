@@ -6,6 +6,7 @@ import net.fabricmc.fabric.api.event.player.AttackEntityCallback;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.PlayerInfo;
 import net.minecraft.client.renderer.MultiBufferSource;
+import net.minecraft.client.renderer.rendertype.RenderTypes;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.particles.BlockParticleOption;
 import net.minecraft.core.particles.ParticleTypes;
@@ -53,7 +54,8 @@ public final class KillEffect {
 		}
 	}
 
-	private record Fx(Vec3 pos, long start, float facing, float body, int seed, Player victim, KillBody.Gear gear) {}
+	private record Fx(Vec3 pos, long start, float facing, float body, int seed, Player victim, KillBody.Gear gear,
+			RoboScene robo) {}
 
 	private static final Map<UUID, Hit> HITS = new HashMap<>();
 	private static final Map<UUID, Long> DONE = new HashMap<>();
@@ -173,7 +175,7 @@ public final class KillEffect {
 		// пример не начинается, пока открыто меню: иначе начало не увидеть
 		if (mc.screen != null) {
 			ACTIVE.replaceAll(fx -> fx.victim() != null ? fx
-					: new Fx(fx.pos(), now, fx.facing(), fx.body(), fx.seed(), null, fx.gear()));
+					: new Fx(fx.pos(), now, fx.facing(), fx.body(), fx.seed(), null, fx.gear(), fx.robo()));
 		}
 		removeOld(now);
 		dirt(mc, now);
@@ -211,6 +213,7 @@ public final class KillEffect {
 		// чёрной дыре нужно ровно три секунды, чтобы успеть всё показать
 		if (Config.INSTANCE.keStyle == KillShapes.BLACK_HOLE) return 3000;
 		if (Config.INSTANCE.keStyle == KillShapes.FALL) return (long) (BodyRig.LENGTH * 1000);
+		if (Config.INSTANCE.keStyle == KillShapes.ROBO) return (long) (RoboScene.LENGTH * 1000);
 		if (Config.INSTANCE.keStyle == KillShapes.ABYSS) return (long) (4500 / Math.max(0.3f, Config.INSTANCE.keSpeed));
 		return (long) (Math.max(0.5f, Config.INSTANCE.keDuration) * 1000);
 	}
@@ -226,7 +229,26 @@ public final class KillEffect {
 		if (ACTIVE.size() >= 4) ACTIVE.remove(0);
 		// портал встаёт поперёк взгляда
 		float facing = (float) Math.toRadians(mc.player.getYRot());
-		ACTIVE.add(new Fx(at, now, facing, (float) Math.toRadians(body), (int) System.nanoTime(), victim, gear));
+		int seed = (int) System.nanoTime();
+		RoboScene robo = null;
+		if (Config.INSTANCE.keStyle == KillShapes.ROBO && gear != null) {
+			float turn = (float) Math.toRadians(body);
+			float side = (seed & 1) == 0 ? 1 : -1;
+			// если с этой стороны стена, дрон встаёт с другой
+			if (!free(mc, at, facing, side) && free(mc, at, facing, -side)) side = -side;
+			robo = new RoboScene(gear.slim(), gear.cape() != null, turn, facing, side, Config.INSTANCE.keSize, seed);
+		}
+		ACTIVE.add(new Fx(at, now, facing, (float) Math.toRadians(body), seed, victim, gear, robo));
+	}
+
+	/** Свободно ли место сбоку от головы, где повиснет дрон. */
+	private static boolean free(Minecraft mc, Vec3 at, float facing, float side) {
+		float size = Config.INSTANCE.keSize;
+		// то же место, что считает RoboScene
+		double fx = -Math.sin(facing), fz = Math.cos(facing);
+		BlockPos pos = BlockPos.containing(at.x + (-fz * side * 1.25 + fx * 0.65) * size, at.y + 2.15 * size,
+				at.z + (fx * side * 1.25 + fz * 0.65) * size);
+		return mc.level.getBlockState(pos).getCollisionShape(mc.level, pos).isEmpty();
 	}
 
 	/** Кнопка в настройках: пример в трёх блоках перед тобой. */
@@ -289,7 +311,8 @@ public final class KillEffect {
 
 	/** Настоящее тело прячем, пока вместо него падает наше. */
 	public static boolean hides(Entity entity) {
-		if (ACTIVE.isEmpty() || Config.INSTANCE.keStyle != KillShapes.FALL && Config.INSTANCE.keStyle != KillShapes.ABYSS) return false;
+		if (ACTIVE.isEmpty() || Config.INSTANCE.keStyle != KillShapes.FALL && Config.INSTANCE.keStyle != KillShapes.ABYSS
+				&& Config.INSTANCE.keStyle != KillShapes.ROBO) return false;
 		for (Fx fx : ACTIVE) {
 			if (fx.victim() == entity && fx.gear() != null
 					&& (fx.victim().isDeadOrDying() || out(Minecraft.getInstance(), fx.victim().getUUID()))) return true;
@@ -300,8 +323,12 @@ public final class KillEffect {
 	/** Падающие тела рисуются картинками, поэтому отдельно и в самом конце кадра. */
 	public static void drawBodies(MultiBufferSource consumers, Matrix4f base, Vec3 camera) {
 		int style = Config.INSTANCE.keStyle;
-		if (ACTIVE.isEmpty() || style != KillShapes.FALL && style != KillShapes.ABYSS) return;
+		if (ACTIVE.isEmpty() || style != KillShapes.FALL && style != KillShapes.ABYSS && style != KillShapes.ROBO) return;
 		long now = System.currentTimeMillis();
+		if (style == KillShapes.ROBO) {
+			drawRobo(consumers, base, camera, now);
+			return;
+		}
 		for (Fx fx : ACTIVE) {
 			if (fx.gear() == null) continue;
 			long age = now - fx.start();
@@ -315,9 +342,36 @@ public final class KillEffect {
 		}
 	}
 
+	/** Сначала все тела, потом все роботы и лучи: так каждый буфер берётся один раз. */
+	private static void drawRobo(MultiBufferSource consumers, Matrix4f base, Vec3 camera, long now) {
+		Config c = Config.INSTANCE;
+		for (Fx fx : ACTIVE) {
+			if (fx.robo() == null) continue;
+			Matrix4f matrix = new Matrix4f(base).translate((float) (fx.pos().x - camera.x),
+					(float) (fx.pos().y - camera.y), (float) (fx.pos().z - camera.z));
+			KillBody.robo(consumers, matrix, fx.gear(), fx.robo(), (now - fx.start()) / 1000f, c.keAlpha, light(fx.pos()));
+		}
+		VertexConsumer buffer = consumers.getBuffer(RenderTypes.debugFilledBox());
+		for (Fx fx : ACTIVE) {
+			if (fx.robo() == null) continue;
+			float x = (float) (fx.pos().x - camera.x), y = (float) (fx.pos().y - camera.y), z = (float) (fx.pos().z - camera.z);
+			Matrix4f matrix = new Matrix4f(base).translate(x, y, z);
+			fx.robo().lights(new RoboScene.Out() {
+				@Override
+				public void color(float px, float py, float pz, int argb) {
+					buffer.addVertex(matrix, px, py, pz).setColor(argb);
+				}
+
+				@Override
+				public void skin(boolean cape, float px, float py, float pz, float u, float v, int argb, boolean glowing) {}
+			}, (now - fx.start()) / 1000f, x, y, z, Math.round(c.keCount), c.keGlow, c.keAlpha);
+		}
+	}
+
 	/** base — матрица до сдвига на камеру. */
 	public static void draw(VertexConsumer buffer, Matrix4f base, Vec3 camera) {
-		if (ACTIVE.isEmpty() || Config.INSTANCE.keStyle == KillShapes.FALL) return;
+		// Robo Laser целиком рисуется в drawBodies: луч должен ложиться поверх скина
+		if (ACTIVE.isEmpty() || Config.INSTANCE.keStyle == KillShapes.FALL || Config.INSTANCE.keStyle == KillShapes.ROBO) return;
 		Config c = Config.INSTANCE;
 		long now = System.currentTimeMillis();
 		int c1, c2, c3;

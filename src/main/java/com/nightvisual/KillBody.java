@@ -18,7 +18,7 @@ import java.util.Set;
 final class KillBody {
 	private static final Set<String> ARMOR = Set.of("leather", "chainmail", "copper", "iron", "golden", "diamond", "netherite", "turtle");
 	/** Картинки по номерам BodyRig: null — этой вещи нет. */
-	record Gear(Identifier[] textures, boolean slim, boolean[] leather) {}
+	record Gear(Identifier[] textures, boolean slim, boolean[] leather, Identifier cape) {}
 
 	/** Запоминаем внешний вид заранее: после смерти вещи уже пропадают. */
 	static Gear gear(Player player) {
@@ -35,7 +35,10 @@ final class KillBody {
 		if (hand.matches("(wooden|stone|copper|iron|golden|diamond|netherite)_(sword|axe|pickaxe|shovel|hoe)|mace")) {
 			textures[BodyRig.HAND] = Identifier.withDefaultNamespace("textures/item/" + hand + ".png");
 		}
-		return new Gear(textures, slim, leather);
+		// под элитрами плаща не видно
+		var cape = client.getSkin().cape();
+		boolean elytra = name(player.getItemBySlot(EquipmentSlot.CHEST)).equals("elytra");
+		return new Gear(textures, slim, leather, cape == null || elytra ? null : cape.texturePath());
 	}
 
 	private static String name(ItemStack stack) {
@@ -90,6 +93,32 @@ final class KillBody {
 			int color = alpha << 24 | shade << 16 | shade << 8 | shade;
 			for (int i : CORNERS) vertex(out, matrix, quad.p(), i, x, y, z, color, FULL_BRIGHT);
 		}
+	}
+
+	/** Robo Laser: настоящий скин и плащ, из которых выгорают кусочки. */
+	static void robo(MultiBufferSource consumers, Matrix4f matrix, Gear gear, RoboScene scene, float seconds,
+			float opacity, int light) {
+		Identifier skin = gear.textures()[BodyRig.SKIN];
+		if (skin == null) return;
+		roboPass(consumers.getBuffer(RenderTypes.entityTranslucent(skin)), matrix, scene, seconds, opacity, light, false);
+		if (gear.cape() != null) {
+			roboPass(consumers.getBuffer(RenderTypes.entityTranslucent(gear.cape())), matrix, scene, seconds, opacity, light, true);
+		}
+	}
+
+	private static void roboPass(VertexConsumer out, Matrix4f matrix, RoboScene scene, float seconds, float opacity,
+			int light, boolean wantCape) {
+		scene.body(new RoboScene.Out() {
+			@Override
+			public void color(float x, float y, float z, int argb) {}
+
+			@Override
+			public void skin(boolean cape, float x, float y, float z, float u, float v, int argb, boolean glowing) {
+				if (cape != wantCape) return;
+				out.addVertex(matrix, x, y, z).setColor(argb).setUv(u, v).setOverlay(10 << 16)
+						.setLight(glowing ? FULL_BRIGHT : light).setNormal(0, 1, 0);
+			}
+		}, seconds, opacity);
 	}
 
 	private static float smooth(float v) {
