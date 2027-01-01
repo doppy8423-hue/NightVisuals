@@ -18,6 +18,9 @@ final class RoboScene {
 	}
 
 	static final float LENGTH = 4;
+	/** Когда включать звуки (секунды): заряд лазера и взрыв. */
+	static final float LASER_SOUND = 0.45f, BOOM_SOUND = 3.45f;
+	boolean laserPlayed, boomPlayed;
 	private static final float FIRE = 0.8f, OFF = 2.7f, OVERLOAD = 3.0f, BREAK = 3.45f;
 	private static final double TAU = Math.PI * 2;
 	private static final float PX = 0.9375f / 16;

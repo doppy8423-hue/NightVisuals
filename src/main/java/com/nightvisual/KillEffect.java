@@ -179,6 +179,7 @@ public final class KillEffect {
 		}
 		removeOld(now);
 		dirt(mc, now);
+		sounds(now);
 		DONE.values().removeIf(at -> now - at > 3000);
 		watchMyself(mc, now);
 		var iterator = HITS.entrySet().iterator();
@@ -281,6 +282,30 @@ public final class KillEffect {
 		if (mc.level == null) return 0xF000F0;
 		BlockPos pos = BlockPos.containing(at.x, at.y + 0.5, at.z);
 		return mc.level.getBrightness(LightLayer.BLOCK, pos) << 4 | mc.level.getBrightness(LightLayer.SKY, pos) << 20;
+	}
+
+	/** Robo Laser: звук лазера и взрыва, каждый один раз. */
+	private static void sounds(long now) {
+		if (Config.INSTANCE.keStyle != KillShapes.ROBO) return;
+		for (Fx fx : ACTIVE) {
+			RoboScene robo = fx.robo();
+			if (robo == null) continue;
+			float seconds = (now - fx.start()) / 1000f;
+			if (!robo.laserPlayed && seconds >= RoboScene.LASER_SOUND) {
+				robo.laserPlayed = true;
+				play("robo_laser", 0.7f);
+			}
+			if (!robo.boomPlayed && seconds >= RoboScene.BOOM_SOUND) {
+				robo.boomPlayed = true;
+				play("robo_boom", 1f);
+			}
+		}
+	}
+
+	private static void play(String id, float volume) {
+		Minecraft.getInstance().getSoundManager().play(net.minecraft.client.resources.sounds.SimpleSoundInstance.forUI(
+				net.minecraft.sounds.SoundEvent.createVariableRangeEvent(
+						net.minecraft.resources.Identifier.fromNamespaceAndPath("nightvisual", id)), 1f, volume));
 	}
 
 	/** Комочки земли: удар коленями, удар лицом и уход под землю. */

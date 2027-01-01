@@ -1,0 +1,4 @@
+{
+  "robo_laser": { "sounds": ["nightvisual:robo_laser"] },
+  "robo_boom": { "sounds": ["nightvisual:robo_boom"] }
+}
